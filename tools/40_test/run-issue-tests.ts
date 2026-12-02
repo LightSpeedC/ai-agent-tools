@@ -408,6 +408,17 @@ console.log('--- refs');
 	});
 	check('refs の chat の発言の番号 (#1923) は、探す先が無いので、エラーにも警告にもならない', checkRun(dir).code === 0 && !checkRun(dir).out.includes('[refs]'), checkRun(dir).out);
 }
+{
+	const dir = std('refs-chat-m', {
+		[Name1]: issueText({ refs: 'i261103-02, m261117-0c, m261117-z001' }),
+		[Done + 'i261103-02-b.md']: issueText({ id: 'i261103-02' }),
+	});
+	check('refs の新しい発言の番号 (m261117-0c ・ m261117-z001) は、探す先が無いので、エラーにも警告にもならない (m261203-03)', checkRun(dir).code === 0 && !checkRun(dir).out.includes('[refs]'), checkRun(dir).out);
+}
+{
+	const dir = std('refs-chat-m-bad', { [Name1]: issueText({ refs: 'm261117-0c1' }) });
+	check('refs の m261117-0c1 (連番が奇数桁) は、形が違うのでエラー', checkRun(dir).code !== 0 && checkRun(dir).out.includes('refs の形が違う'), checkRun(dir).out);
+}
 
 console.log('--- 重複');
 {

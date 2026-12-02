@@ -177,7 +177,7 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 	let refs: string | undefined;
 	if (o.refs !== undefined) {
 		const parts = o.refs.split(',').map((s) => s.trim());
-		if (parts.some((s) => !isRefForm(s))) throw new UsageError(`--refs の形が違う: ${o.refs} (番号をカンマで区切る。chat の発言は #1923 の形)`);
+		if (parts.some((s) => !isRefForm(s))) throw new UsageError(`--refs の形が違う: ${o.refs} (番号をカンマで区切る。chat の発言は #1923 か m261117-0c の形)`);
 		refs = parts.join(', ');
 	}
 	const slug = o.slug !== undefined ? o.slug : slugFromTitle(title);

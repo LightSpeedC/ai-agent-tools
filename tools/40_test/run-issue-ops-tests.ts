@@ -253,6 +253,15 @@ console.log('--- new');
 	}
 }
 {
+	// 発言の番号が m + 日付 6 桁 + - + 連番 (2 桁から 2 桁ずつ。z 付き) の形になった (ai-chat-lite の依頼 m261203-03)
+	const dir = std('new-refs-chat-m');
+	const r = newIssue(dir, [...Basic, '--refs', 'i261103-01,m261117-0c,#1923,m261117-z001']);
+	check('--refs は、新しい発言の番号 (m261117-0c ・ m261117-z001) も、#1923 と並べて書ける', r.code === 0 && read(dir, Todo + 'i261105-01-li-の中の表.md').includes('\nrefs: i261103-01, m261117-0c, #1923, m261117-z001\n'), r.out + r.err);
+	for (const bad of ['m261117-0', 'm261117-0c1', 'm261117-0l', 'm261117-0C', 'm261117-z00', 'm26117-0c', 'm261117_0c', 'm261117-', 'public#m261117-0c']) {
+		check(`--refs の ${bad} は、発言の番号の形でないので終了コード 5`, newIssue(dir, ['--title', 'x', '--group', 'html2md', '--refs', bad]).code === 5);
+	}
+}
+{
 	const dir = std('new-body');
 	newIssue(dir, [...Basic, '--body', '本文です']);
 	check('--body は、閉じの --- の次の空行のあとに書く', read(dir, Todo + 'i261105-01-li-の中の表.md').endsWith('---\n\n本文です\n'), read(dir, Todo + 'i261105-01-li-の中の表.md'));

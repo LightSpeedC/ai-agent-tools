@@ -60,8 +60,14 @@ export const SlugMax = 30;
 export const ProjectIdPattern = /^[0-9a-f]{32}$/;
 /** 番号 (課題 ・ 計画 ・ 調査)。ほかのプロジェクトの番号は「プロジェクト名:番号」 */
 export const RefPattern = /^(?:[A-Za-z0-9_.-]+:)?([a-z]\d{6}-[0-9a-kLm-z]{2})$/;
-/** refs に並べられる chat の発言の番号 (#1923)。参照先を探す先が無いので、形だけ見る (i261111-07、262-A) */
-export const ChatRefPattern = /^#[1-9]\d*$/;
+/**
+ * refs に並べられる chat の発言の番号。参照先を探す先が無いので、形だけ見る (i261111-07、262-A)。
+ * 旧: #1923。新: m + 日付 6 桁 + - + 連番 (m261117-0c)。連番の字は数字と l を除く小文字で、桁は 2 桁から 2 桁ずつ伸びる (m261117-z001)。
+ * 新は RefPattern (課題 ・ 計画 ・ 調査の番号) の形にも合うので、先にこちらで除いて、探す先の無い参照にしない。
+ * 前提: 番号の頭の字 m を、課題 ・ 計画 ・ 調査の種類が使わないこと。m の種類を作ると、その参照が探されなくなる。
+ * 連番の桁は、2 桁ずつ伸びる (z 付き) ことだけを見て、z の付き方までは見ない (形だけ見る)。決定の refs は、chat の番号を受けない (DecisionRefPattern)
+ */
+export const ChatRefPattern = /^(?:#[1-9]\d*|m\d{6}-(?:[0-9a-km-z]{2})+)$/;
 /** refs の 1 つが、課題 ・ 計画 ・ 調査の番号か、chat の発言の番号の形か */
 export const isRefForm = (s: string): boolean => RefPattern.test(s) || ChatRefPattern.test(s);
 /** やることの行。直後に ( が続くものは、リンクの列挙 (- [文](先)) なので含めない */
