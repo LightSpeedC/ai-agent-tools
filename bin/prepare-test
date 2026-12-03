@@ -1,0 +1,24 @@
+#!/bin/sh
+# prepare-test: 試験の前に、許可リスト (etc/prepare-test.ini の [allow]) にある exe を止め、0 個になったことを確かめる。
+# 中身は src/prepare-test/main.ts。bun を優先し、無ければ node で走らせる。
+#
+# exec の次の行には来ない。exec はプロセスを置き換えるためで、
+# exec 自体が失敗したときもシェルごと終わる。
+# それでも exit を書くのは、分岐がここで終わることを目で追えるようにするため。
+#
+# 終了コードに 1 と 2 を使わない。1 は下の「bun か node が無い」が使い、
+# Stop フックが 2 を「続ける」と読むため。道具の終了コードは 0 ・ 3 ・ 4 ・ 5 ・ 6。
+dir=$(dirname "$0")
+
+if command -v bun >/dev/null 2>&1; then
+	exec bun "$dir/../src/prepare-test/main.ts" "$@"
+	exit $?
+fi
+
+if command -v node >/dev/null 2>&1; then
+	exec node "$dir/../src/prepare-test/main.ts" "$@"
+	exit $?
+fi
+
+echo "[NG] bun か node が必要です" >&2
+exit 1

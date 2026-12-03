@@ -148,6 +148,9 @@ $Suites = @(
 	@{ Name = 'ui-lock'; Script = 'run-ui-lock-tests.ts'; ExeTarget = 'src\ui-lock-rs\target\release\ui-lock.exe'; ExeEnv = 'UI_LOCK_TEST_TARGET' },
 	# HTTP で受けたコマンドを新しい窓で起動する。テスト中に窓が一瞬開いて閉じる
 	@{ Name = 'spawn-server'; Script = 'run-spawn-server-tests.ts' },
+	# 試験の前に、許可リスト (etc/prepare-test.ini) にある exe を止める。止める部分は差し替えて試験し、
+	# 実プロセスは ping.exe の試験だけの名前のコピーを止める (利用者の実プロセスには触れない)
+	@{ Name = 'prepare-test'; Script = 'run-prepare-test-tests.ts' },
 	# このリポジトリの HTML が共通ルール（戻るリンク ・ 目次 ・ 日付 ・ README からのリンク等）に沿っているか
 	@{ Name = 'HTML のルール'; Script = 'check-html-rules.ts' },
 	# 地の直書き (グラデーション ・ var() の前に色だけの地) の検査と、直す道具 (fix-html-bg.ts) の判定
