@@ -5,7 +5,9 @@
 	環境変数で名前と置き場を試験用に替える。
 	    UI_LOCK_NAME      ロックの名前
 	    UI_LOCK_DIR       owner.json の置き場
-	    UI_LOCK_NO_TOAST  1 ならトーストを出さない
+	    UI_LOCK_NO_TOAST  1 ならトーストを出さない (--toast を付けても出さない)
+	    UI_LOCK_TOAST_SEC  トーストの間隔の秒 (既定 300。--toast のときだけ使う)
+	    UI_LOCK_TOAST_LOG  あれば、トーストを出す代わりに、そのファイルへ 1 行足す (数える口)
 	TS 版は、走らせた処理系 (bun は bun:ffi、node は koffi) で同じ試験を流す。
 	UI_LOCK_TEST_TARGET に Rust 版の exe を渡すと、exe を試す。そのときは TS 版とロックを
 	取り合えることも見る (同じ名前のロックを、別の実装どうしで守れること)。
@@ -149,10 +151,13 @@ console.log('');
 		yes('止めたら owner.json を消す', !fs.existsSync(ownerFile), '残っている');
 	}
 	{
-		// 放棄: 持ち主を強制終了しても、次が取れる
-		const holder = startHolder(['run', '--', ...sleeper(20000)], env);
+		// 放棄: 持ち主を強制終了しても、次が取れる。
+		// 持ち主 (run) だけを止める。/T で子ごと止めると、子が先に死んで run が後始末 (放す・記録を消す) を
+		// してしまうことがあり、放棄にならず「放棄」が出ない (12 回中 2 回、bun ・ node ・ exe で起きた)。
+		// 子は取り残されるが、3 秒で終わる
+		const holder = startHolder(['run', '--', ...sleeper(3000)], env);
 		await waitFor(() => fs.existsSync(ownerFile), 5000);
-		spawnSync('taskkill', ['/PID', String(holder.pid), '/T', '/F']);
+		spawnSync('taskkill', ['/PID', String(holder.pid), '/F']);
 		await holder.done;
 		const r = run(['run', '--wait', '5s', '--', ...sleeper(0)]);
 		eq('放棄されたロックは次が取れる', 0, r.code);
@@ -167,6 +172,10 @@ console.log('');
 		const n = run(['run', '--', ic, ...ia]);
 		eq('包まれた中の ui-lock は待たずに流す', 9, n.code);
 		yes('素通しは待たない', Date.now() - t0 < 6000, String(Date.now() - t0));
+		// 包まれた中では待たないので、--toast を付けても無視する (誤りにしない)
+		const [tc, ta] = cmdOf(['run', '--toast', '--wait', '2s', '--', ...sleeper(0, 9)]);
+		const w = run(['run', '--', tc, ...ta]);
+		eq('包まれた中の --toast は無視して流す', 9, w.code);
 	}
 	{
 		// 祖先でない pid を UI_LOCK_HELD に書いても、素通しにならない
@@ -237,6 +246,48 @@ console.log('');
 		await fmDone;
 		eq('上限を超えたら fm に終了を知らせる', 77, fmExit);
 		eq('fm が終わったら取れる', 0, r.code);
+	}
+	{
+		// トースト (決定 297-A): 既定では出さない。--toast を付けたときだけ、間隔ごとに出す。
+		// 本物のトーストは画面に出るので、UI_LOCK_TOAST_LOG に 1 行ずつ書く口で数える。間隔は UI_LOCK_TOAST_SEC で縮める
+		const toastLog = (name: string): string => path.join(work, 'toast-' + name + '.log');
+		const toastEnv = (name: string, noToast: boolean): NodeJS.ProcessEnv => {
+			const e: NodeJS.ProcessEnv = { ...env, UI_LOCK_TOAST_SEC: '1', UI_LOCK_TOAST_LOG: toastLog(name) };
+			if (noToast) e.UI_LOCK_NO_TOAST = '1'; else delete e.UI_LOCK_NO_TOAST;
+			return e;
+		};
+		const lines = (name: string): number => {
+			try { return fs.readFileSync(toastLog(name), 'utf8').split('\n').filter((l) => l !== '').length; } catch { return 0; }
+		};
+		const waitRun = (name: string, extra: string[], noToast: boolean): Promise<number> => {
+			const [c, a] = cmdOf(['run', ...extra, '--wait', '4s', '--', ...sleeper(0)]);
+			const p = spawn(c, a, { env: toastEnv(name, noToast), stdio: 'ignore' });
+			return new Promise<number>((resolve) => { p.on('exit', (code) => resolve(code ?? -1)); p.on('error', () => resolve(-1)); });
+		};
+		const holder = startHolder(['run', '--', ...sleeper(9000)], env);
+		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		// 3 つの待ちを同時に流す (同じロックを待つだけで、互いに邪魔をしない)
+		const [none, on, onButNo] = await Promise.all([
+			waitRun('none', [], false),
+			waitRun('on', ['--toast'], false),
+			waitRun('on-no', ['--toast'], true),
+		]);
+		eq('--toast なしの待ちは上限で 3', 3, none);
+		eq('--toast ありの待ちは上限で 3', 3, on);
+		eq('--toast あり + UI_LOCK_NO_TOAST の待ちは上限で 3', 3, onButNo);
+		eq('--toast なしは、待っても (間隔 1 秒で 4 秒) トーストを出さない', 0, lines('none'));
+		yes('--toast ありは、待つ間に間隔ごとにトーストを出す (間隔 1 秒で 4 秒。2 回以上)', lines('on') >= 2, String(lines('on')) + ' 行');
+		eq('--toast あり + UI_LOCK_NO_TOAST=1 は、NO_TOAST が勝って出さない', 0, lines('on-no'));
+		await holder.done;
+		// 引数の扱い: --toast は値を取らない。-- の後ろは子の引数。hold には無い
+		const free = run(['run', '--toast', '--', ...sleeper(0, 6)]);
+		eq('--toast は run の引数として受け付ける (空きなら、そのまま子を流す)', 6, free.code);
+		const next = run(['run', '--toast', '--wait', '5s', '--', ...sleeper(0, 6)]);
+		eq('--toast の次のオプションを食わない', 6, next.code);
+		const child = run(['run', '--', runner, '-e', 'process.exit(process.argv.includes("--toast") ? 9 : 0)', '--', '--toast']);
+		eq('-- の後ろの --toast は子の引数', 9, child.code);
+		eq('hold には --toast が無い (引数の誤り 5)', 5, run(['hold', '--toast', '--kind', 'user', '--pid', String(process.pid)]).code);
+		yes('--help に --toast がある', run(['--help']).out.includes('--toast'), '無い');
 	}
 	if (target) {
 		// 別の実装どうし: TS 版 (走らせた処理系) が持つ間、exe は取れない。逆も同じ

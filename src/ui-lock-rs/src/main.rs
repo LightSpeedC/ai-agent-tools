@@ -20,7 +20,7 @@ const EXIT_BAD_ARGS: u8 = 5;
 const DEFAULT_TIMEOUT_SEC: u64 = 10 * 60; // 決定 252-B
 const DEFAULT_WAIT_SEC: u64 = 60 * 60; // 決定 253-A
 const OWNER_PRINT_SEC: u64 = 60;
-const TOAST_SEC: u64 = 5 * 60; // 決定 254-A
+const TOAST_SEC: u64 = 5 * 60; // --toast のときの間隔 (決定 254-A。既定で出さないのは 297-A)
 
 const WAIT_OBJECT_0: u32 = 0;
 const WAIT_ABANDONED: u32 = 0x80;
@@ -151,11 +151,13 @@ fn is_ancestor(pid: u32) -> bool {
 const USAGE: &str = "ui-lock: 画面 ・ マウス ・ キーを使う作業を、全プロジェクトで 1 つずつにする
 
 使い方:
-  ui-lock run [--timeout <時間>] [--wait <時間>] [--also <名前>]… [--evict-user-after <時間>] -- <コマンド> [引数…]
+  ui-lock run [--timeout <時間>] [--wait <時間>] [--also <名前>]… [--evict-user-after <時間>] [--toast] -- <コマンド> [引数…]
       ロックを取ってコマンドを流し、終わったら放す。子には UI_LOCK_HELD=<ui-lock の pid> を渡す
       --timeout  実行の上限 (既定 10m)。過ぎたら子のプロセスごと止めて放す (終了コード 4)
       --wait     取れるまで待つ上限 (既定 60m)。過ぎたら終了コード 3
-                 待つ間は 1 分ごとに持ち主を出し、5 分ごとに Windows のトーストで知らせる
+                 待つ間は 1 分ごとに持ち主を出す
+      --toast    待つ間、5 分ごとに Windows のトーストでも知らせる (既定は出さない。トーストは画面の試験を止めうる。
+                 環境変数 UI_LOCK_NO_TOAST=1 があれば、--toast を付けても出さない)
       --also     一緒に取るロックの名前 (移行中の古い名前。例 Local\\fm-ui-tests)。何度でも書ける
       --evict-user-after
                  持ち主が利用者のとき、この長さ待ったら持ち主の fm へ終了を知らせる (既定 10m)
@@ -395,8 +397,23 @@ impl Locks {
 
 /* ---- トースト ---- */
 
+/// トーストの間隔。UI_LOCK_TOAST_SEC は試験用 (数えられる正の数のときだけ使う)
+fn toast_interval() -> Duration {
+	match std::env::var("UI_LOCK_TOAST_SEC").ok().and_then(|s| s.parse::<f64>().ok()) {
+		Some(v) if v.is_finite() && v > 0.0 => Duration::from_secs_f64(v),
+		_ => Duration::from_secs(TOAST_SEC),
+	}
+}
+
 fn toast(title: &str, body: &str) {
 	if std::env::var("UI_LOCK_NO_TOAST").as_deref() == Ok("1") {
+		return;
+	}
+	// 試験用: UI_LOCK_TOAST_LOG があれば、トーストを出す代わりに、そのファイルへ 1 行足す
+	if let Some(log) = std::env::var_os("UI_LOCK_TOAST_LOG").filter(|s| !s.is_empty()) {
+		if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
+			let _ = writeln!(f, "{} / {}", title, body);
+		}
 		return;
 	}
 	let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\'', "''");
@@ -511,10 +528,12 @@ fn run(args: &[String]) -> Result<u8, BadArgs> {
 	let mut timeout_sec = DEFAULT_TIMEOUT_SEC;
 	let mut wait_sec = DEFAULT_WAIT_SEC;
 	let mut evict_sec = DEFAULT_EVICT_SEC;
+	let mut toast_on = false; // 決定 297-A: 既定では出さない。--toast のときだけ、待つ間にトーストを出す
 	let mut names = vec![lock_name()];
 	let mut i = 0;
 	while i < opts.len() {
 		match opts[i].as_str() {
+			"--toast" => toast_on = true, // 値を取らない。i を進めない
 			"--timeout" => {
 				i += 1;
 				timeout_sec = parse_duration(opts.get(i))?;
@@ -565,7 +584,7 @@ fn run(args: &[String]) -> Result<u8, BadArgs> {
 			let _ = std::io::stdout().flush();
 			last_print = Some(now);
 		}
-		if now - last_toast >= Duration::from_secs(TOAST_SEC) {
+		if toast_on && now - last_toast >= toast_interval() {
 			let (project, _) = where_am_i();
 			let who = if is_user { "利用者が使用中です".to_string() } else { format!("持ち主: {}", owner_text(read_owner())) };
 			toast("ui-lock を待っています", &format!("{} が {} 分待っています。{}", project, (now - t0).as_secs() / 60, who));

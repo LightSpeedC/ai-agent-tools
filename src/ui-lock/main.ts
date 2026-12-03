@@ -34,7 +34,7 @@ const DEFAULT_TIMEOUT_SEC = 10 * 60; // 決定 252-B
 const DEFAULT_WAIT_SEC = 60 * 60; // 決定 253-A (利用者の指定で 60 分)
 const DEFAULT_EVICT_SEC = 10 * 60; // 依頼 #1955 (利用者が持つ間、10 分待ったら終了を知らせる)
 const OWNER_PRINT_SEC = 60; // 待つ間、持ち主を出す間隔 (依頼 #1948)
-const TOAST_SEC = 5 * 60; // 待つ間、トーストを出す間隔 (決定 254-A)
+const TOAST_SEC = 5 * 60; // --toast のとき、待つ間にトーストを出す間隔 (決定 254-A。既定で出さないのは 297-A)
 const HOLD_READY_SEC = 5; // hold が持ち役の返事を待つ長さ
 
 const WAIT_OBJECT_0 = 0;
@@ -47,11 +47,13 @@ const PROCESSENTRY32W_SIZE = 568; // x64 の配置 (dwSize 0 ・ th32ProcessID 8
 const USAGE = `ui-lock: 画面 ・ マウス ・ キーを使う作業を、全プロジェクトで 1 つずつにする
 
 使い方:
-  ui-lock run [--timeout <時間>] [--wait <時間>] [--also <名前>]… [--evict-user-after <時間>] -- <コマンド> [引数…]
+  ui-lock run [--timeout <時間>] [--wait <時間>] [--also <名前>]… [--evict-user-after <時間>] [--toast] -- <コマンド> [引数…]
       ロックを取ってコマンドを流し、終わったら放す。子には UI_LOCK_HELD=<ui-lock の pid> を渡す
       --timeout  実行の上限 (既定 10m)。過ぎたら子のプロセスごと止めて放す (終了コード 4)
       --wait     取れるまで待つ上限 (既定 60m)。過ぎたら終了コード 3
-                 待つ間は 1 分ごとに持ち主を出し、5 分ごとに Windows のトーストで知らせる
+                 待つ間は 1 分ごとに持ち主を出す
+      --toast    待つ間、5 分ごとに Windows のトーストでも知らせる (既定は出さない。トーストは画面の試験を止めうる。
+                 環境変数 UI_LOCK_NO_TOAST=1 があれば、--toast を付けても出さない)
       --also     一緒に取るロックの名前 (移行中の古い名前。例 Local\\fm-ui-tests)。何度でも書ける
       --evict-user-after
                  持ち主が利用者のとき、この長さ待ったら持ち主の fm へ終了を知らせる (既定 10m)
@@ -273,8 +275,20 @@ class Locks {
 
 /* ---- トースト (決定 254-A) ---- */
 
+/** トーストの間隔 (秒)。UI_LOCK_TOAST_SEC は試験用 (数えられる正の数のときだけ使う) */
+function toastSec(): number {
+	const v = Number(process.env.UI_LOCK_TOAST_SEC || '');
+	return Number.isFinite(v) && v > 0 ? v : TOAST_SEC;
+}
+
 function toast(title: string, body: string): void {
 	if (process.env.UI_LOCK_NO_TOAST === '1') return;
+	// 試験用: UI_LOCK_TOAST_LOG があれば、トーストを出す代わりに、そのファイルへ 1 行足す
+	const log = process.env.UI_LOCK_TOAST_LOG;
+	if (log) {
+		try { fs.appendFileSync(log, title + ' / ' + body + '\n'); } catch { /* 試験の口。書けなくても待ちは続ける */ }
+		return;
+	}
 	const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, "''");
 	const script = [
 		"[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
@@ -349,10 +363,12 @@ async function run(args: string[]): Promise<number> {
 	let timeoutSec = DEFAULT_TIMEOUT_SEC;
 	let waitSec = DEFAULT_WAIT_SEC;
 	let evictSec = DEFAULT_EVICT_SEC;
+	let toastOn = false; // 決定 297-A: 既定では出さない。--toast のときだけ、待つ間にトーストを出す
 	const also: string[] = [];
 	for (let i = 0; i < opts.length; i++) {
 		const o = opts[i];
-		if (o === '--timeout') timeoutSec = parseDuration(opts[++i]);
+		if (o === '--toast') toastOn = true; // 値を取らない。++i しない
+		else if (o === '--timeout') timeoutSec = parseDuration(opts[++i]);
 		else if (o === '--wait') waitSec = parseDuration(opts[++i]);
 		else if (o === '--evict-user-after') evictSec = parseDuration(opts[++i]);
 		else if (o === '--also') { const v = opts[++i]; if (!v) throw new BadArgs('--also に名前が要ります'); also.push(v); }
@@ -386,7 +402,7 @@ async function run(args: string[]): Promise<number> {
 			console.log('[待ち] ' + nowText() + ' 使用中: ' + ownerText(o));
 			lastPrint = now;
 		}
-		if (now - lastToast >= TOAST_SEC * 1000) {
+		if (toastOn && now - lastToast >= toastSec() * 1000) {
 			const me = whereAmI();
 			const who = o?.kind === 'user' ? '利用者が使用中です' : '持ち主: ' + ownerText(o);
 			toast('ui-lock を待っています', me.project + ' が ' + Math.round((now - t0) / 60000) + ' 分待っています。' + who);

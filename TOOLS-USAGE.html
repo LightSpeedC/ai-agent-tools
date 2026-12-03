@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-03</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-04</p>
 	</div>
 </div>
 
@@ -1193,12 +1193,14 @@ ui-lock status                                                     # 今の持�
 		<thead><tr><th>オプション</th><th>意味</th></tr></thead>
 		<tbody>
 			<tr><td class="nowrap"><code>--timeout &lt;時間&gt;</code></td><td>実行の上限。既定 <code>10m</code>。過ぎたら子のプロセスごと止めて放し、終了コード 4</td></tr>
-			<tr><td class="nowrap"><code>--wait &lt;時間&gt;</code></td><td>取れるまで待つ上限。既定 <code>60m</code>。過ぎたら持ち主を出して終了コード 3。待つ間は 1 分ごとに持ち主を出し、5 分ごとに Windows のトーストで知らせる</td></tr>
+			<tr><td class="nowrap"><code>--wait &lt;時間&gt;</code></td><td>取れるまで待つ上限。既定 <code>60m</code>。過ぎたら持ち主を出して終了コード 3。待つ間は 1 分ごとに持ち主を出す</td></tr>
+			<tr><td class="nowrap"><code>--toast</code></td><td>待つ間、5 分ごとに Windows のトーストでも知らせる。<strong>既定は出さない</strong> (トーストは、画面の試験を流している別のセッションの邪魔になりうる。決定 297-A)。値を取らない。環境変数 <code>UI_LOCK_NO_TOAST=1</code> があれば、<code>--toast</code> を付けても出さない。包まれた中 (待たない) では付けても無視する。<code>hold</code> には無い</td></tr>
 			<tr><td class="nowrap"><code>--also &lt;名前&gt;</code></td><td>一緒に取るロックの名前。何度でも書ける。1 つでも取れなければ全部を放して待つ (取り合いで固まらない)</td></tr>
 		</tbody>
 	</table>
 	</div>
 
+	<p>試験用の環境変数: <code>UI_LOCK_TOAST_SEC</code> はトーストの間隔 (秒。既定 300)、<code>UI_LOCK_TOAST_LOG</code> は、トーストを出す代わりにそのファイルへ 1 行足す。どちらも <code>--toast</code> があるときだけ働く。</p>
 	<p>時間は <code>30s</code> ・ <code>10m</code> ・ <code>1h</code> の形。終了コードは、子の終了コード ・ 1 (<code>status</code> で使用中) ・ 3 (待ちの上限) ・ 4 (実行の上限) ・ 5 (引数の誤り)。</p>
 	<p>持ち主 (プロジェクト ・ worktree ・ コマンド ・ 開始時刻 ・ pid ・ 上限) は <code>%LOCALAPPDATA%\ai-interactive-desktop\owner.json</code> に書き、放すときに消す。持ち主が放さずに死んだときは、OS が次へ渡し、取った側が「放棄」と出す。</p>
 	<p>Node ・ Rust ・ PowerShell のどれからでも、外側を <code>ui-lock run -- …</code> で包めば使える。</p>
