@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>失敗の振り返り (2026-11-11 〜 11-26)</title>
+<style>
+	:root{
+		--navy1:#12224d; --navy2:#2f5fbf;
+		--ink:#1c2330; --ink-soft:#4a5568; --line:#d9dfe8; --code-bg:#f4f6fa;
+		--link:#1a4fa0;
+		--accent:#12224d; --accent2:#2f5fbf; --soft:#f2f5fb;
+	}
+	/* 章のアクセント色 (4 章 / 色相 280 → 0 を 93.3 度刻み) */
+	.ch01{ --accent:hsl(280,78%,25%);   --accent2:hsl(280,58%,55%);   --soft:hsl(280,28%,95%); }
+	.ch02{ --accent:hsl(186.7,78%,25%); --accent2:hsl(186.7,58%,55%); --soft:hsl(186.7,28%,95%); }
+	.ch03{ --accent:hsl(93.3,78%,25%);  --accent2:hsl(93.3,58%,55%);  --soft:hsl(93.3,28%,95%); }
+	.ch04{ --accent:hsl(0,78%,25%);     --accent2:hsl(0,58%,55%);     --soft:hsl(0,28%,95%); }
+
+	*{ box-sizing:border-box; }
+	body{
+		margin:0; background:#fff; color:var(--ink,#1c2330);
+		font-family:"Segoe UI","Yu Gothic UI",Meiryo,sans-serif;
+		font-size:15.5px; line-height:1.85;
+	}
+
+	.titlebar{
+		background:#12224d;
+		background:linear-gradient(135deg,var(--navy1,#12224d),var(--navy2,#2f5fbf));
+		color:#fff; padding:34px 30px 30px;
+	}
+	.titlebar .inner{ max-width:1600px; margin:0 auto; }
+	.titlebar h1{ font-size:1.95em; margin:0 0 8px; }
+	.titlebar .lead{ margin:0 0 10px; font-size:.98em; color:#dce6fb; background:transparent; }
+	.titlebar .date{ margin:0; font-size:.88em; color:#c6d5f5; background:transparent; }
+	.titlebar code{ background:rgba(255,255,255,.16); color:#fff; border:none; }
+
+	.wrap{ max-width:1600px; margin:0 auto; padding:0 30px; }
+	.wrap a{ color:var(--link,#1a4fa0); background:transparent; }
+	.backlink{ margin:18px 0 0; font-size:.94em; }
+
+	section{
+		background:#f2f5fb;
+		background:linear-gradient(180deg,var(--soft,#f2f5fb),#fff);
+		color:var(--ink,#1c2330);
+		border:1px solid var(--line,#d9dfe8); border-radius:10px;
+		padding:4px 26px 26px; margin:34px 0;
+	}
+	section h1{
+		background:#12224d;
+		background:linear-gradient(100deg,var(--accent,#12224d),var(--accent2,#2f5fbf));
+		color:#fff; padding:14px 20px; margin:26px 0 20px;
+		border-radius:8px; font-size:1.35em;
+		box-shadow:0 3px 10px rgba(0,0,0,.18);
+	}
+	section h1 code{ background:rgba(255,255,255,.16); color:#fff; border:none; }
+	h2{
+		border-left:6px solid var(--accent,#12224d);
+		background:#f2f5fb;
+		background:linear-gradient(90deg,var(--soft,#f2f5fb),#fff);
+		color:var(--accent,#12224d);
+		padding:6px 12px; margin:30px 0 12px; font-size:1.16em;
+	}
+	h3{
+		display:inline-block; border-bottom:2px dotted var(--accent2,#2f5fbf);
+		padding-bottom:3px; margin:20px 0 8px; font-size:1.03em;
+	}
+	p{ margin:12px 0; }
+	ul,ol{ margin:12px 0; padding-left:1.6em; }
+	li{ margin:5px 0; }
+
+	code{
+		background:#f4f6fa;
+		background:var(--code-bg,#f4f6fa); color:#17335f;
+		border:1px solid var(--line,#d9dfe8);
+		padding:1px 5px; border-radius:4px; font-size:.93em;
+		font-family:Consolas,"Courier New",monospace;
+	}
+
+	.tablewrap{ overflow-x:auto; margin:14px 0; }
+	table{
+		border-collapse:collapse; width:100%; font-size:.94em;
+		border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.08);
+	}
+	th{
+		background:#12224d;
+		background:linear-gradient(100deg,var(--accent,#12224d),var(--accent2,#2f5fbf));
+		color:#fff; text-align:left; padding:9px 12px; white-space:nowrap;
+	}
+	td{ padding:9px 12px; border-bottom:1px solid var(--line,#d9dfe8); vertical-align:top; }
+	tr:nth-child(even) td{ background:#fafbfe; color:var(--ink,#1c2330); }
+	td.nowrap{ white-space:nowrap; }
+	td.num{ text-align:right; }
+
+	.callout{
+		border-left:6px solid var(--accent,#12224d);
+		background:#f2f5fb;
+		background:linear-gradient(180deg,var(--soft,#f2f5fb),#fff);
+		color:var(--ink,#1c2330);
+		border-radius:0 8px 8px 0; padding:12px 16px; margin:16px 0;
+	}
+	.callout strong{ color:var(--accent,#12224d); background:transparent; }
+
+	.toc{ margin:26px 0 6px; }
+	.toc ol{
+		list-style:none; display:flex; flex-wrap:wrap; gap:8px;
+		padding:0; margin:0; counter-reset:toc;
+	}
+	.toc ol li{ counter-increment:toc; }
+	.toc ol a{
+		display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+		overflow:hidden; text-overflow:ellipsis; white-space:normal;
+		width:310px; max-width:100%;
+		background:#12224d;
+		background:linear-gradient(100deg,var(--accent,#12224d),var(--accent2,#2f5fbf));
+		color:#fff; text-decoration:none; padding:9px 13px;
+		border-radius: 6px; font-size:.95em; line-height:1.45;
+		font-weight:700;
+	}
+	.toc ol a::before{ content:counter(toc) ". "; font-weight:700; }
+
+	footer{
+		max-width:1600px; margin:0 auto; padding:18px 30px 0;
+		border-top:1px solid var(--line,#d9dfe8);
+		background:#fff; color:var(--ink-soft,#4a5568); font-size:.94em;
+	}
+	footer a{ color:var(--link,#1a4fa0); background:transparent; }
+	/* ホームへ戻るリンク。⌂ のアイコンだけの紺のバッジ (共通ルール「root の README.html と資料の html は相互リンクする」) */
+	.wrap a.home, footer a.home{
+		display:inline-block; vertical-align:middle; line-height:1; text-decoration:none;
+		background:#12224d;
+		background:linear-gradient(100deg,var(--navy1,#12224d),var(--navy2,#2f5fbf));
+		color:#fff; padding:3px 9px; border-radius:6px;
+	}
+	a.home svg{ display:block; }
+</style>
+</head>
+
+<div class="titlebar">
+	<div class="inner">
+		<h1>失敗の振り返り (2026-11-11 〜 11-26)</h1>
+		<p class="lead">会話の記録から、AI の作業の失敗を拾い、共通ルールとフックに突き合わせて、ルール化の候補を挙げる。</p>
+		<p class="date">📅 作成: 2026-11-26 / 更新: 2026-11-26</p>
+	</div>
+</div>
+
+<div class="wrap">
+
+<p class="backlink"><a class="home" href="../../README.html" aria-label="戻る" title="README へ戻る"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v7h4v-4h2v4h4V7h2z"/></svg></a></p>
+
+<div class="toc">
+	<h2>目次</h2>
+	<ol>
+		<li class="ch01"><a href="#ch01">範囲と方法</a></li>
+		<li class="ch02"><a href="#ch02">拾った失敗</a></li>
+		<li class="ch03"><a href="#ch03">ルール ・ フックとの突き合わせ</a></li>
+		<li class="ch04"><a href="#ch04">ルール化の候補</a></li>
+	</ol>
+</div>
+
+<section class="ch01" id="ch01">
+	<h1>範囲と方法</h1>
+	<ul>
+		<li><strong>範囲</strong>: 2026-11-11 02:23 (JST) から 11-26 21:51 まで。前の振り返り <a href="r261111-01-失敗の振り返り.html">r261111-01</a> の後から今まで。会話の記録は 4 本 (親の 2 本と、子の tools-w1 ・ tools-review)</li>
+		<li><strong>方法</strong>: サブエージェント 2 本 (読むだけ) が、利用者の発言 ・ フックに止められた行 ・ AI が誤りを認めた本文を抜き出して、失敗を拾った。1 本目は 11/11 〜 11/17 の親の記録、2 本目は 11/14 〜 11/26 の親の記録と、子の 2 本</li>
+		<li><strong>拾った基準</strong>: 利用者に指摘 ・ 訂正された / AI が自分で誤りに気づいて報告した / フックに止められた / 同じ種類の失敗が 2 回以上</li>
+		<li><strong>前回との重なり</strong>: 1 本目は 11/11 00:00 から読んだので、前回すでに数えた分 (11/11 00:24 の「試験を先に書く順の違反」と「外への送信」など) が混ざった。ここでは数えていない</li>
+	</ul>
+	<div class="callout">
+		<strong>限界</strong>: 利用者本人の訂正の言葉は、1 本目の範囲 (11/11 〜 11/17) では見つからなかった。2 本目は、利用者の発言とフックの拒否と転機の前後だけを読み、全応答は通読していない。「記録を先に済と書いた」「パスや個人名の露出」「未検証の断定」は、拾えていない (無い、という意味ではない)。親の記録の 11/21 〜 11/25 は、利用者の発言が少なく、フックの拒否の 1 件以外は見ていない (11/21 の #1 ・ #4 は、子の tools-w1 の記録から拾った)。フックの設定のファイルは開いておらず、フックの名前は記録に残った文言から決めた。回数は、行番号の数え方が粗いので「約」を付ける。
+	</div>
+</section>
+
+<section class="ch02" id="ch02">
+	<h1>拾った失敗</h1>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>#</th><th>いつ (JST)</th><th>何が起きたか</th><th>回数</th></tr></thead>
+		<tbody>
+			<tr><td class="num">1</td><td class="nowrap">11/11 〜 11/26</td><td>応答の終わり ・ ツールを呼ぶ直前の文が英語だけになり、Stop ・ PreToolUse フックに止められた (11/11 09:43 ごろに差し戻し、11/14 21:18、11/17 17:00 〜 11/18 00:34、11/21 22:46 〜 23:39、11/26 12:29 など)</td><td class="num">約 30</td></tr>
+			<tr><td class="num">2</td><td class="nowrap">11/11 〜 11/26</td><td>Bash で <code>sed</code> ・ <code>awk</code> を使おうとして止められた</td><td class="num">11</td></tr>
+			<tr><td class="num">3</td><td class="nowrap">11/14 〜 11/26</td><td>Bash で <code>cd</code> を使おうとして止められた</td><td class="num">3</td></tr>
+			<tr><td class="num">4</td><td class="nowrap">11/21 23:37 ・ 11/26 15:28</td><td><code>git commit</code> に載せるファイルを名指ししておらず止められた。11/21 は merge 中に <code>-- &lt;パス&gt;</code> を付けて <code>fatal: cannot do a partial commit during a merge</code> で再失敗し、<code>git add</code> も止まって、取り込みが 3 手戻った</td><td class="num">2</td></tr>
+			<tr><td class="num">5</td><td class="nowrap">11/14 〜 11/26</td><td>html2md の生成物 (.md) を直接 Edit しようとして止められた (正本は HTML)</td><td class="num">3</td></tr>
+			<tr><td class="num">6</td><td class="nowrap">11/14 〜 11/26</td><td>失敗した Edit ・ Write が残ったまま commit しようとして止められた</td><td class="num">3</td></tr>
+			<tr><td class="num">7</td><td class="nowrap">11/17 〜 11/21</td><td>Edit の文字列の誤り (インデントの数、文字列に実改行が入った、正規表現のエスケープ落ち) で、Edit をやり直した</td><td class="num">4</td></tr>
+			<tr><td class="num">8</td><td class="nowrap">11/14 13:51 〜 21:02</td><td>chat の待受けを張れておらず (<code>aichat waiters</code> で 0 本)、2 回目は先頭に <code>cat</code> を入れて入力待ちで止まり、21:02 には発言 #1961 の見落としを利用者に問われた (「対応した? 返信は?」)。3 つは種類が違い、見落としが張り忘れの結果かは確かめていない</td><td class="num">3</td></tr>
+			<tr><td class="num">9</td><td class="nowrap">11/12 05:01 ・ 11/19</td><td>見張りの <code>tail -f</code> が 3 時間 39 分残った。11/19 には、Stop フックが知らせた残りの <code>tail</code> ・ <code>grep</code> を、「別のセッションのもの」と判断して、確かめずに流した</td><td class="num">2</td></tr>
+			<tr><td class="num">10</td><td class="nowrap">11/14 14:37</td><td>会話の記録が 50.8 MB になり、Stop フックが引継ぎの提案を促した。その後も、利用者が「引継ぎして」と言うまで作業が続いた (推測を含む)</td><td class="num">1</td></tr>
+			<tr><td class="num">11</td><td class="nowrap">11/11 09:40 ・ 09:45</td><td>試験の期待値の誤り (終了コード 5 と決まっていたのに別の値、試験の材料のプロジェクト名に <code>status</code> の字が入って、コードの不具合と取り違えかけた)。AI の自己申告</td><td class="num">2</td></tr>
+			<tr><td class="num">12</td><td class="nowrap">11/17 23:07</td><td>file-manager への返信案で、発言番号の表記を誤り、利用者に「発信番号表記に注意。ルール守って」と直された</td><td class="num">1</td></tr>
+			<tr><td class="num">13</td><td class="nowrap">11/17 23:08</td><td>依頼元が決めるべき書式の案を、こちらから先に出さず、利用者に「こちらで仕様案は出せないの?」と問われた</td><td class="num">1</td></tr>
+			<tr><td class="num">14</td><td class="nowrap">11/18 00:04</td><td>tools-review の指摘 9 件を、課題にせず直接処理し、利用者に「レビューは課題にして消化して」と言われた</td><td class="num">1</td></tr>
+			<tr><td class="num">15</td><td class="nowrap">11/18 00:27</td><td>ローカルルールを md だけ直し、対の html を直し忘れ、利用者に「ルールhtmlに反映してね」と言われた</td><td class="num">1</td></tr>
+			<tr><td class="num">16</td><td class="nowrap">11/19 13:32</td><td>決めること 2 点 (276 と 277) を一度に出し、利用者に「1つずつ詳しく説明して。聞いて」と言われた</td><td class="num">1</td></tr>
+			<tr><td class="num">17</td><td class="nowrap">11/26 12:39 〜 13:28</td><td>ローカルルール第 6 章 (commit したら push してよい) があるのに「push してよいですか」と聞いて止まり、利用者に「ここではcommitしたらpushしてよいルールでは?」と言われた</td><td class="num">1</td></tr>
+		</tbody>
+	</table>
+	</div>
+</section>
+
+<section class="ch03" id="ch03">
+	<h1>ルール ・ フックとの突き合わせ</h1>
+	<p>✅ 防ぐルールまたはフックがある ・ ⚠️ 一部 (あるが破られた ・ 文だけ) ・ ❌ 無い ・ 保留 (確かめきれない)。フックの名前 (Stop ・ PreToolUse など) は、記録に残った文言から決めた。設定は開いていない。</p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>#</th><th>防ぐルール</th><th>防ぐフック</th><th>判定</th></tr></thead>
+		<tbody>
+			<tr><td class="num">1</td><td>「AIエージェント応答の言語」</td><td>Stop ・ PreToolUse が止める。前回の候補 245 (止めた英文を引用して返す) は入ったが、11/12 に自分で「効かなかった」と報告している。1 日あたりでは、前回 約 13 回 (27 回 ÷ 約 2 日)、今回 約 2 回 (約 30 回 ÷ 約 15 日) で、減ってはいるが 0 にならない。範囲の長さが違い、数え方も粗いので、比べは目安</td><td>⚠️ 止めるが、書くのは止まらない</td></tr>
+			<tr><td class="num">2 ・ 3 ・ 5 ・ 6</td><td>「Bash に手が伸びる操作は、道具に置き換える」ほか</td><td>止める (記録に残る拒否は、すべて止まった)</td><td>✅</td></tr>
+			<tr><td class="num">4</td><td>「修正は1点ずつ、確認を重視」(名指しの commit)</td><td>名指しの無い commit は止める。merge 中は <code>-- &lt;パス&gt;</code> が使えない、という例外の決まりが無い</td><td>⚠️</td></tr>
+			<tr><td class="num">7</td><td>無し (Edit の書き方)</td><td>無し</td><td>❌ (手戻りは小さい)</td></tr>
+			<tr><td class="num">8</td><td>ローカル第 4 章「chat の待受けは、無ければ自分で張る」</td><td>SessionStart の知らせ (応答を始められず、次の発言を受けてから張る)。張れたかを見るものは無い</td><td>⚠️ 3 回破られた</td></tr>
+			<tr><td class="num">9</td><td>「短く終わるはずの作業は、見張る」(後始末)</td><td>Stop フックが、残った <code>tail</code> ・ <code>grep</code> を知らせる。自分のものかを確かめる決まりが無い</td><td>⚠️ 知らせを流した</td></tr>
+			<tr><td class="num">10</td><td>「セッションを引き継ぐ」(50 MB)</td><td>Stop フックが知らせた。提案の決まり (作業の区切りで提案) が守られたかは、確かめきれていない</td><td>保留 (推測を含む)</td></tr>
+			<tr><td class="num">11</td><td>「テストのルール」</td><td>無し</td><td>⚠️ 1 回ずつ。自己申告のみ</td></tr>
+			<tr><td class="num">12</td><td>「発言に時刻 ・ 件数 ・ 版 ・ 発言番号を書くときは、送る直前にコマンドで測った値を写す」</td><td>無し</td><td>⚠️ 破られた (1 回)</td></tr>
+			<tr><td class="num">13</td><td>無し (依頼元が決める書式に、こちらから案を出す)</td><td>無し</td><td>❌ (1 回)</td></tr>
+			<tr><td class="num">14</td><td>ローカル第 8 章 ・ 「課題の管理」(指摘は課題にして消化)</td><td>無し</td><td>⚠️ 破られた (1 回)</td></tr>
+			<tr><td class="num">15</td><td>「HTMLデザインルール」(ドキュメントは HTML が正)</td><td>生成物の .md の直接の Edit は止める。ローカルルールの html 側を直し忘れるのは止めない</td><td>⚠️ (1 回)</td></tr>
+			<tr><td class="num">16</td><td>「機能を追加 ・ 変更するときの順序」(決めることは 1 つずつ聞く)</td><td>無し</td><td>⚠️ 破られた (1 回)</td></tr>
+			<tr><td class="num">17</td><td>ローカル第 6 章</td><td>無し</td><td>⚠️ 破られた (1 回。利用者の指摘で直った)</td></tr>
+		</tbody>
+	</table>
+	</div>
+</section>
+
+<section class="ch04" id="ch04">
+	<h1>ルール化の候補</h1>
+	<p>2 回以上起きた失敗を挙げる。ルールがあるのに破られた失敗は、1 回だけで、利用者の指摘でその場で直ったものを除いて挙げる (共通ルールの基準を、この 1 回だけの分について狭めた。理由は下の注記)。文だけで止まらなかったものは、フックで止める案を先に書く。ルールへの書き込みは、利用者の指示を待つ。恒久対策と暫定対策は、案ごとに分ける。</p>
+
+	<h2>289: 待受けの張り忘れ ・ 張り誤り (#8、3 回)</h2>
+	<ul>
+		<li><strong>289-A (推す、恒久対策)</strong>: ローカル第 4 章の対象のプロジェクトで、Stop フックが <code>aichat waiters</code> を数え、このプロジェクトの待受けが 0 本なら知らせる。推す理由: SessionStart の知らせは応答を始められず、張れたかを誰も見ていない。11/14 の 3 回は、どれも「張れていないのに気づかない」だった</li>
+		<li><strong>289-B (暫定対策)</strong>: ローカル第 4 章に、張り方の 1 行 (先頭に余計なものを付けず、背景で起動する) と、張ったあとに <code>aichat waiters</code> で数えることを足す。文だけなので、再発しうる</li>
+	</ul>
+
+	<h2>290: 英語の混入 (#1、約 30 回)</h2>
+	<ul>
+		<li><strong>恒久対策は、まだ無い</strong>。止めたとき英文を引用して返す案 (245) は入ったが、効いていない。止めても、書くのは止まらない</li>
+		<li><strong>290-A (推す。調査で、対策ではない)</strong>: 英語になる直前の場面 (ツールを呼ぶ前の 1 行 ・ 要約のあと ・ フックの差し戻しの直後 ・ 子や他のセッションへの文) を、記録から件数で分け、最も多い場面を特定する課題を立てる。推す理由: 場面が分からないまま、対策を足しても当たらない。場面が決まれば、その書き出しを決まった日本語の形にする案を、改めて出す</li>
+		<li><strong>290-B (暫定対策)</strong>: ツールを呼ぶ前の 1 行を「〜を読みます」の形に決める。共通ルールに足す。文だけなので、再発しうる</li>
+	</ul>
+
+	<h2>291: 見張りの残りの確かめ (#9、2 回)</h2>
+	<ul>
+		<li><strong>291-A (推す、恒久対策)</strong>: Stop フックの知らせに、そのプロセスを起こしたセッションかどうか (起動時に pid を控えたファイルとの突き合わせ) を付ける。自分のものだけ、止めるよう促す。推す理由: 前回 (248) でフックは入ったが、知らせの 11/19 に「別のセッションのもの」と見当で判断し、確かめていない</li>
+		<li><strong>291-B (暫定対策)</strong>: 「短く終わるはずの作業は、見張る」に「知らせを受けたら、<code>psls</code> で親と開始時刻を見て、自分のものかを確かめる」を足す。文だけなので、再発しうる</li>
+	</ul>
+
+	<h2>292: merge 中の commit (#4、2 回)</h2>
+	<ul>
+		<li><strong>292-A (推す、恒久対策)</strong>: 共通ルール「git の使い方」に「merge 中は <code>git commit -m …</code> を、パスを付けずに行う。載る一覧は <code>git diff --cached --name-only</code> で見る」を足し、名指しを求めるフックは、merge 中 (<code>.git/MERGE_HEAD</code> がある間) だけ、パスなしの commit を通す。推す理由: 今は、ルールどおりに名指しすると失敗し、失敗のあと <code>git add</code> まで止まって、取り込みが 3 手戻った</li>
+		<li><strong>292-B (292-A の補助。単独では暫定対策)</strong>: merge の前に、自分の変更を全部 commit しておく手順を、ルールに足す。merge 中の commit は起きにくくなるが、衝突の解消の commit は残るので、一部しか直らない</li>
+	</ul>
+
+	<div class="callout">
+		<strong>候補にしなかったもの</strong>: #2 ・ #3 ・ #5 ・ #6 はフックが止めた。#10 は、守られたかを確かめきれないので保留 (推測を含む)。#7 は手戻りが小さい。#11 ・ #13 ・ #15 は 1 回だけで、その場で直した。#12 ・ #14 ・ #16 ・ #17 は「ルールがあるのに破られた」種類だが、1 回だけで、利用者の指摘でその場で直り、同じ種類の再発が無いので、この回は候補にしなかった (共通ルールの文言より狭い。広げるかは、利用者が決める)。次に同じ種類が出たら候補に上げる。
+	</div>
+</section>
+
+</div>
+
+<footer>
+	<a class="home" href="../../README.html" aria-label="戻る" title="README へ戻る"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v7h4v-4h2v4h4V7h2z"/></svg></a>
+</footer>
+
+</body>
+</html>
