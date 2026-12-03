@@ -8,7 +8,7 @@
 		issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>]
 		          [--body <本文>] [--root <dir>] [--json]       todo/ に課題を立てる
 		issue show <id> [--root <dir>] [--json]                課題を 1 件読む
-		issue list [--state 未,着手,済,archived | --all] [--group <g>] [--root <dir>] [--json]
+		issue list [--state 未,着手,済,archived | --all] [--group <g>] [--unconfirmed] [--root <dir>] [--json]
 		                                                       課題の一覧 (既定は未・着手)
 
 	状態は、置いてあるフォルダ (todo / doing / done / archived) で持つ。
@@ -19,7 +19,7 @@
 
 	出力に絶対パスを出さない (ファイルはプロジェクトからの相対パス)。
 	更新の操作 (new ・ set ・ todo ・ archive ・ unarchive) は、作業ツリーのファイルを変えるだけで、commit しない。
-		issue set <id> --state 未|着手|済 [--root <dir>] [--json]   状態を変える (隣のフォルダへ動かす。追跡中なら git mv)
+		issue set <id> --state 未|着手|済 [--unconfirmed] [--root <dir>] [--json]   状態を変える (--unconfirmed: 報告元の確認が未のまま済にする) (隣のフォルダへ動かす。追跡中なら git mv)
 		issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n>] [--root <dir>] [--json]
 		issue search <語> [--regex] [--state … | --all] [--group <g>] [--root <dir>] [--json]
 		issue confirm <id> [--undo] [--root <dir>] [--json]         報告元の確認 (confirmed) を直す (その行だけ。フォルダは動かさない)
@@ -63,9 +63,9 @@ const Usage = [
 	'  issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す)',
 	'  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文>] [--root <dir>] [--json]   (--refs には chat の発言 #1923 ・ m261117-0c も並べられる)',
 	'  issue show <id> [--root <dir>] [--json]               課題を 1 件読む',
-	'  issue list [--state 未,着手,済,archived | --all] [--group <g>] [--missing <鍵,…>] [--root <dir>] [--json]   (--missing は version ・ released ・ kind ・ note のどれかを持たない課題)',
+	'  issue list [--state 未,着手,済,archived | --all] [--group <g>] [--missing <鍵,…>] [--unconfirmed] [--root <dir>] [--json]   (--missing は version ・ released ・ kind ・ note のどれかを持たない課題。--unconfirmed は報告元の確認が false の課題で、済 ・ archived も含む)',
 	'  issue search <語> [--regex] [--state 未,着手,済,archived | --all] [--group <g>] [--root <dir>] [--json]',
-	'  issue set <id> [--state 未|着手|済] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>] [--root <dir>] [--json]',
+	'  issue set <id> [--state 未|着手|済 [--unconfirmed]] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>] [--root <dir>] [--json]',
 	'                                                                 状態を変える (隣のフォルダへ動かす。着手にすると started を、済にすると closed を JST で書く) ・ 鍵を書く (値が空なら鍵を消す。note の複数行は | の塊で書く)',
 	'  issue stats [--since <yyyy-mm-dd>] [--until <yyyy-mm-dd>] [--root <dir>] [--json]   日別に 立てた ・ 着手にした ・ 済にした ・ 残り の数を出す (既定は、いちばん古い日付から今日まで)',
 	'  issue backfill-closed [--dry-run | --apply] [--skip-commit <hash,…>] [--root <dir>] [--json]   済 (done/ ・ archived/) で closed の無い課題に、git の履歴 (done/ ・ archived/ に現れた commit の日時、JST) から closed を書く (既定は --dry-run。一度に 10 件以上が現れた commit は、移行とみなして飛ばす。書いたあとに確かめ、だめなら戻す)',
@@ -294,8 +294,8 @@ function requireId(o: Options, usage: string): string {
 }
 
 function runSet(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root', '--state', '--version', '--released', '--kind', '--note', '--started', '--closed'], flags: ['--json'], positionals: 1 });
-	const id = requireId(o, 'issue set <id> [--state 未|着手|済] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>]');
+	const o = parseOptions(rest, { valued: ['--root', '--state', '--version', '--released', '--kind', '--note', '--started', '--closed'], flags: ['--json', '--unconfirmed'], positionals: 1 });
+	const id = requireId(o, 'issue set <id> [--state 未|着手|済 [--unconfirmed]] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>]');
 	const state = o.values.get('--state');
 	const fields: FieldValues = {};
 	for (const k of [...FieldKeys, ...StampKeys]) {
@@ -303,12 +303,13 @@ function runSet(rest: string[]): number {
 		if (v !== undefined) fields[k] = v;
 	}
 	const hasFields = Object.keys(fields).length > 0;
+	if (o.flags.has('--unconfirmed') && state === undefined) throw new UsageError('--unconfirmed は --state 済 と一緒に使う (報告元の確認が未のまま済にする)');
 	if (state === undefined && !hasFields) throw new UsageError('--state (未 ・ 着手 ・ 済) か、--version ・ --released ・ --kind ・ --note ・ --started ・ --closed が要る');
 	const root = existingRoot(o);
 	// --state と一緒のときは、先に鍵の検査だけをする (値の誤り・読めないファイル)。そのあと状態を動かし、動いたら鍵を書く。
 	// どれかが失敗すれば、何も変えない (鍵だけ書かれて、状態は動かないことが無い)。値が空なら、その鍵を消す
 	if (hasFields && state !== undefined) setFields(root, id, fields, true);
-	const stateResult = state === undefined ? null : setState(root, id, state);
+	const stateResult = state === undefined ? null : setState(root, id, state, o.flags.has('--unconfirmed'));
 	const written = hasFields ? setFields(root, id, fields) : null;
 	// 形の誤り (重複 ・ x-foo など) が残るファイルにも、その行だけを書く設計。書いたうえで、確かめるよう知らせる (決定 274-A)。
 	// 標準エラーに出すので、--json の標準出力は変わらない
@@ -326,11 +327,12 @@ function runSet(rest: string[]): number {
 	const r = stateResult as NonNullable<typeof stateResult>;
 	if (r.warning !== undefined) console.error(`[警告] ${id}: ${r.warning}`);
 	if (o.flags.has('--json')) {
-		console.log(JSON.stringify({ id: r.id, state: r.state, folder: r.folder, from: r.from, file: r.file, stamps: r.stamps, ...(written === null ? {} : { changed: written.changed }) }));
+		console.log(JSON.stringify({ id: r.id, state: r.state, folder: r.folder, from: r.from, file: r.file, stamps: r.stamps, ...(r.unconfirmed ? { unconfirmed: true } : {}), ...(written === null ? {} : { changed: written.changed }) }));
 	} else if (!r.moved) {
 		console.log(`[OK] ${id} は既に ${r.state} (${r.folder}/)。動かさない`);
 	} else {
 		console.log(`[OK] ${id} を ${r.from.state} から ${r.state} へ動かした (${r.from.folder}/ → ${r.folder}/)`);
+		if (r.unconfirmed) console.log(`[注意] 報告元の確認 (confirmed) は未 (false) のまま。確かめたら issue confirm ${id} (まとめて探すのは issue list --unconfirmed)`);
 	}
 	autoRender(root);
 	return ExitOk;
@@ -626,8 +628,9 @@ function runGroupMove(rest: string[], kind: 'archive' | 'unarchive'): number {
 // ---- list ----
 
 function runList(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root', '--state', '--group', '--missing'], flags: ['--json', '--all'], positionals: 0 });
-	const folders = foldersFrom(o);
+	const o = parseOptions(rest, { valued: ['--root', '--state', '--group', '--missing'], flags: ['--json', '--all', '--unconfirmed'], positionals: 0 });
+	// --unconfirmed (i261203-03): 報告元の確認が false の課題。済・archived も含めるので、--state ・ --all が無ければ全部のフォルダを読む
+	const folders = o.flags.has('--unconfirmed') && !o.values.has('--state') && !o.flags.has('--all') ? [...Folders] : foldersFrom(o);
 	const root = existingRoot(o);
 	// --missing <鍵,…>: そのうちどれかを持たない課題だけ (決定 271-A)。鍵は version ・ released ・ kind ・ note
 	let missing: string[] = [];
@@ -637,7 +640,7 @@ function runList(rest: string[]): number {
 		const bad = missing.filter((k) => !(FieldKeys as readonly string[]).includes(k));
 		if (bad.length > 0) throw new UsageError(`--missing に使えない鍵: ${bad.join(' ・ ')} (${FieldKeys.join(' ・ ')} をカンマで区切る)`);
 	}
-	const items = listIssues(root, folders, o.values.get('--group') ?? null, (m) => console.error(m), missing);
+	const items = listIssues(root, folders, o.values.get('--group') ?? null, (m) => console.error(m), missing, o.flags.has('--unconfirmed'));
 	if (o.flags.has('--json')) {
 		console.log(JSON.stringify(items));
 	} else {

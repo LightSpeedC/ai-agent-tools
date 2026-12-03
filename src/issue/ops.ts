@@ -280,7 +280,7 @@ export type ListItem = { id: string; state: string; folder: Folder; group: strin
  * 指定のフォルダの課題を、id の順に並べて返す。メタ情報が読めないものは飛ばし、warn で知らせる。
  * missing の鍵のどれかを持たない課題だけに絞る (決定 271-A。空なら絞らない)
  */
-export function listIssues(root: string, folders: Folder[], group: string | null, warn: (message: string) => void, missing: string[] = []): ListItem[] {
+export function listIssues(root: string, folders: Folder[], group: string | null, warn: (message: string) => void, missing: string[] = [], unconfirmed: boolean = false): ListItem[] {
 	const items: ListItem[] = [];
 	for (const folder of folders) {
 		for (const name of listMdNames(path.join(itemsDirOf(root), folder))) {
@@ -301,6 +301,8 @@ export function listIssues(root: string, folders: Folder[], group: string | null
 			const get = (k: string): string => parts.parsed.pairs.find((p) => p.key === k)?.value ?? '';
 			if (group !== null && get('group') !== group) continue;
 			if (missing.length > 0 && !missing.some((k) => get(k) === '')) continue;
+			// 報告元があり、確認が false の課題だけ (i261203-03)
+			if (unconfirmed && !(parts.parsed.pairs.some((p) => p.key === 'from') && get('confirmed') === 'false')) continue;
 			const closed = get('closed');
 			items.push({ id: nameMatch[1], state: StateOf[folder], folder, group: get('group'), title: get('title'), created: get('created'), ...(closed !== '' ? { closed } : {}), file: loaded.rel });
 		}
@@ -313,7 +315,7 @@ export function listIssues(root: string, folders: Folder[], group: string | null
 const TodoItemLine = /^(\s*- \[)(未|着手|済)(\]\s*)(.*)$/;
 
 /** 済 (done/ ・ archived/) に置ける条件を満たさない理由。満たしていれば空 */
-function doneBlockers(text: string): string[] {
+function doneBlockers(text: string, allowUnconfirmed: boolean = false): string[] {
 	const parts = splitIssue(text);
 	if (parts.broken) return ['メタ情報を読めない'];
 	const reasons: string[] = [];
@@ -323,7 +325,7 @@ function doneBlockers(text: string): string[] {
 	}).length;
 	if (open > 0) reasons.push(`未・着手のやることが ${open} 件残っている`);
 	const get = (k: string): string | undefined => parts.parsed.pairs.find((p) => p.key === k)?.value;
-	if (get('from') !== undefined && get('confirmed') !== 'true') reasons.push('報告元の確認 (confirmed) が true でない');
+	if (!allowUnconfirmed && get('from') !== undefined && get('confirmed') !== 'true') reasons.push('報告元の確認 (confirmed) が true でない (issue list --unconfirmed で探し、確かめたら issue confirm <id>)');
 	return reasons;
 }
 
@@ -349,6 +351,8 @@ export type SetResult = {
 	id: string; state: string; folder: Folder; from: { state: string; folder: Folder }; file: string; moved: boolean;
 	/** 動かしたときに書いた・消した日時の鍵 (started ・ closed) */
 	stamps: string[];
+	/** --unconfirmed で、報告元の確認が未 (true でない) のまま済にした (i261203-03) */
+	unconfirmed?: boolean;
 	/** 日時を書けなかった理由 (状態は動かした)。読み書きできないファイル (BOM ・ CR など) のとき */
 	warning?: string;
 };
@@ -373,9 +377,10 @@ function stampsFor(text: string, from: Folder, target: Folder): FieldValues {
  * 動かしたあとに、started ・ closed を書く (動かしてから書く: 失敗しても状態は動いたまま。git mv は名前の変更だけを
  * stage するので、日時の書き込みは stage 前の変更として残る)
  */
-export function setState(root: string, id: string, state: string): SetResult {
+export function setState(root: string, id: string, state: string, unconfirmed: boolean = false): SetResult {
 	const target = SetTargets[state];
 	if (target === undefined) throw new UsageError(`--state に使えない語: ${state} (未 ・ 着手 ・ 済。archived は issue archive で動かす)`);
+	if (unconfirmed && target !== 'done') throw new UsageError('--unconfirmed は、--state 済 のときだけ使える (報告元の確認が未のまま済にする)');
 	const cur = locateIssue(root, id);
 	const from = { state: StateOf[cur.folder], folder: cur.folder };
 	if (cur.folder === 'archived') throw new Failure(`${id} は archived/ にある。グループを戻す issue unarchive <group> のあとで動かす`);
@@ -389,12 +394,14 @@ export function setState(root: string, id: string, state: string): SetResult {
 		if (target === 'done') throw e;
 	}
 	if (target === 'done') {
-		const reasons = doneBlockers(text);
+		const reasons = doneBlockers(text, unconfirmed);
 		if (reasons.length > 0) throw new Failure(`${id} を済にできない: ${reasons.join(' ・ ')}`);
 	}
 	const plan = stampsFor(text, cur.folder, target);
+	// --unconfirmed で、確認が未のまま済にしたか (報告元があり、confirmed が true でない)
+	const skipped = unconfirmed && doneBlockers(text).length > 0 && doneBlockers(text, true).length === 0;
 	moveIssueFile(root, `${ItemsRel}/${cur.folder}/${cur.name}`, toRel);
-	const result: SetResult = { id, state, folder: target, from, file: toRel, moved: true, stamps: [] };
+	const result: SetResult = { id, state, folder: target, from, file: toRel, moved: true, stamps: [], ...(skipped ? { unconfirmed: true } : {}) };
 	if (Object.keys(plan).length > 0) {
 		try {
 			result.stamps = setFields(root, id, plan).changed;
@@ -605,8 +612,6 @@ export function setConfirmed(root: string, id: string, value: boolean): ConfirmR
 	const get = (k: string): string | undefined => parts.parsed.pairs.find((p) => p.key === k)?.value;
 	const from = get('from');
 	if (from === undefined) throw new UsageError(`${id} には from (報告元) が無い。confirmed は、他プロジェクトからの報告の課題だけに要る`);
-	const isDone = located.folder === 'done' || located.folder === 'archived';
-	if (isDone && !value) throw new Failure(`${id} は ${located.folder}/ にある。報告元の確認を false に戻せない (先に issue set --state 着手)`);
 	const text = value ? 'true' : 'false';
 	if (get('confirmed') === text) return { id, confirmed: value, from, changed: false, file: rel };
 

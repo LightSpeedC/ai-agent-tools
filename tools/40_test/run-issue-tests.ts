@@ -464,11 +464,11 @@ console.log('--- やること ・ 報告元の確認 (済は done/ ・ archived/
 }
 {
 	const dir = std('confirmed-false-done', { [Done + 'i261103-01-a.md']: issueText({ from: 'project-a #1', confirmed: 'false' }) });
-	check('報告元の確認が true でないのに done/ にあればエラー (confirmed)', errorWith(checkRun(dir), 'confirmed'));
+	check('報告元の確認が false でも、done/ にあってよい (--unconfirmed で済にした印。i261203-03)', !errorWith(checkRun(dir), 'confirmed') && checkRun(dir).code === 0, checkRun(dir).out);
 }
 {
 	const dir = std('confirmed-false-archived', { [Archived + 'i261103-01-a.md']: issueText({ from: 'project-a #1', confirmed: 'false' }) });
-	check('報告元の確認が true でないのに archived/ にあればエラー (confirmed)', errorWith(checkRun(dir), 'confirmed'));
+	check('報告元の確認が false でも、archived/ にあってよい', !errorWith(checkRun(dir), 'confirmed') && checkRun(dir).code === 0, checkRun(dir).out);
 }
 {
 	const dir = std('confirmed-false-todo', { [Name1]: issueText({ from: 'project-a #1', confirmed: 'false' }) });

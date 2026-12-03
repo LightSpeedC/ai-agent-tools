@@ -329,7 +329,6 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add): Fil
 	}
 	if (confirmedOk) {
 		if (from !== undefined && confirmed === undefined) add('error', 'confirmed', rel, 'from があるのに confirmed が無い');
-		else if (from !== undefined && isDone && confirmed !== 'true') add('error', 'confirmed', rel, `報告元の確認 (confirmed) が true でないのに ${entry.folder}/ にある (済にできない)`);
 		else if (from === undefined && confirmed !== undefined) add('warning', 'confirmed', rel, 'from が無いのに confirmed がある');
 	}
 
