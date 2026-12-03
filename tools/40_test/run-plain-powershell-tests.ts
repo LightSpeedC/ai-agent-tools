@@ -1,6 +1,6 @@
 /*
 	ps1 の試験 (html2md ・ text ・ convert-encoding) を、素の Windows PowerShell 5.1 でも psh でも流して、全件が通ること (課題 i261119-01)。
-	夜 1 時のタスクは素の powershell で流す。psh は窓の出力エンコーディングを UTF-8 にするので、psh で通っても、素では落ちた
+	夜 3 時のタスクは素の powershell で流す。psh は窓の出力エンコーディングを UTF-8 にするので、psh で通っても、素では落ちた
 	(試験が子の出力を窓のエンコーディング = CP932 で読み、UTF-8 の日本語を化けさせていた)。
 	素は、bun の入口 (既定) と node の入口 (runners/*-node.cmd) の両方、psh は既定の入口で見る。
 */

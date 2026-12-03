@@ -5,7 +5,7 @@
 		. (Join-Path $PSScriptRoot 'invoke-utf8.ps1')
 
 	`& $Exe @args 2>&1` は、子の出力を窓の出力エンコーディング ([Console]::OutputEncoding) で読む。
-	素の Windows PowerShell 5.1 (夜 1 時のタスク) では CP932 なので、UTF-8 で出す日本語が化ける。
+	素の Windows PowerShell 5.1 (夜 3 時のタスク) では CP932 なので、UTF-8 で出す日本語が化ける。
 	psh は窓の側を UTF-8 にするので通っていた。窓のコードページは変えない (共通ルール)。子の出力だけを UTF-8 として読む。
 
 	Invoke-Utf8Lines <起動するもの> [<引数の配列>] [-MergeStderr]
