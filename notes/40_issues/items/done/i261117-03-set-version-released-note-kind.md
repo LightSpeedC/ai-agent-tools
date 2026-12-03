@@ -4,8 +4,9 @@ id: i261117-03
 title: issue set で version ・ released ・ note ・ kind を書けるようにし、知らない鍵を消さない
 group: 他プロジェクトからの要求
 created: 2026-11-17
+closed: 2026-12-03 23:59
 from: file-manager
-confirmed: false
+confirmed: true
 refs: #2039
 ---
 
@@ -22,4 +23,4 @@ refs: #2039
 ## やること
 - [済] 試験を先に足し ❌Red を見てから、meta ・ check ・ ops ・ main を直す (run-issue-tests ・ run-issue-ops-tests。bun ・ node とも ✅)
 - [済] 仕様 (課題ファイルの形と検査) と TOOLS-USAGE を更新する
-- [未] file-manager へ実装済みを知らせ、確認をもらう (version のあと、ハイフンを含む鍵 (x-foo) は今も形の誤りなので、確かめ方は x_foo で)
+- [済] file-manager へ実装済みを知らせ、確認をもらう (version のあと、ハイフンを含む鍵 (x-foo) は今も形の誤りなので、確かめ方は x_foo で)
