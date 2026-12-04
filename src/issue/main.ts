@@ -60,8 +60,8 @@ const ExitBadArgs = 5;
 const Usage = [
 	'使い方:',
 	'  issue check [--root <dir>] [--json]                   課題ファイルと project-uuid.txt を検査する',
-	'  issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す)',
-	'  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文>] [--root <dir>] [--json]   (--refs には chat の発言 #1923 ・ m261117-0c も並べられる)',
+	'  issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す。--root のフォルダが無ければ失敗で、何も作らない)',
+	'  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文>] [--root <dir>] [--json]   (--refs には chat の発言 #1923 ・ m261117-0c も並べられる。--root のフォルダが無ければ失敗で、何も作らない)',
 	'  issue show <id> [--root <dir>] [--json]               課題を 1 件読む',
 	'  issue list [--state 未,着手,済,archived | --all] [--group <g>] [--missing <鍵,…>] [--unconfirmed] [--root <dir>] [--json]   (--missing は version ・ released ・ kind ・ note のどれかを持たない課題。--unconfirmed は報告元の確認が false の課題で、済 ・ archived も含む)',
 	'  issue search <語> [--regex] [--state 未,着手,済,archived | --all] [--group <g>] [--root <dir>] [--json]',
@@ -125,6 +125,14 @@ function parseOptions(rest: string[], spec: Spec): Options {
 	return { values, flags, positionals, repeated };
 }
 
+/** --root で指したフォルダが存在すること。無ければ何も作らず失敗にする (置き場を作るのは、存在するフォルダへの issue init だけ。i261204-01) */
+function resolveExistingDir(rootArg: string): string {
+	const resolved = path.resolve(rootArg);
+	if (!fs.existsSync(resolved)) throw new UsageError('--root で指したフォルダが無い (何も作らない)');
+	if (!fs.statSync(resolved).isDirectory()) throw new UsageError('--root で指したものはフォルダではない (何も変えない)');
+	return resolved;
+}
+
 /** 既にある items/ を持つプロジェクトの root。--root があればそれ、無ければ作業フォルダから親をたどる */
 function existingRoot(o: Options): string {
 	const rootArg = o.values.get('--root');
@@ -180,7 +188,7 @@ function runCheck(rest: string[]): number {
 function runInit(rest: string[]): number {
 	const o = parseOptions(rest, { valued: ['--root'], flags: ['--new-id'], positionals: 0 });
 	const rootArg = o.values.get('--root');
-	const root = rootArg !== undefined ? path.resolve(rootArg) : (findProjectRoot(process.cwd()) ?? process.cwd());
+	const root = rootArg !== undefined ? resolveExistingDir(rootArg) : (findProjectRoot(process.cwd()) ?? process.cwd());
 	const r = initProject(root, o.flags.has('--new-id'));
 	if (r.result === 'created') console.log(`[OK] ${r.rel} を作った`);
 	else if (r.result === 'moved') console.log(`[OK] 古い project-id.txt を ${r.rel} に移した (project_uuid は同じ値。project_id にフォルダ名を書いた)`);
@@ -200,7 +208,7 @@ function runNew(rest: string[]): number {
 	const rootArg = o.values.get('--root');
 	let root: string;
 	if (rootArg !== undefined) {
-		root = path.resolve(rootArg);
+		root = resolveExistingDir(rootArg);
 	} else {
 		const found = findProjectRoot(process.cwd());
 		if (found === null) throw new UsageError('作業フォルダから親をたどっても、notes/40_issues/items/ を持つプロジェクトが見つからない (先に issue init を実行するか、--root で指す)');

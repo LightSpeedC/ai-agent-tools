@@ -495,6 +495,24 @@ console.log('--- 呼び方 ・ 出力');
 	check('items/ が無いプロジェクトを --root で指せば、終了コード 5', checkRun(dir).code === 5);
 }
 {
+	// i261204-01: 存在しないフォルダを --root に渡したとき、何も作らず失敗にする
+	for (const sub of [['new', '--title', 'x', '--group', 'g'], ['init']]) {
+		const ghost = path.join(work, 'ghost-' + sub[0]);
+		fs.rmSync(ghost, { recursive: true, force: true });
+		const r = run([...sub, '--root', ghost], work);
+		check(`存在しないフォルダを --root に渡した issue ${sub[0]} は、終了コード 5 で、理由を出す`, r.code === 5 && r.err.includes('--root'), `code=${r.code} err=${r.err}`);
+		check(`存在しないフォルダを --root に渡した issue ${sub[0]} は、そのフォルダを作らない`, !fs.existsSync(ghost));
+		const asFile = path.join(work, 'ghost-file-' + sub[0]);
+		fs.writeFileSync(asFile, 'keep');
+		const rf = run([...sub, '--root', asFile], work);
+		check(`ファイルを --root に渡した issue ${sub[0]} は、終了コード 5 で、ファイルを変えない`, rf.code === 5 && rf.err.includes('フォルダではない') && fs.readFileSync(asFile, 'utf8') === 'keep', `code=${rf.code} err=${rf.err}`);
+	}
+	const emptyNew = mkProject('empty-root-new', {});
+	check('存在する空のフォルダを --root に渡した issue new は、置き場と課題を作る (今ある動き)', run(['new', '--title', 'x', '--group', 'g', '--root', emptyNew], work).code === 0 && fs.existsSync(path.join(emptyNew, 'notes', '40_issues', 'items', 'project-uuid.txt')));
+	const empty = mkProject('empty-root', {});
+	check('存在する空のフォルダを --root に渡した issue init は、置き場を作る (今ある動き)', run(['init', '--root', empty], work).code === 0 && fs.existsSync(path.join(empty, 'notes', '40_issues', 'items', 'project-uuid.txt')));
+}
+{
 	const dir = std('args', {});
 	check('知らないサブコマンドは終了コード 5', run(['frobnicate'], dir).code === 5);
 	check('引数が無ければ終了コード 5 (使い方を出す)', run([], dir).code === 5);
