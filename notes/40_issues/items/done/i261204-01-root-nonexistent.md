@@ -5,8 +5,9 @@ title: issue new ・ init が、存在しないフォルダを --root に渡さ�
 group: issue
 created: 2026-12-04
 started: 2026-12-04 16:51
+closed: 2026-12-04 17:39
 from: file-manager m261204-03
-confirmed: false
+confirmed: true
 refs: m261204-03
 ---
 
@@ -25,4 +26,4 @@ file-manager の依頼 (m261204-03)。issue new に存在しないフォルダ�
 - [済] runNew ・ runInit に、--root のフォルダが存在することの検査を足す (UsageError、終了コード 5)
 - [済] TOOLS-USAGE (issue の --root) と使い方の文を直す
 - [済] 実装のあとのレビュー (tools-review) の指摘を確かめる
-- [未] file-manager へ知らせ、確かめてもらう (課題を閉じるのは確認のあと)
+- [済] file-manager へ知らせ、確かめてもらう (課題を閉じるのは確認のあと)
