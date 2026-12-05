@@ -519,7 +519,7 @@ console.log('--- 呼び方 ・ 出力');
 	// i261205-01 (決定 298-1-A ・ 298-2-A ・ 299-1-B): 読む側の 5 形と、書き換えるたびに全行を語の形に直すこと
 	check('--help が、やることの読む側の 5 形 (- [未] ・ - [着手] ・ - [済] ・ - [ ] ・ - [x] ・ - [X]) を教える', h.code === 0 && ['- [ ]', '- [x]', '- [X]', '空白は 1 つだけ'].every((s) => h.out.includes(s)), h.out.slice(-900));
 	check('--help が、書き換えるたびにそのファイルのやることの全行を語の形に直す (差分が出る ・ issue set 等は直さない) ことを教える', h.code === 0 && ['全行を語の形', '差分が出る', 'issue set'].every((s) => h.out.includes(s)), h.out.slice(-900));
-	check('--help が、数えない行 (* [ ] ・ コードフェンス ・ リンクの形) と、md の形以外 (- [] ・ - [~]) は issue check のエラーであることを教える', h.code === 0 && ['* [ ]', 'コードフェンス', 'リンクの形', '- [~]', 'issue check がエラー'].every((s) => h.out.includes(s)), h.out.slice(-900));
+	check('--help が、数えない行 (* [ ] ・ コードフェンス ・ リンクの形) と、md の形以外 (- [] ・ - [~]) は issue check のエラーであることを教える', h.code === 0 && ['* [ ]', 'コードフェンス', 'リンクの形', '- [~]', 'issue check がエラー', '~~~', '閉じないフェンス', 'frontmatter', '[[ノート名]]', '- [ ](url)'].every((s) => h.out.includes(s)), h.out.slice(-900));
 	check('--help に、古い「3 つだけ」の記述が残っていない', h.code === 0 && !h.out.includes('3 つだけ'), h.out.slice(-900));
 	const bad = run(['frobnicate'], work);
 	check('誤りの出力には、課題ファイルの形を出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
