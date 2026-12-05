@@ -137,7 +137,7 @@
 	<div class="inner">
 		<h1>prepare-test 計画 (ai-agent-tools)</h1>
 		<p class="lead">試験の前に、利用者が起動した fm.exe を止め、0 個になったことを確かめる共有 CLI を作る。止めてよい exe は <code>etc/prepare-test.ini</code> の許可リストに書く。課題 i261203-02 (file-manager の依頼 m261203-05 ・ 同プロジェクトの課題 i261203-08)。</p>
-		<p class="date">📅 作成: 2026-12-03 / 更新: 2026-12-05</p>
+		<p class="date">📅 作成: 2026-12-03 / 更新: 2026-12-06</p>
 	</div>
 </div>
 
@@ -288,7 +288,18 @@ exe = fm.exe</code></pre>
 	<ul>
 		<li>試作で踏んだ点: koffi は、出力の引数に渡した 8 バイトの領域から、ハンドルを <code>koffi.decode(領域, 'void *')</code> で取り出す (領域をそのまま渡すと、別のユーザ扱いになった)。bun は <code>readBigUInt64LE</code> で足りる。実装のときは、ui-lock の <code>Api</code> の形 (ハンドルの出し入れを 1 か所に集める) に合わせる。</li>
 		<li>bun で、子を起動して 300 ms 後の一覧に、その PID が 1 回だけ現れなかった (直後の一覧には現れた)。起動の遅れ (見込み。確かめていない) なので、試験は、起動したものが一覧に現れるまで待ってから止める (今の試験も、起動後に数えて確かめている)。</li>
-		<li>koffi は、この worktree には入っていないが、親のフォルダの <code>node_modules</code> から解決されて動いた。koffi が無い環境の扱いは、決めること。</li>
+		<li>koffi は、この worktree には入っていないが、親のフォルダ (リポジトリ直下) の <code>node_modules</code> から解決されて動いた。</li>
+	</ul>
+
+	<h2>koffi の取り込み方と、読めなかったとき (決定 i261119-01-d5 の選択肢 C)</h2>
+	<p><strong>決まったこと</strong>: bun は <code>bun:ffi</code>、node は <code>koffi</code> で、同じ呼び出し (一覧 ・ 閉じる要求 ・ 強制終了) を両方で動かす。tasklist ・ taskkill へは落とさない。終了コード 6 だけで止める案も採らない。以下は、その実装の仕方の案 (1 つ)。</p>
+	<ul>
+		<li><strong>読み方</strong>: ui-lock と同じ。<code>win32.ts</code> が、実行時に bun かを見て、bun なら <code>await import('bun' + ':ffi')</code>、node なら <code>(await import('koffi' as string)).default</code> を読む (型定義に無い名前を直に書くと <code>tsc</code> が止まるため、組み立てて読む。ui-lock の <code>loadApi</code> と同じ)。読むのは、止める部品を初めて使うときに 1 回だけで、結果は覚える。<code>--help</code> ・ 引数の検査 ・ ini の読み (終了コード 3 ・ 4) は、Win32 を読む前に済むので、koffi が無くても、今までどおり同じ終了コードで終わる。</li>
+		<li><strong>どこから読むか</strong>: <code>import('koffi')</code> は、<code>win32.ts</code> の場所 (<code>src/prepare-test/</code>) から親へたどって <code>node_modules/koffi</code> を探す。つまり<strong>リポジトリ直下の <code>node_modules</code></strong>。呼ぶ側のカレントには依存しない (入口 <code>bin/prepare-test</code> は、スクリプトの場所で <code>src/prepare-test/main.ts</code> を指す)。koffi は <code>package.json</code> の <code>dependencies</code> (<code>^3.3.2</code>) にあり、このリポジトリの直下で 3.3.2 が入っていることを確かめた。<code>node_modules</code> は git に入れない (追跡されているファイルは 0 件)。</li>
+		<li><strong>node で koffi が見つかる条件</strong>: ① 共有ツールの置き場 (リポジトリ) の直下で <code>npm install</code> が済んでいる。② その PC の Windows 向けの koffi (取り込み済みの実行部) が読める。PATH の入口 <code>bin/prepare-test</code> は <strong>bun を優先し、無いときだけ node</strong> で動かす。したがって koffi が要るのは、bun の無い PC の node だけ。</li>
+		<li><strong>それでも読めなかったとき (案)</strong>: 終了コード 6 (道具の内部の失敗) で終え、標準エラーに 1 行を出す: <code>[NG] 道具の内部の失敗: Win32 の呼び出しを読めない (node の koffi が見つからない)。bun を入れるか、ai-agent-tools の直下で npm install を実行する</code> (原因の例外のメッセージを後ろに付ける)。何も止めない。tasklist ・ taskkill には落とさない (決定 d5)。終了コードに新しい番号は足さない (6 は、もともと内部の失敗)。</li>
+		<li><strong>bun で <code>bun:ffi</code> が読めない</strong>ことは、実際には起きないが、同じ経路 (読み込みの失敗 → 6) で終える。</li>
+		<li><strong>試験</strong>: 読み込みの関数を差し替えられるようにし (<code>win32.ts</code> が、読む処理を引数で受ける。本物は既定)、「読み込みが失敗する」差し替えで、<code>runCli</code> が 6 を返し、上のメッセージを出し、<strong>それより前の検査 (3 ・ 4) は読み込みを呼ばずに先に返る</strong>ことを見る。実際に koffi を隠した node の試験は、<code>node_modules</code> がリポジトリの中にあり、隠すとほかの試験を壊すので、しない。</li>
 	</ul>
 
 	<h2>今の動きと、置き換えても無くさない形 (b)</h2>
@@ -321,28 +332,23 @@ exe = fm.exe</code></pre>
 	<p>先に書き、❌Red を見てから作る。bun と node の両方で流す。利用者の実プロセスには触れない (試験が起動した <code>ping.exe</code> のコピーだけ)。</p>
 	<ul>
 		<li><strong>今ある動きを無くさない</strong>: 上の表の「守る試験」を、置き換える前の版で ✅ にしておき、置き換えたあとも同じ試験で ✅ になること。</li>
-		<li><strong>新しい試験</strong>: ① 自分が起動したコピーが「自分」と判定される。② 一覧が、大小の違う名前でも拾う。③ 名前が違うと止めない (PID を指して、別の名前を渡す。止まらず、生きている)。④ 窓へ閉じる要求は、窓を出す試験用の exe で通せるかを、書くときに確かめる (通せなければ「試験で見られない部分」に残す)。⑤ koffi が無い node の動き (決めることの答えに従う)。</li>
+		<li><strong>新しい試験</strong>: ① 自分が起動したコピーが「自分」と判定される。② 一覧が、大小の違う名前でも拾う。③ 名前が違うと止めない (PID を指して、別の名前を渡す。止まらず、生きている)。④ 窓へ閉じる要求は、窓を出す試験用の exe で通せるかを、書くときに確かめる (通せなければ「試験で見られない部分」に残す)。⑤ Win32 を読めないときの動き (上の節の差し替えの試験。終了コード 6 ・ メッセージ ・ 3 と 4 は先に返る)。⑥ bun と node で、同じ試験が同じ結果になる (同じ呼び出しを両方で動かす、決定 d5)。</li>
 		<li><strong>前と後を測る</strong>: 置き換える前に、<code>run-prepare-test-tests.ts</code> を bun と node で、同じ場所 ・ 同じ時刻の近くで流し、所要時間を記録する。置き換えたあとも同じ条件で測り、この章に書く。目標は、夜の上限 120 秒に対して、tasklist の遅さに引きずられない時間 (実測してから数字を決める)。</li>
 		<li>実装のあと、試験の後に残ったプロセス ・ 窓を数える (残れば試験を ❌ にする)。</li>
 	</ul>
 
 	<h2>出力と終了コードが変わる点 (必ず書く)</h2>
 	<ul>
-		<li><strong>終了コード</strong>: 0 ・ 3 ・ 4 ・ 5 ・ 6 の意味は、変えない。6 の中身が変わる: 「tasklist ・ taskkill を起動できない ・ 10 秒応答しない」が消え、「Win32 の読み込みに失敗した」(koffi が無い node を含む) が入る。「自分のユーザ名を取れない (USERDOMAIN ・ USERNAME)」の 6 は、SID を使うので無くなる。</li>
+		<li><strong>終了コード</strong>: 0 ・ 3 ・ 4 ・ 5 ・ 6 の意味は、変えない。6 の中身が変わる: 「tasklist ・ taskkill を起動できない ・ 10 秒応答しない」が消え、「Win32 の呼び出しを読めない」(node の koffi が見つからない場合を含む。メッセージの案は、上の「koffi の取り込み方」) が入る。「自分のユーザ名を取れない (USERDOMAIN ・ USERNAME)」の 6 は、SID を使うので無くなる。</li>
 		<li><strong>標準出力の報告</strong>: 形は同じ (見つけた ・ 止めた ・ 残り ・ 確かめの間に新しく起動された ・ 別のユーザの分)。<code>--json</code> も同じ。</li>
 		<li><strong>標準エラー</strong>: [警告] (自分のユーザで 0 件で、別のユーザの分だけある) の文言が実態と合わなくなる。今の文言は、「ユーザの絞り込み (USERDOMAIN ・ USERNAME) が合っていない」可能性を挙げるが、SID の比較には、その不一致が無い。決めること。</li>
 		<li><strong>TOOLS-USAGE</strong> の prepare-test の章 (終了コードの段落) が、「tasklist ・ taskkill が 10 秒応答しないとき」と「自分のユーザの絞り込みが合っていない場合」を書いている。実装のときに、実態に合わせて直す。</li>
 		<li><strong>止める時間</strong>: 窓を持たない exe (<code>ping.exe</code> 等) は、閉じる要求が効かないのに、今は 3 秒待ってから強制終了する。決めることの答えによって、ここが変わる。</li>
 	</ul>
 
-	<h2>決めること (親へ返す。番号は、親が利用者に聞くときに付ける)</h2>
+	<h2>決まったことと、決めること</h2>
+	<p><strong>決まった</strong>: koffi が無い node の扱いは、利用者が「koffi もしくは ffi で、bun でも node でも動くように」と決めた (決定 i261119-01-d5、選択肢 C)。上の「koffi の取り込み方」に反映した。残りの 2 つは、親が利用者に聞いている。</p>
 	<ul>
-		<li><strong>koffi が無い node で、どうするか</strong> (Windows API の挙動ではなく、構成の話)。
-			<ul>
-				<li><strong>推奨</strong>: 終了コード 6 で「koffi が無い。入れ方」を 1 行で出す。bun か、koffi の入った node を前提にする (ui-lock と同じ前提)。古い tasklist 版は残さない。理由: 残すと二重の実装になり、試験も 2 通りになり、遅さも残る。</li>
-				<li>古い tasklist ・ taskkill 版に落とす (spawn-server-ts は、koffi が無いと PowerShell の起動に落ちる)。動きは続くが、遅いまま ・ 保つ試験が増える。</li>
-			</ul>
-		</li>
 		<li><strong>窓が 1 枚も無かったとき、閉じる要求のあとの 3 秒待ちを飛ばすか</strong> (手順 2 の仕様変更)。
 			<ul>
 				<li><strong>推奨</strong>: 飛ばす。窓を 1 枚も見つけなかったら、閉じる要求は何も起こさないので、待っても無駄。窓を持たない exe の止めが 3 秒短くなり、実プロセスの試験の所要も減る。窓があれば、今までどおり最大 3 秒待つ。</li>
