@@ -1092,27 +1092,27 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		<thead><tr><th>場面</th><th>打つコマンド</th><th>起きること</th></tr></thead>
 		<tbody>
 			<tr><td class="nowrap">1. 使い始める</td><td class="nowrap"><code>issue init</code></td><td><code>notes/40_issues/items/</code> と <code>project-uuid.txt</code> を作る。プロジェクトで 1 回だけ。作ったら commit する</td></tr>
-			<tr><td class="nowrap">2. 課題を立てる</td><td><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--body &lt;本文&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;]</code></td><td><code>todo/</code> にファイルができ、番号 (<code>i261205-01</code>) が出る。<code>--from</code> を付けると <code>confirmed: false</code> も付く</td></tr>
+			<tr><td class="nowrap">2. 課題を立てる</td><td><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--body &lt;本文&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;]</code></td><td><code>todo/</code> にファイルができ、番号 (<code>i261205-01</code>) が出る。<code>--from</code> を付けると <code>confirmed: false</code> も付く。報告元がある課題は、済にする前に確認が要る (場面 7)</td></tr>
 			<tr><td class="nowrap">3. やることを足す</td><td><code>issue todo &lt;id&gt; --add &lt;文&gt;</code></td><td><code>- [未] 文</code> の行が、最後のやることの次に入る (無ければ末尾に <code>## やること</code> を作る)。番号は字下げした行も含め上から通し</td></tr>
 			<tr><td class="nowrap">4. 今の状態を見る</td><td><code>issue list</code> ・ <code>issue todo &lt;id&gt;</code> ・ <code>issue show &lt;id&gt;</code> ・ <code>issue view</code></td><td><code>list</code> は未・着手の一覧、<code>todo</code> はやることを番号付きで、<code>show</code> は 1 件の中身。<code>view</code> は <code>_issues.html</code> を作り直して、既定のアプリで開く</td></tr>
-			<tr><td class="nowrap">5. やることが済んだとき</td><td><code>issue todo &lt;id&gt; --done &lt;n&gt;</code></td><td>n 番目が <code>[済]</code> になる。取りかかったときは <code>--doing &lt;n&gt;</code> (<code>[着手]</code>)、戻すときは <code>--undone &lt;n&gt;</code></td></tr>
-			<tr><td class="nowrap">6. 課題に着手するとき</td><td><code>issue set &lt;id&gt; --state 着手</code></td><td>ファイルが <code>doing/</code> へ動き、<code>started</code> に JST の日時が入る</td></tr>
-			<tr><td class="nowrap">7. 課題が済んだとき</td><td><code>issue confirm &lt;id&gt;</code> (報告元があるときだけ、先に) → <code>issue set &lt;id&gt; --state 済</code></td><td>ファイルが <code>done/</code> へ動き、<code>closed</code> に JST の日時が入る</td></tr>
-			<tr><td class="nowrap">8. 片付ける</td><td><code>issue archive &lt;グループ|番号&gt;</code></td><td>グループの全件が済なら <code>archived/</code> へ動かす。番号なら済の 1 件だけを動かす</td></tr>
+			<tr><td class="nowrap">5. 課題に着手するとき</td><td><code>issue set &lt;id&gt; --state 着手</code></td><td>やることに取りかかる前に打つ。ファイルが <code>doing/</code> へ動き、<code>started</code> に JST の日時が入る</td></tr>
+			<tr><td class="nowrap">6. やることが済んだとき</td><td><code>issue todo &lt;id&gt; --done &lt;n&gt;</code></td><td>n 番目が <code>[済]</code> になる。取りかかったときは <code>--doing &lt;n&gt;</code> (<code>[着手]</code>)、戻すときは <code>--undone &lt;n&gt;</code></td></tr>
+			<tr><td class="nowrap">7. 課題が済んだとき</td><td><code>issue confirm &lt;id&gt;</code> (報告元があるときだけ。報告元が確かめて OK と返したら) → <code>issue set &lt;id&gt; --state 済</code></td><td>ファイルが <code>done/</code> へ動き、<code>closed</code> に JST の日時が入る</td></tr>
+			<tr><td class="nowrap">8. 片付ける</td><td><code>issue archive &lt;グループ|番号&gt;</code></td><td>グループの全件が済で、確認待ち (<code>confirmed</code> が false) が無ければ <code>archived/</code> へ動かす。<code>--unconfirmed</code> で済にした 1 件があると、グループ全体が止まる。番号なら済の 1 件だけを動かす (確認待ちなら動かせない)</td></tr>
 		</tbody>
 	</table>
 	</div>
 	<p><strong>済にできない条件</strong> (どちらも終了コード 1。何も動かない): <strong>やること (<code>[未]</code> ・ <code>[着手]</code>) が残っている</strong> ・ <strong>報告元の確認 (<code>confirmed</code>) が <code>true</code> でない</strong>。両方に当たると、1 つのメッセージに両方が出る。直し方は、やることを <code>--done</code> にする ・ 報告元に確かめて <code>issue confirm</code> を打つ。確認が取れていないが利用者が済にしてよいと決めたときだけ、<code>--unconfirmed</code> を付ける (「主なコマンド」)。</p>
 
 	<h3>やってはいけない書き方</h3>
-	<p>初心者のエージェントが書いた課題で見つかった乱れ。<code>issue check</code> が指摘する。</p>
+	<p>初心者のエージェントが書いた課題で見つかった乱れ。<strong>検査があるのは <code>kind</code> の形と鍵の順だけ</strong> (どちらも警告で、エラーではない)。ほかは検査が無く、目安である。</p>
 	<ul>
-		<li><strong>やることを日誌にしない。</strong>やること 1 つは、短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (800 字を超える行があった)。</li>
-		<li><strong>状態の語を二重に書かない。</strong><code>- [未] [未]</code> ・ <code>- [済] [未]</code> にしない。<code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> のどれか 1 つだけ。レビューの指摘の印に <code>[未]</code> を使わない (済の課題に未のやることが残り、<code>issue check</code> がエラーにする)。</li>
-		<li><strong><code>kind</code> は、小文字の英数字と <code>-</code> ・ <code>_</code> だけ。</strong>例は <code>fix</code> ・ <code>new</code>。日本語 (<code>不具合</code> 等) にしない。</li>
-		<li><strong>本文に <code>## やること</code> を書く。</strong>「場所: ・ 影響: ・ 直し方:」の段落だけにしない。</li>
-		<li><strong>frontmatter の鍵の順を守る</strong> (「1 件の形」の順)。手で書き換えて入れ替えない。</li>
-		<li><strong>題の頭に「不具合:」を付けない。</strong>種別は <code>kind</code> で持つ。</li>
+		<li><strong>やることを日誌にしない</strong> (検査なし。目安)。やること 1 つは、短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (800 字を超える行があった)。</li>
+		<li><strong>状態の語を二重に書かない</strong> (検査なし。目安)。<code>- [未] [未] 文</code> にしない。<code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> のどれか 1 つだけ。レビューの指摘の印に <code>[未]</code> を使わない。この形は未のやることとして数えるので、済の課題に残ると済にできず、<code>issue check</code> もエラーにする。</li>
+		<li><strong><code>kind</code> は、小文字の英数字と <code>-</code> ・ <code>_</code> だけ</strong> (<code>issue check</code> が警告)。例は <code>fix</code> ・ <code>new</code>。日本語 (<code>不具合</code> 等) にしない。</li>
+		<li><strong>本文に <code>## やること</code> を書く</strong> (検査なし。目安)。「場所: ・ 影響: ・ 直し方:」の段落だけにしない。</li>
+		<li><strong>frontmatter の鍵の順を守る</strong> (<code>issue check</code> が警告。「1 件の形」の順)。手で書き換えて入れ替えない。</li>
+		<li><strong>題の頭に「不具合:」を付けない</strong> (検査なし。目安)。種別は <code>kind</code> で持つ。</li>
 	</ul>
 
 	<h2>置き場</h2>

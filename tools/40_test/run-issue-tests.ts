@@ -525,11 +525,14 @@ console.log('--- 呼び方 ・ 出力');
 	const flowAt = h.out.indexOf('使う流れ');
 	const usageAt = h.out.indexOf('使い方:');
 	const flowText = flowAt >= 0 && usageAt > flowAt ? h.out.slice(flowAt, usageAt) : '';
-	const flowCmds = ['issue init', 'issue new', 'issue todo <id> --add', 'issue list', 'issue show', 'issue view', 'issue todo <id> --done', 'issue set <id> --state 着手', 'issue confirm', 'issue set <id> --state 済', 'issue archive'];
+	const flowCmds = ['issue init', 'issue new', 'issue todo <id> --add', 'issue list', 'issue show', 'issue view', 'issue set <id> --state 着手', 'issue todo <id> --done', 'issue confirm', 'issue set <id> --state 済', 'issue archive'];
 	const flowPos = flowCmds.map((s) => flowText.indexOf(s));
-	check('--help の先頭 (使い方: の前) に、使う流れ (init → new → todo --add → 見る → --done → 着手 → confirm → 済 → archive) の要約がこの順で出る', flowText !== '' && flowPos.every((p, i) => p >= 0 && (i === 0 || p > flowPos[i - 1])), `flowAt=${flowAt} usageAt=${usageAt} pos=${flowPos.join(',')}`);
+	check('--help の先頭 (使い方: の前) に、使う流れ (init → new → todo --add → 見る → 着手 → --done → confirm → 済 → archive) の要約がこの順で出る', flowText !== '' && flowPos.every((p, i) => p >= 0 && (i === 0 || p > flowPos[i - 1])), `flowAt=${flowAt} usageAt=${usageAt} pos=${flowPos.join(',')}`);
 	check('--help の使う流れが、済にできない条件 (やることが残る ・ confirmed が false) を教える', flowText.includes('やることが残') && flowText.includes('confirmed'), flowText.slice(-300));
 	check('--help の使う流れが、やってはいけない書き方 (短い 1 行 ・ 語の二重書き ・ kind の形 ・ ## やること ・ 鍵の順 ・ 題の頭の「不具合:」) を教える', ['やってはいけない', '短い 1 行', '[未] [未]', 'kind', '小文字の英数字', '## やること', '鍵の順', '不具合:'].every((s) => flowText.includes(s)), flowText.slice(-400));
+	// 検査があるものだけに「警告」、無いものは「検査なし。目安」と書く (レビュー ⚠️1)。流れの補足 (レビュー 3 ・ 4 ・ 5 ・ 6)
+	check('--help の「やってはいけない書き方」は、「issue check が指摘する」と言い切らず、検査があるもの (警告) と無いもの (検査なし ・ 目安) を分ける', !flowText.includes('issue check が指摘する') && flowText.includes('issue check が警告') && flowText.includes('検査なし') && flowText.includes('目安'), flowText.slice(-700));
+	check('--help の使う流れが、archive の条件 (確認待ちが無い)・confirm を打つ引き金 (報告元が確かめて)・報告元がある課題の確認 ・ init の commit を教える', ['確認待ち', '報告元が確かめて', '済にする前に確認が要る', 'commit'].every((s) => flowText.includes(s)), flowText.slice(0, 900));
 	const bad = run(['frobnicate'], work);
 	check('誤りの出力には、使う流れも出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('使う流れ') && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
 }
