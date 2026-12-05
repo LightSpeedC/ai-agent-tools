@@ -5,7 +5,8 @@
 	  - [未] ・ - [着手] ・ - [済]   語の形 (正式な形)
 	  - [ ]                          未 (markdown の形。括弧の中は空白 1 つだけ)
 	  - [x] ・ - [X]                 済 (markdown の形)
-	数えるのは、行頭 (字下げは可) が「- 」で始まる行だけ。コードフェンス (```) の中と、リンクの形 (- [x](url)) は数えない。
+	数えるのは、行頭 (字下げは可) が「- 」で始まる行だけ。コードフェンス (``` と ~~~。開いた字と同じ字で閉じる。閉じないフェンスは、フェンスとして扱わない) の中と、
+	リンクの形 (- [x](url) ・ - [ ](url)) と、ウィキリンクの箇条 (- [[ノート名]]) は数えない。frontmatter の中は、呼ぶ側が bodyStart で除く。
 	上の 5 形以外 (- [] ・ - [  ] ・ - [~] ・ - [保留] 等) は、数えず、状態の誤りとして返す (issue check がエラーにする)。
 	着手の markdown の書き方は無い (決定 298-2-A)。
 */
@@ -26,30 +27,56 @@ export type BadTodoLine = { index: number; word: string };
 const MarkState: Record<string, TodoState> = { 未: '未', 着手: '着手', 済: '済', ' ': '未', x: '済', X: '済' };
 
 const TodoLineRe = /^(\s*- \[)([^\]]*)\](?!\()(\s*)(.*)$/;
-const FenceRe = /^\s*```/;
+const FenceRe = /^\s*(`{3,}|~{3,})(.*)$/;
 
 /** 括弧の中の字から状態を引く。5 形以外は null */
 export function stateOfMark(mark: string): TodoState | null {
 	return Object.prototype.hasOwnProperty.call(MarkState, mark) ? MarkState[mark] : null;
 }
 
-/** lines を上から読み、やることの行と、状態の誤りの行を返す。コードフェンスの中は飛ばす */
-export function scanTodos(lines: readonly string[]): { items: TodoLineInfo[]; bad: BadTodoLine[] } {
+/** frontmatter (先頭の --- から閉じの --- まで) のあとの最初の行の位置。frontmatter が無ければ 0 */
+export function bodyStart(lines: readonly string[]): number {
+	if (lines[0] !== '---') return 0;
+	const end = lines.indexOf('---', 1);
+	return end < 0 ? 0 : end + 1;
+}
+
+/** コードフェンスの中 (開き ・ 閉じの行も) の位置。閉じないフェンス (最後の開き) は含めない (前と同じに数える) */
+function fenceLines(lines: readonly string[], from: number): Set<number> {
+	const skip = new Set<number>();
+	let open: { ch: string; len: number; at: number } | null = null;
+	for (let i = from; i < lines.length; i++) {
+		const m = FenceRe.exec(lines[i]);
+		if (m === null) continue;
+		if (open === null) {
+			open = { ch: m[1][0], len: m[1].length, at: i };
+			continue;
+		}
+		if (m[1][0] === open.ch && m[1].length >= open.len && m[2].trim() === '') {
+			for (let k = open.at; k <= i; k++) skip.add(k);
+			open = null;
+		}
+	}
+	return skip;
+}
+
+/**
+ * lines を上から読み、やることの行と、状態の誤りの行を返す。コードフェンスの中は飛ばす。
+ * from から読む (index は lines の中の位置のまま。frontmatter を除くときは bodyStart を渡す)
+ */
+export function scanTodos(lines: readonly string[], from = 0): { items: TodoLineInfo[]; bad: BadTodoLine[] } {
 	const items: TodoLineInfo[] = [];
 	const bad: BadTodoLine[] = [];
-	let inFence = false;
-	lines.forEach((line, index) => {
-		if (FenceRe.test(line)) {
-			inFence = !inFence;
-			return;
-		}
-		if (inFence) return;
-		const m = TodoLineRe.exec(line);
-		if (m === null) return;
+	const skip = fenceLines(lines, from);
+	for (let index = from; index < lines.length; index++) {
+		if (skip.has(index)) continue;
+		const m = TodoLineRe.exec(lines[index]);
+		if (m === null) continue;
+		if (m[2].startsWith('[')) continue;   // - [[ノート名]] (ウィキリンクの箇条)
 		const state = stateOfMark(m[2]);
 		if (state === null) bad.push({ index, word: m[2] });
 		else items.push({ index, state, mark: m[2], text: m[4] });
-	});
+	}
 	return { items, bad };
 }
 
@@ -61,7 +88,7 @@ export function withMark(line: string, mark: string): string {
 /** やることの全行 (md の形も語の形も) を、語の形にして返す。やること以外の行 ・ フェンスの中は、そのまま */
 export function toWordForm(lines: readonly string[]): string[] {
 	const out = [...lines];
-	for (const item of scanTodos(lines).items) {
+	for (const item of scanTodos(lines, bodyStart(lines)).items) {
 		if (item.mark !== item.state) out[item.index] = withMark(lines[item.index], item.state);
 	}
 	return out;

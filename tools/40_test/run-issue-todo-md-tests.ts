@@ -154,6 +154,53 @@ console.log('--- 書き換え (決定 299-1-B: 書くのは語の形。操作し
 	check('やることを書き換えない操作 (issue set --note) は、行を直さない', read(file).endsWith('\n- [ ] a\n- [x] b\n'), read(file));
 }
 
+console.log('--- tools-review の指摘 (12/5): 閉じないフェンス ・ ~~~ ・ ウィキリンク ・ frontmatter ・ 空白 + リンク');
+{
+	// 指摘 1: 閉じないフェンス (``` が 1 つだけ) は、フェンスとして扱わず、前と同じに数える (後ろのやることを数え落として済にできてしまわない)
+	const { dir } = project('open-fence', '\n```\n- [未] 後ろ\n');
+	check('閉じないフェンスのあとの - [未] は、前と同じに数える', lines(run(['todo', 'i261103-01'], dir)).join('|') === '1 [未] 後ろ', run(['todo', 'i261103-01'], dir).out);
+	const r = run(['set', 'i261103-01', '--state', '済'], dir);
+	check('``` が 1 つで、後ろに - [未] があれば、済にできない (set --state 済 が拒まれる)', r.code !== 0 && fs.existsSync(path.join(dir, ...(Doing + 'i261103-01-a.md').split('/'))), `code=${r.code} ${r.err}`);
+	const cdir = path.join(work, 'check-open-fence');
+	fs.rmSync(cdir, { recursive: true, force: true });
+	fs.mkdirSync(path.join(cdir, ...Done.split('/')), { recursive: true });
+	fs.writeFileSync(path.join(cdir, ...(Items + 'project-uuid.txt').split('/')), uuidText('check-open-fence'));
+	fs.writeFileSync(path.join(cdir, ...(Done + 'i261103-01-a.md').split('/')), issueText('\n```\n- [未] 後ろ\n'));
+	const rc = run(['check'], cdir);
+	check('済 (done/) に、閉じないフェンスと後ろの - [未] があれば、check が「済に未が残る」エラー ([todo])', rc.code === 1 && rc.out.includes('[todo]') && rc.out.includes('未・着手のやることが 1 件'), rc.out);
+}
+{
+	// 指摘 3: ~~~ もフェンス。開いた字で閉じる
+	const { dir, file } = project('tilde-fence', '\n~~~\n- [ ] 例\n~~~\n- [ ] 本物\n');
+	check('~~~ の中の - [ ] は数えない', lines(run(['todo', 'i261103-01'], dir)).join('|') === '1 [未] 本物', run(['todo', 'i261103-01'], dir).out);
+	run(['todo', 'i261103-01', '--done', '1'], dir);
+	check('~~~ の中の - [ ] は、書き換えない', read(file).endsWith('\n~~~\n- [ ] 例\n~~~\n- [済] 本物\n'), read(file));
+	const mixed = project('mixed-fence', '\n```\n- [ ] x\n~~~\n- [ ] y\n```\n- [済] z\n');
+	check('``` で開いたフェンスは、~~~ では閉じない (開いた字と同じ字で閉じる)', lines(run(['todo', 'i261103-01'], mixed.dir)).join('|') === '1 [済] z', run(['todo', 'i261103-01'], mixed.dir).out);
+}
+{
+	// 指摘 4: - [[ノート名]] (ウィキリンクの箇条) は、状態の誤りにしない。指摘 6: - [ ](url) (空白 + リンク) は数えない
+	const dir = path.join(work, 'check-wiki');
+	fs.rmSync(dir, { recursive: true, force: true });
+	fs.mkdirSync(path.join(dir, ...Done.split('/')), { recursive: true });
+	fs.writeFileSync(path.join(dir, ...(Items + 'project-uuid.txt').split('/')), uuidText('check-wiki'));
+	fs.writeFileSync(path.join(dir, ...(Done + 'i261103-01-a.md').split('/')), issueText('\n- [[ノート名]] 参照\n- [ ](http://example.com) リンク\n- [済] 本物\n'));
+	const r = run(['check'], dir);
+	check('- [[ノート名]] は状態の誤りにならず、- [ ](url) は数えない (check は問題なし)', r.code === 0, r.out);
+	const w = project('wiki-todo', '\n- [[ノート名]] 参照\n- [ ](http://example.com) リンク\n- [ ] 本物\n');
+	check('- [[ノート名]] と - [ ](url) は、やることとして数えない', lines(run(['todo', 'i261103-01'], w.dir)).join('|') === '1 [未] 本物', run(['todo', 'i261103-01'], w.dir).out);
+}
+{
+	// 指摘 5: frontmatter の中の - [x] … の形の行は、数えず、書き換えない (番号もずれない)
+	const { dir, file } = project('fm-todo', '\n- [ ] a\n');
+	fs.writeFileSync(file, '---\nschema: 1\nid: i261103-01\ntitle: 題\ngroup: g\ncreated: 2026-11-03\nnote: |\n  - [x] 内\n  - [ ] 内 2\n---\n\n- [ ] a\n');
+	check('frontmatter の note にある - [x] ・ - [ ] は数えず、番号がずれない', lines(run(['todo', 'i261103-01'], dir)).join('|') === '1 [未] a', run(['todo', 'i261103-01'], dir).out);
+	run(['todo', 'i261103-01', '--done', '1'], dir);
+	check('frontmatter の note にある - [x] ・ - [ ] は、書き換えない', read(file).includes('note: |\n  - [x] 内\n  - [ ] 内 2\n---\n') && read(file).endsWith('\n- [済] a\n'), read(file));
+	run(['todo', 'i261103-01', '--add', 'z'], dir);
+	check('--add も、frontmatter の note を書き換えない', read(file).includes('note: |\n  - [x] 内\n  - [ ] 内 2\n---\n') && read(file).endsWith('\n- [済] a\n- [未] z\n'), read(file));
+}
+
 console.log('--- render ・ view');
 {
 	const { dir } = project('render', '\n- [ ] 未の文\n- [x] 済の文\n- [X] 大文字の文\n- [着手] 着手の文\n');
@@ -165,6 +212,17 @@ console.log('--- render ・ view');
 		html.includes('<span class="badge b-none">未</span> 未の文') && html.includes('<span class="badge b-ok">済</span> 済の文') && html.includes('<span class="badge b-ok">済</span> 大文字の文') && !html.includes('[x]'),
 		html.slice(html.indexOf('未の文') - 120, html.indexOf('未の文') + 300));
 	check('- [着手] は着手のバッジのまま', html.includes('<span class="badge b-warn">着手</span> 着手の文'));
+}
+{
+	// 指摘 2: render も、scanTodos と同じ範囲だけをバッジにする。(a) 箇条が - のときだけ (b) 括弧の後ろに空白が無い - [x]文 も (c) リンクの形はバッジにしない
+	const { dir } = project('render-same', '\n- [x]詰めた文\n* [x] 星の文\n1. [ ] 番号の文\n- [ ](http://example.com) リンク\n- [[ノート名]] 参照\n');
+	const out = path.join(dir, 'out.html');
+	const r = run(['render', '--out', out], dir);
+	const html = fs.existsSync(out) ? read(out) : '';
+	check('render が終わる (scanTodos と揃える)', r.code === 0 && html !== '', r.err);
+	check('- [x]文 (括弧の後ろに空白なし) は、済のバッジにする (数えるため)', html.includes('<span class="badge b-ok">済</span> 詰めた文'), html.slice(html.indexOf('詰めた文') - 120, html.indexOf('詰めた文') + 100));
+	check('* [x] ・ 1. [ ] は、数えないので、バッジにしない', !html.includes('badge b-ok">済</span> 星の文') && !html.includes('badge b-none">未</span> 番号の文'), html.slice(html.indexOf('星の文') - 120, html.indexOf('星の文') + 200));
+	check('- [ ](url) ・ - [[ノート名]] は、バッジにしない', (html.match(/<li class="todo">/g) ?? []).length === 1, html.slice(html.indexOf('詰めた文') - 120, html.indexOf('詰めた文') + 500));
 }
 
 fs.rmSync(work, { recursive: true, force: true });
