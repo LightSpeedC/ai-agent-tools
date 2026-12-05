@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { Folders, ItemsRel, NamePattern, SlugMax, isRefForm, SlugPattern, TodoLine, listMdNames, type Folder } from './check.ts';
+import { Folders, ItemsRel, NamePattern, SlugMax, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
+import { scanTodos, toWordForm, withMark } from './todo.ts';
 import { FieldKeys, KeyOrder, StampKeys, fieldLines, isRealClosed, isRealDateTime, splitIssue } from './meta.ts';
 import { writeAtomic } from '../lib/write-atomic.ts';
 import { OldIdFileName, UuidFileName, mainFolderName, copyUuid, maxReserved, numbersBaseOf, prune, readProjectFile, reserve, uuidFileText } from './numbers.ts';
@@ -266,11 +267,7 @@ export function showIssue(root: string, id: string): IssueView {
 	const parts = splitIssue(loaded.text);
 	const meta: Record<string, string> = {};
 	for (const p of parts.parsed.pairs) meta[p.key] = p.value;
-	const todos: { state: string; text: string }[] = [];
-	for (const line of parts.body.split('\n')) {
-		const m = /^\s*- \[([^\]]*)\]\s*(.*)$/.exec(line);
-		if (m !== null && TodoLine.test(line)) todos.push({ state: m[1], text: m[2] });
-	}
+	const todos: { state: string; text: string }[] = scanTodos(parts.body.split('\n')).items.map((t) => ({ state: t.state, text: t.text }));
 	return { id, state: StateOf[loaded.folder], folder: loaded.folder, file: loaded.rel, meta, body: parts.body, todos, text: loaded.text };
 }
 
@@ -312,17 +309,12 @@ export function listIssues(root: string, folders: Folder[], group: string | null
 
 // ---- 動かす (set ・ archive ・ unarchive) ----
 
-const TodoItemLine = /^(\s*- \[)(未|着手|済)(\]\s*)(.*)$/;
-
 /** 済 (done/ ・ archived/) に置ける条件を満たさない理由。満たしていれば空 */
 function doneBlockers(text: string, allowUnconfirmed: boolean = false): string[] {
 	const parts = splitIssue(text);
 	if (parts.broken) return ['メタ情報を読めない'];
 	const reasons: string[] = [];
-	const open = parts.body.split('\n').filter((l) => {
-		const m = TodoItemLine.exec(l);
-		return m !== null && m[2] !== '済';
-	}).length;
+	const open = scanTodos(parts.body.split('\n')).items.filter((t) => t.state !== '済').length;
 	if (open > 0) reasons.push(`未・着手のやることが ${open} 件残っている`);
 	const get = (k: string): string | undefined => parts.parsed.pairs.find((p) => p.key === k)?.value;
 	if (!allowUnconfirmed && get('from') !== undefined && get('confirmed') !== 'true') reasons.push('報告元の確認 (confirmed) が true でない (issue list --unconfirmed で探し、確かめたら issue confirm <id>)');
@@ -538,12 +530,7 @@ export function unarchiveGroup(root: string, group: string): GroupMoveResult {
 export type TodoItem = { n: number; state: string; text: string };
 
 function todoItemsOf(lines: string[]): { index: number; item: TodoItem }[] {
-	const out: { index: number; item: TodoItem }[] = [];
-	lines.forEach((line, index) => {
-		const m = TodoItemLine.exec(line);
-		if (m !== null) out.push({ index, item: { n: out.length + 1, state: m[2], text: m[4] } });
-	});
-	return out;
+	return scanTodos(lines).items.map((t, i) => ({ index: t.index, item: { n: i + 1, state: t.state, text: t.text } }));
 }
 
 export function listTodos(root: string, id: string): TodoItem[] {
@@ -567,7 +554,7 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 		if (text === '') throw new UsageError('--add の文が空');
 		if (/[\r\n]/.test(text)) throw new UsageError('--add の文に改行は書けない');
 		if (isDone) throw new Failure(`${id} は ${located.folder}/ にある。やること (未) を足せない (先に issue set --state 着手)`);
-		const lines = raw.split('\n');
+		const lines = toWordForm(raw.split('\n'));   // 書くのは語の形 (決定 299-1-B)
 		const items = todoItemsOf(lines);
 		let next: string;
 		if (items.length > 0) {
@@ -581,12 +568,12 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 		return { todos, changed: todos[todos.length - 1] };
 	}
 
-	const lines = raw.split('\n');
+	const lines = toWordForm(raw.split('\n'));   // 書くのは語の形 (決定 299-1-B)
 	const items = todoItemsOf(lines);
 	if (!Number.isInteger(edit.n) || edit.n < 1 || edit.n > items.length) throw new UsageError(`やることの番号が範囲外: ${edit.n} (1 〜 ${items.length})`);
 	if (isDone && edit.state !== '済') throw new Failure(`${id} は ${located.folder}/ にある。やることを ${edit.state} にできない (先に issue set --state 着手)`);
 	const target = items[edit.n - 1];
-	lines[target.index] = lines[target.index].replace(TodoItemLine, `$1${edit.state}$3$4`);
+	lines[target.index] = withMark(lines[target.index], edit.state);
 	const next = lines.join('\n');
 	if (next !== raw) writeText(abs, next);
 	const todos = todoItemsOf(next.split('\n')).map((t) => t.item);

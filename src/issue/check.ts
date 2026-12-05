@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KeyOrder, States, isRealClosed, isRealDateTime, parsePairs, splitIssue } from './meta.ts';
 import { OldIdFileName, UuidFileName, mainFolderName } from './numbers.ts';
+import { scanTodos } from './todo.ts';
 
 export type Level = 'error' | 'warning';
 export type Finding = { level: Level; code: string; file: string; message: string };
@@ -71,7 +72,6 @@ export const ChatRefPattern = /^(?:#[1-9]\d*|m\d{6}-(?:[0-9a-km-z]{2})+)$/;
 /** refs の 1 つが、課題 ・ 計画 ・ 調査の番号か、chat の発言の番号の形か */
 export const isRefForm = (s: string): boolean => RefPattern.test(s) || ChatRefPattern.test(s);
 /** やることの行。直後に ( が続くものは、リンクの列挙 (- [文](先)) なので含めない */
-export const TodoLine = /^\s*- \[([^\]]*)\](?!\()/;
 const Required = ['schema', 'id', 'title', 'group', 'created'] as const;
 /** refs の参照先を探す、notes/ の下のフォルダ（ファイル名の先頭が番号） */
 const RefFolders = ['notes/01_research', 'notes/02_ideas', 'notes/10_plan'];
@@ -333,18 +333,9 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add): Fil
 	}
 
 	// やること
-	let open = 0;
-	parts.body.split('\n').forEach((line, index) => {
-		const m = TodoLine.exec(line);
-		if (m === null) return;
-		const todoState = m[1];
-		const lineNo = parts.bodyFirstLine + index;
-		if (!(States as readonly string[]).includes(todoState)) {
-			add('error', 'todo', rel, `${lineNo} 行目: やることの状態が 未 / 着手 / 済 のどれでもない: [${todoState}]`);
-		} else if (todoState !== '済') {
-			open++;
-		}
-	});
+	const scanned = scanTodos(parts.body.split('\n'));
+	for (const b of scanned.bad) add('error', 'todo', rel, `${parts.bodyFirstLine + b.index} 行目: やることの状態が 未 / 着手 / 済 のどれでもない: [${b.word}]`);
+	const open = scanned.items.filter((t) => t.state !== '済').length;
 	if (isDone && open > 0) add('error', 'todo', rel, `${entry.folder}/ にあるのに、未・着手のやることが ${open} 件残っている`);
 
 	// グループ

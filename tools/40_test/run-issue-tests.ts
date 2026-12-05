@@ -446,8 +446,8 @@ console.log('--- やること ・ 報告元の確認 (済は done/ ・ archived/
 	check('archived/ にあるのに、未のやることが残っていればエラー (todo)', errorWith(checkRun(dir), 'todo'));
 }
 {
-	const dir = std('todo-badstate', { [Name1]: issueText({}, '\n## やること\n- [x] a\n') });
-	check('やることの状態が 未 / 着手 / 済 以外ならエラー (todo)', errorWith(checkRun(dir), 'todo'));
+	const dir = std('todo-badstate', { [Name1]: issueText({}, '\n## やること\n- [保留] a\n') });   // i261205-01: [ ] ・ [x] ・ [X] は md の形として数える (決定 298-1-A)。それ以外の語を誤りの見本にする
+	check('やることの状態が 未 / 着手 / 済 (と md の形) 以外ならエラー (todo)', errorWith(checkRun(dir), 'todo'));
 }
 {
 	// 旧 HTML から移した本文には、リンクの列挙 (- [文](先)) がある。やることの行と読み違えない

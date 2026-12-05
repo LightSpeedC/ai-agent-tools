@@ -8,6 +8,8 @@
 	Markdown の中の HTML は、解釈せずエスケープする (<br> だけは改行として通す)。
 */
 
+import { stateOfMark } from './todo.ts';
+
 export type MdOptions = {
 	/** 画像の src を決める (# の後ろは除いて渡す)。見つからなければ null */
 	resolveImage(href: string): string | null;
@@ -88,7 +90,7 @@ const Heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const Rule = /^(\*{3,}|-{3,}|_{3,})\s*$/;
 const ListItem = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
 const TableSeparator = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-const TodoText = /^\[(未|着手|済)\]\s+(.*)$/;
+const TodoText = /^\[(未|着手|済| |x|X)\]\s+(.*)$/;
 
 function indentOf(spaces: string): number {
 	return spaces.split('\t').join('    ').length;
@@ -133,7 +135,8 @@ function listHtml(items: Item[], o: MdOptions): string {
 			out += '</li>';
 		}
 		const todo = TodoText.exec(item.text);
-		if (todo !== null) out += `<li class="todo"><span class="badge ${BadgeOfState[todo[1]]}">${todo[1]}</span> ${inline(todo[2], o)}`;
+		const todoState = todo === null ? null : stateOfMark(todo[1]);
+		if (todo !== null && todoState !== null) out += `<li class="todo"><span class="badge ${BadgeOfState[todoState]}">${todoState}</span> ${inline(todo[2], o)}`;
 		else out += `<li>${inline(item.text, o)}`;
 	}
 	while (stack.length > 0) out += `</li></${(stack.pop() as { tag: string }).tag}>`;
