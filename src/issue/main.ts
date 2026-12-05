@@ -57,6 +57,28 @@ const ExitOk = 0;
 const ExitFailed = 1;
 const ExitBadArgs = 5;
 
+/** 使う流れの要約と、やってはいけない書き方。--help のときだけ、副コマンドの一覧の前に出す (誤りの出力を長くしない) */
+const Flow = [
+	'使う流れ (課題を立てる → やることを足す → 見る → 済にする。詳しくは TOOLS-USAGE の「使う流れ」):',
+	'  1. 使い始める           issue init                                  (置き場 notes/40_issues/items/ を作る。1 回だけ)',
+	'  2. 課題を立てる         issue new --title <題> --group <グループ>   (id が出る。報告元があれば --from。todo/ に入る)',
+	'  3. やることを足す       issue todo <id> --add <文>                  (最後のやることの次に足す)',
+	'  4. 今の状態を見る       issue list ・ issue todo <id> ・ issue show <id> ・ issue view   (view は _issues.html を作って開く)',
+	'  5. やることが済んだとき issue todo <id> --done <n>                 (着手中は --doing <n>。n は字下げした行も含め上から通し)',
+	'  6. 課題に着手するとき   issue set <id> --state 着手                 (doing/ へ動き、started が入る)',
+	'  7. 課題が済んだとき     issue confirm <id> (報告元があるときだけ、先に) → issue set <id> --state 済   (done/ へ動き、closed が入る)',
+	'                          やることが残っている ・ confirmed が false だと、済にできない (終了コード 1)',
+	'  8. 片付ける             issue archive <グループ|番号>               (グループの全件が済なら、archived/ へ動かす)',
+	'',
+	'やってはいけない書き方 (issue check が指摘する):',
+	'  ・ やることは短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く',
+	'  ・ 状態の語を二重に書かない。- [未] [未] や - [済] [未] にしない ([未] [着手] [済] のどれか 1 つ)',
+	'  ・ kind は小文字の英数字と - ・ _ だけ (例 fix ・ new)。日本語 (不具合 等) にしない',
+	'  ・ 本文に ## やること を書く (場所: ・ 影響: ・ 直し方: の段落だけにしない)',
+	'  ・ frontmatter の鍵の順は下の「課題ファイルの形」のとおり。手で書き換えて入れ替えない',
+	'  ・ 題の頭に「不具合:」を付けない (種別は kind で持つ)',
+].join('\n');
+
 const Usage = [
 	'使い方:',
 	'  issue check [--root <dir>] [--json]                   課題ファイルと project-uuid.txt を検査する',
@@ -1005,7 +1027,7 @@ function mainEntry(): number {
 	const args = process.argv.slice(2);
 	if (args.length === 0) throw new UsageError('サブコマンドを指定してください');
 	if (args[0] === '--help' || args[0] === '-h') {
-		console.log(Usage + '\n\n' + FileFormat);
+		console.log(Flow + '\n\n' + Usage + '\n\n' + FileFormat);
 		return ExitOk;
 	}
 	const command = commands[args[0]];

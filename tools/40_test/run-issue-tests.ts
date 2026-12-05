@@ -521,8 +521,17 @@ console.log('--- 呼び方 ・ 出力');
 	check('--help が、書き換えるたびにそのファイルのやることの全行を語の形に直す (差分が出る ・ issue set 等は直さない) ことを教える', h.code === 0 && ['全行を語の形', '差分が出る', 'issue set'].every((s) => h.out.includes(s)), h.out.slice(-900));
 	check('--help が、数えない行 (* [ ] ・ コードフェンス ・ リンクの形) と、md の形以外 (- [] ・ - [~]) は issue check のエラーであることを教える', h.code === 0 && ['* [ ]', 'コードフェンス', 'リンクの形', '- [~]', 'issue check がエラー', '~~~', '閉じないフェンス', 'frontmatter', '[[ノート名]]', '- [ ](url)'].every((s) => h.out.includes(s)), h.out.slice(-900));
 	check('--help に、古い「3 つだけ」の記述が残っていない', h.code === 0 && !h.out.includes('3 つだけ'), h.out.slice(-900));
+	// 使う流れの要約が、副コマンドの一覧 (使い方:) の前に出る (i261205-02)
+	const flowAt = h.out.indexOf('使う流れ');
+	const usageAt = h.out.indexOf('使い方:');
+	const flowText = flowAt >= 0 && usageAt > flowAt ? h.out.slice(flowAt, usageAt) : '';
+	const flowCmds = ['issue init', 'issue new', 'issue todo <id> --add', 'issue list', 'issue show', 'issue view', 'issue todo <id> --done', 'issue set <id> --state 着手', 'issue confirm', 'issue set <id> --state 済', 'issue archive'];
+	const flowPos = flowCmds.map((s) => flowText.indexOf(s));
+	check('--help の先頭 (使い方: の前) に、使う流れ (init → new → todo --add → 見る → --done → 着手 → confirm → 済 → archive) の要約がこの順で出る', flowText !== '' && flowPos.every((p, i) => p >= 0 && (i === 0 || p > flowPos[i - 1])), `flowAt=${flowAt} usageAt=${usageAt} pos=${flowPos.join(',')}`);
+	check('--help の使う流れが、済にできない条件 (やることが残る ・ confirmed が false) を教える', flowText.includes('やることが残') && flowText.includes('confirmed'), flowText.slice(-300));
+	check('--help の使う流れが、やってはいけない書き方 (短い 1 行 ・ 語の二重書き ・ kind の形 ・ ## やること ・ 鍵の順 ・ 題の頭の「不具合:」) を教える', ['やってはいけない', '短い 1 行', '[未] [未]', 'kind', '小文字の英数字', '## やること', '鍵の順', '不具合:'].every((s) => flowText.includes(s)), flowText.slice(-400));
 	const bad = run(['frobnicate'], work);
-	check('誤りの出力には、課題ファイルの形を出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
+	check('誤りの出力には、使う流れも出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('使う流れ') && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
 }
 {
 	const dir = std('args', {});
