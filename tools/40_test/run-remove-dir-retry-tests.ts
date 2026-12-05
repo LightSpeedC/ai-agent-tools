@@ -62,9 +62,12 @@ console.log('--- 握られたまま上限を超えたら、エラーを投げる
 	const dir = path.join(work, 'stuck');
 	const h = await holdDir(dir, 8000);
 	let code = '';
-	try { removeDirRetry(dir, 3, 200); } catch (e) { code = String((e as NodeJS.ErrnoException).code); }
+	let msg = '';
+	try { removeDirRetry(dir, 3, 200); } catch (e) { code = String((e as NodeJS.ErrnoException).code); msg = String((e as Error).message); }
 	check('握られたまま、試行の上限 (3 回) を超えたら、EBUSY か EPERM を投げる', code === 'EBUSY' || code === 'EPERM', code);
+	// rmSync は、途中まで消してから落ちることがある (中身の一部だけ消える)。ここでは dir が残っているかだけを見る (中身は見ない)
 	check('投げたとき、フォルダは残っている', fs.existsSync(dir));
+	check('投げたエラーの message に、試した回数 (3 回) が入る', msg.includes('3 回試して消せなかった'), msg);
 	h.kill();
 	await new Promise((r) => setTimeout(r, 800));
 	removeDirRetry(dir, 20, 300);
