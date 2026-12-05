@@ -5,6 +5,7 @@ title: やること: markdown の - [ ] と - [x] を、- [未] と - [済] と�
 group: issue
 created: 2026-12-05
 started: 2026-12-05 10:54
+closed: 2026-12-05 13:35
 ---
 
 利用者の提案 (12/5)。issue --help の形の説明を足したとき、- [ ] ・ - [x] が今は issue check でエラー (check.ts:343)、issue todo は無視する (ops.ts:315 の TodoItemLine) と分かった。一般の markdown の書き方でも動くようにする。決定 298-1-A ・ 298-2-A (12/5、利用者)。
@@ -65,5 +66,5 @@ started: 2026-12-05 10:54
 - [済] 試験を先に足す (- [ ] ・ - [x] ・ - [X] を数える・番号が振られる・済の判定・--done で [x]・--undone で [ ]・--doing で [着手]・語の形は語のまま・[~] はエラー)。直す前の版で ❌Red を見る
 - [済] check.ts ・ ops.ts の数え方と書き換えを直す
 - [済] --help の形と TOOLS-USAGE の「3 つだけ」の記述を直す
-- [未] 実装のあとのレビュー (tools-review)
-- [未] 実装のあとのレビュー (tools-review、12/5) の指摘の直し (tools-w1 の worktree で。閉じないフェンス・render の揃え・~~~ ・ ウィキリンク・editTodo の範囲・試験)
+- [済] 実装のあとのレビュー (tools-review)
+- [済] 実装のあとのレビュー (tools-review、12/5) の指摘の直し (tools-w1 の worktree で。閉じないフェンス・render の揃え・~~~ ・ ウィキリンク・editTodo の範囲・試験)
