@@ -90,7 +90,7 @@ const Heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const Rule = /^(\*{3,}|-{3,}|_{3,})\s*$/;
 const ListItem = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
 const TableSeparator = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-const TodoText = /^\[(未|着手|済| |x|X)\]\s+(.*)$/;
+const TodoText = /^\[(未|着手|済| |x|X)\](?!\()\s*(.*)$/;
 
 function indentOf(spaces: string): number {
 	return spaces.split('\t').join('    ').length;
@@ -117,7 +117,7 @@ function tableHtml(header: string[], align: string[], rows: string[][], o: MdOpt
 	return `<div class="tablewrap"><table>${head}${body}</table></div>`;
 }
 
-type Item = { indent: number; ordered: boolean; text: string };
+type Item = { indent: number; ordered: boolean; bullet: boolean; text: string };
 
 function listHtml(items: Item[], o: MdOptions): string {
 	const stack: { indent: number; tag: string }[] = [];
@@ -134,7 +134,7 @@ function listHtml(items: Item[], o: MdOptions): string {
 		} else {
 			out += '</li>';
 		}
-		const todo = TodoText.exec(item.text);
+		const todo = item.bullet ? TodoText.exec(item.text) : null;   // 数えるのは「- 」の箇条だけ (todo.ts と揃える)
 		const todoState = todo === null ? null : stateOfMark(todo[1]);
 		if (todo !== null && todoState !== null) out += `<li class="todo"><span class="badge ${BadgeOfState[todoState]}">${todoState}</span> ${inline(todo[2], o)}`;
 		else out += `<li>${inline(item.text, o)}`;
@@ -196,7 +196,7 @@ export function markdownToHtml(md: string, o: MdOptions): string {
 			while (i < lines.length) {
 				const m = ListItem.exec(lines[i]);
 				if (m !== null) {
-					items.push({ indent: indentOf(m[1]), ordered: /^\d/.test(m[2]), text: m[3] });
+					items.push({ indent: indentOf(m[1]), ordered: /^\d/.test(m[2]), bullet: m[2] === '-', text: m[3] });
 					i++;
 				} else if (lines[i].trim() === '') {
 					// 空行のあとも、字下げされた行か、箇条書きなら、同じ一覧が続く

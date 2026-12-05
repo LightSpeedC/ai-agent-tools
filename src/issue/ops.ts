@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { Folders, ItemsRel, NamePattern, SlugMax, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
-import { scanTodos, toWordForm, withMark } from './todo.ts';
+import { bodyStart, scanTodos, toWordForm, withMark } from './todo.ts';
 import { FieldKeys, KeyOrder, StampKeys, fieldLines, isRealClosed, isRealDateTime, splitIssue } from './meta.ts';
 import { writeAtomic } from '../lib/write-atomic.ts';
 import { OldIdFileName, UuidFileName, mainFolderName, copyUuid, maxReserved, numbersBaseOf, prune, readProjectFile, reserve, uuidFileText } from './numbers.ts';
@@ -530,7 +530,7 @@ export function unarchiveGroup(root: string, group: string): GroupMoveResult {
 export type TodoItem = { n: number; state: string; text: string };
 
 function todoItemsOf(lines: string[]): { index: number; item: TodoItem }[] {
-	return scanTodos(lines).items.map((t, i) => ({ index: t.index, item: { n: i + 1, state: t.state, text: t.text } }));
+	return scanTodos(lines, bodyStart(lines)).items.map((t, i) => ({ index: t.index, item: { n: i + 1, state: t.state, text: t.text } }));
 }
 
 export function listTodos(root: string, id: string): TodoItem[] {
