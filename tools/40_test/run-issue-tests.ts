@@ -513,6 +513,13 @@ console.log('--- 呼び方 ・ 出力');
 	check('存在する空のフォルダを --root に渡した issue init は、置き場を作る (今ある動き)', run(['init', '--root', empty], work).code === 0 && fs.existsSync(path.join(empty, 'notes', '40_issues', 'items', 'project-uuid.txt')));
 }
 {
+	// 課題ファイルの形を、help が教える (使い始めるときに読むため)
+	const h = run(['--help'], work);
+	check('--help が、課題ファイルの形 (frontmatter の鍵 ・ ## やること ・ - [未] ・ フォルダが状態) を教える', h.code === 0 && ['schema: 1', 'group:', 'confirmed: false', 'closed:', '## やること', '- [未]', '[着手]', 'doing|', '鍵の順は', 'issue todo --done', '字下げした'].every((s) => h.out.includes(s)), h.out.slice(-600));
+	const bad = run(['frobnicate'], work);
+	check('誤りの出力には、課題ファイルの形を出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
+}
+{
 	const dir = std('args', {});
 	check('知らないサブコマンドは終了コード 5', run(['frobnicate'], dir).code === 5);
 	check('引数が無ければ終了コード 5 (使い方を出す)', run([], dir).code === 5);

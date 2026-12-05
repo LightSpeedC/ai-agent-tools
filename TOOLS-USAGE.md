@@ -2,7 +2,7 @@
 
 HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。
 
-> 📅 作成: 2026-09-04 / 更新: 2026-12-04
+> 📅 作成: 2026-09-04 / 更新: 2026-12-05
 
 [^^](README.md) ／ [タグ対応仕様](notes/10_plan/html2md-tag-spec.md) ／ [クラス名の取り決め](notes/90_rules/html-class-rules.md)
 
@@ -851,13 +851,26 @@ id: i261101-04
 title: 題
 group: グループ (章)
 created: 2026-11-01
+started: 2026-11-02 09:30   # issue set --state 着手 か --started が書く (JST)
+closed: 2026-11-03 18:00    # issue set --state 済 か --closed が書く
+from: 報告元          # issue new --from のときだけ
+confirmed: false      # from と同時に付く。issue confirm で true にする
+refs: 番号, 番号      # issue new --refs のときだけ
 ---
 
-本文。
+本文 (--body。形は決まっていない)。
 
+## やること
 - [済] やること 1
 - [未] やること 2
+    - [未] 字下げした行 (2 の中身)。これも 1 つのやることで、番号は上から通しで振る
 ```
+
+**上の 5 つ (`schema` ・ `id` ・ `title` ・ `group` ・ `created`) は `issue new` が必ず書く。**`started` ・ `closed` は `issue set --state` のほか `--started` ・ `--closed` でも書ける (JST の `yyyy-mm-dd hh:mm`。`closed` は `yyyy-mm-dd` も可)。`version` ・ `released` (`yyyy-mm-dd hh:mm`) ・ `kind` ・ `note` は `issue set` の同名の引数が書く。`confirmed` は `issue confirm` が書き換える。**鍵の順は決まっている**: `schema` ・ `id` ・ `title` ・ `group` ・ `created` ・ `started` ・ `closed` ・ `from` ・ `confirmed` ・ `refs` ・ `version` ・ `released` ・ `kind` ・ `note` (`issue check` が見る。手で書くときも守る)。**状態はファイルのあるフォルダで表す**: `todo/` (未) ・ `doing/` (着手) ・ `done/` (済) ・ `archived/` (保管)。`issue set --state` がフォルダを動かす。
+
+<strong>「やること」は、`## やること` の見出しの下に `- [未]` ・ `- [着手]` ・ `- [済]` の行で書く。</strong>状態の語はこの 3 つだけ (`[ ]` ・ `[x]` などは数えない)。**数えるのは、見出しに関係なく、ファイルの全行のうち、この形の行** (前の字下げは可)。本文や表の説明に例として書くときは、行頭を `- [` にしない (済にするのを止める)。`issue todo <id> --add <文>` は、やることが既にあれば最後のやることの次の行に、無ければ末尾に `## やること` を作って足す (済 ・ archived には足せない)。`--done` ・ `--doing` ・ `--undone <n>` で、上から数えて n 番目の状態を変える。`issue new --body` に `## やること` と `- [未] …` を書いて立ててもよい。
+
+**グループと決定。**`items/groups.txt` (1 行 1 グループ) があれば、それに無いグループは `issue new` が断り、`issue check` が警告する。決定は `decisions/` に 1 件 1 ファイルで、`issue decide new` が書く。frontmatter の鍵の順は `schema` ・ `id` ・ `title` ・ `parent` ・ `decided` ・ `chosen` (ここまでが必須) ・ `status` ・ `refs` ・ `replaces` ・ `legacy_ids`。
 
 ファイル名は `<番号>-<件名>.md`。番号の規則は、共通ルール「課題の管理」のとおり。**ほかのプロジェクトからの報告による課題**は、`issue new --from <報告元>` で立てる。報告元の確認が取れたら `issue confirm` を打ってから済にする。
 

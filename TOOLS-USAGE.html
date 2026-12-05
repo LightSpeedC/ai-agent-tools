@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-04</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-05</p>
 	</div>
 </div>
 
@@ -1110,12 +1110,22 @@ id: i261101-04
 title: 題
 group: グループ (章)
 created: 2026-11-01
+started: 2026-11-02 09:30   # issue set --state 着手 か --started が書く (JST)
+closed: 2026-11-03 18:00    # issue set --state 済 か --closed が書く
+from: 報告元          # issue new --from のときだけ
+confirmed: false      # from と同時に付く。issue confirm で true にする
+refs: 番号, 番号      # issue new --refs のときだけ
 ---
 
-本文。
+本文 (--body。形は決まっていない)。
 
+## やること
 - [済] やること 1
-- [未] やること 2</code></pre>
+- [未] やること 2
+    - [未] 字下げした行 (2 の中身)。これも 1 つのやることで、番号は上から通しで振る</code></pre>
+	<p><strong>上の 5 つ (<code>schema</code> ・ <code>id</code> ・ <code>title</code> ・ <code>group</code> ・ <code>created</code>) は <code>issue new</code> が必ず書く。</strong><code>started</code> ・ <code>closed</code> は <code>issue set --state</code> のほか <code>--started</code> ・ <code>--closed</code> でも書ける (JST の <code>yyyy-mm-dd hh:mm</code>。<code>closed</code> は <code>yyyy-mm-dd</code> も可)。<code>version</code> ・ <code>released</code> (<code>yyyy-mm-dd hh:mm</code>) ・ <code>kind</code> ・ <code>note</code> は <code>issue set</code> の同名の引数が書く。<code>confirmed</code> は <code>issue confirm</code> が書き換える。<strong>鍵の順は決まっている</strong>: <code>schema</code> ・ <code>id</code> ・ <code>title</code> ・ <code>group</code> ・ <code>created</code> ・ <code>started</code> ・ <code>closed</code> ・ <code>from</code> ・ <code>confirmed</code> ・ <code>refs</code> ・ <code>version</code> ・ <code>released</code> ・ <code>kind</code> ・ <code>note</code> (<code>issue check</code> が見る。手で書くときも守る)。<strong>状態はファイルのあるフォルダで表す</strong>: <code>todo/</code> (未) ・ <code>doing/</code> (着手) ・ <code>done/</code> (済) ・ <code>archived/</code> (保管)。<code>issue set --state</code> がフォルダを動かす。</p>
+	<p><strong>「やること」は、<code>## やること</code> の見出しの下に <code>- [未]</code> ・ <code>- [着手]</code> ・ <code>- [済]</code> の行で書く。</strong>状態の語はこの 3 つだけ (<code>[ ]</code> ・ <code>[x]</code> などは数えない)。<strong>数えるのは、見出しに関係なく、ファイルの全行のうち、この形の行</strong> (前の字下げは可)。本文や表の説明に例として書くときは、行頭を <code>- [</code> にしない (済にするのを止める)。<code>issue todo &lt;id&gt; --add &lt;文&gt;</code> は、やることが既にあれば最後のやることの次の行に、無ければ末尾に <code>## やること</code> を作って足す (済 ・ archived には足せない)。<code>--done</code> ・ <code>--doing</code> ・ <code>--undone &lt;n&gt;</code> で、上から数えて n 番目の状態を変える。<code>issue new --body</code> に <code>## やること</code> と <code>- [未] …</code> を書いて立ててもよい。</p>
+	<p><strong>グループと決定。</strong><code>items/groups.txt</code> (1 行 1 グループ) があれば、それに無いグループは <code>issue new</code> が断り、<code>issue check</code> が警告する。決定は <code>decisions/</code> に 1 件 1 ファイルで、<code>issue decide new</code> が書く。frontmatter の鍵の順は <code>schema</code> ・ <code>id</code> ・ <code>title</code> ・ <code>parent</code> ・ <code>decided</code> ・ <code>chosen</code> (ここまでが必須) ・ <code>status</code> ・ <code>refs</code> ・ <code>replaces</code> ・ <code>legacy_ids</code>。</p>
 	<p>ファイル名は <code>&lt;番号&gt;-&lt;件名&gt;.md</code>。番号の規則は、共通ルール「課題の管理」のとおり。<strong>ほかのプロジェクトからの報告による課題</strong>は、<code>issue new --from &lt;報告元&gt;</code> で立てる。報告元の確認が取れたら <code>issue confirm</code> を打ってから済にする。</p>
 
 	<h2>主なコマンド</h2>

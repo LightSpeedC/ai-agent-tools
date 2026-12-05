@@ -91,6 +91,31 @@ const Usage = [
 	'  issue migrate [--dry-run | --apply] [--root <dir>] [--json]    旧 issues.html の課題を読み、移す計画を出す (既定は --dry-run。--apply で items/ へ書く。すでにある番号は飛ばす。旧の記録が食い違うものは、--state-override で状態を決めるまで書かない)',
 ].join('\n');
 
+/** 課題ファイルの形。--help のときだけ出す (誤りの出力を長くしない) */
+const FileFormat = [
+	'課題ファイルの形 (notes/40_issues/items/<todo|doing|done|archived>/<番号>-<件名>.md。状態はフォルダで表す):',
+	'  ---',
+	'  schema: 1                      issue new が書く (id ・ title ・ group ・ created も)',
+	'  id: i261101-04',
+	'  title: 題',
+	'  group: グループ',
+	'  created: 2026-11-01',
+	'  started: 2026-11-02 09:30      issue set --state 着手 か --started が書く (JST。yyyy-mm-dd hh:mm)',
+	'  closed: 2026-11-03 18:00       issue set --state 済 か --closed が書く (yyyy-mm-dd hh:mm。yyyy-mm-dd も可)',
+	'  from: 報告元                   --from のときだけ',
+	'  confirmed: false               from と同時に付く。済にする前に issue confirm で true にする',
+	'  refs: 番号, 番号               --refs のときだけ',
+	'  version ・ released ・ kind ・ note   issue set が書く (released は yyyy-mm-dd hh:mm)',
+	'  ---                            鍵の順は schema ・ id ・ title ・ group ・ created ・ started ・ closed ・ from ・ confirmed ・ refs ・ version ・ released ・ kind ・ note (issue check が見る)',
+	'  ',
+	'  本文 (--body。形は決まっていない)',
+	'  ',
+	'  ## やること                    issue todo --add が (見出しが無ければ) 末尾に作る見出し',
+	'  - [未] 文                      [未] [着手] [済] の 3 つだけ。見出しに関係なく、ファイルの全行から数える (字下げも可)',
+	'  - [済] 文                      issue todo --done ・ --doing ・ --undone <n> で変える。--add は最後のやることの次に足す',
+	'      - [未] 字下げした文        字下げした行も、1 つのやることとして数える (番号は上から通しで振る)',
+].join('\n');
+
 // ---- 引数 ----
 
 /** repeated: 何度でも書ける、値を取る引数 (decide new の --option) */
@@ -979,7 +1004,7 @@ function mainEntry(): number {
 	const args = process.argv.slice(2);
 	if (args.length === 0) throw new UsageError('サブコマンドを指定してください');
 	if (args[0] === '--help' || args[0] === '-h') {
-		console.log(Usage);
+		console.log(Usage + '\n\n' + FileFormat);
 		return ExitOk;
 	}
 	const command = commands[args[0]];
@@ -993,6 +1018,7 @@ try {
 	if (e instanceof UsageError) {
 		console.error('[NG] ' + e.message);
 		console.error(Usage);
+		console.error('\n(課題ファイルの形は issue --help)');
 		process.exit(ExitBadArgs);
 	}
 	if (e instanceof Failure) {
