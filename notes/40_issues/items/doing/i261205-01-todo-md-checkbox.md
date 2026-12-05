@@ -49,6 +49,6 @@ started: 2026-12-05 10:54
 ## やること
 - [済] 試験を先に足す (- [ ] ・ - [x] ・ - [X] を数える・番号が振られる・済の判定・--done で [x]・--undone で [ ]・--doing で [着手]・語の形は語のまま・[~] はエラー)。直す前の版で ❌Red を見る
 - [済] check.ts ・ ops.ts の数え方と書き換えを直す
-- [未] --help の形と TOOLS-USAGE の「3 つだけ」の記述を直す
+- [済] --help の形と TOOLS-USAGE の「3 つだけ」の記述を直す
 - [未] 実装のあとのレビュー (tools-review)
 - [未] 実装のあとのレビュー (tools-review、12/5) の指摘の直し (tools-w1 の worktree で。閉じないフェンス・render の揃え・~~~ ・ ウィキリンク・editTodo の範囲・試験)
