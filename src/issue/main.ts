@@ -57,6 +57,30 @@ const ExitOk = 0;
 const ExitFailed = 1;
 const ExitBadArgs = 5;
 
+/** 使う流れの要約と、やってはいけない書き方。--help のときだけ、副コマンドの一覧の前に出す (誤りの出力を長くしない) */
+const Flow = [
+	'使う流れ (課題を立てる → やることを足す → 見る → 済にする。詳しくは TOOLS-USAGE の「使う流れ」):',
+	'  1. 使い始める           issue init                                  (置き場 notes/40_issues/items/ を作る。1 回だけ。作ったら commit する)',
+	'  2. 課題を立てる         issue new --title <題> --group <グループ>   (id が出る。todo/ に入る。報告元があれば --from。報告元がある課題は、済にする前に確認が要る。7)',
+	'  3. やることを足す       issue todo <id> --add <文>                  (最後のやることの次に足す)',
+	'  4. 今の状態を見る       issue list ・ issue todo <id> ・ issue show <id> ・ issue view   (view は _issues.html を作って開く)',
+	'  5. 課題に着手するとき   issue set <id> --state 着手                 (やることに取りかかる前。doing/ へ動き、started が入る)',
+	'  6. やることが済んだとき issue todo <id> --done <n>                 (取りかかったときは --doing <n>。n は字下げした行も含め上から通し)',
+	'  7. 課題が済んだとき     issue confirm <id> → issue set <id> --state 済   (done/ へ動き、closed が入る)',
+	'                          (報告元が確かめて OK と返したら confirm を打つ。報告元が無い課題は confirm 不要)',
+	'                          やることが残っている ・ confirmed が false だと、済にできない (終了コード 1)',
+	'  8. 片付ける             issue archive <グループ|番号>               (グループの全件が済で、確認待ち (confirmed が false) が無ければ、archived/ へ動かす。番号のときも同じ)',
+	'',
+	'やってはいけない書き方 (検査があるものは「issue check が警告」、無いものは「検査なし。目安」):',
+	'  ・ やることは短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (検査なし。目安)',
+	'  ・ 状態の語を二重に書かない。- [未] [未] 文 にしない ([未] [着手] [済] のどれか 1 つ。済の課題にこの形が残ると、未のやることとして数えて済にできない) (二重書きの検査なし。済の判定で止まる)',
+	'    - [済] [未] 文 (印に [未] を使い、行頭が [済]) は、済として数え、どこでも止まらない。気づけないので、書かない',
+	'  ・ kind は小文字の英数字と - ・ _ だけ (例 fix ・ new)。日本語 (不具合 等) にしない (issue check が警告)',
+	'  ・ 本文に ## やること を書く (場所: ・ 影響: ・ 直し方: の段落だけにしない) (検査なし。目安)',
+	'  ・ frontmatter の鍵の順は下の「課題ファイルの形」のとおり。手で書き換えて入れ替えない (issue check が警告)',
+	'  ・ 題の頭に「不具合:」を付けない (種別は kind で持つ) (検査なし。目安)',
+].join('\n');
+
 const Usage = [
 	'使い方:',
 	'  issue check [--root <dir>] [--json]                   課題ファイルと project-uuid.txt を検査する',
@@ -1005,7 +1029,7 @@ function mainEntry(): number {
 	const args = process.argv.slice(2);
 	if (args.length === 0) throw new UsageError('サブコマンドを指定してください');
 	if (args[0] === '--help' || args[0] === '-h') {
-		console.log(Usage + '\n\n' + FileFormat);
+		console.log(Flow + '\n\n' + Usage + '\n\n' + FileFormat);
 		return ExitOk;
 	}
 	const command = commands[args[0]];
