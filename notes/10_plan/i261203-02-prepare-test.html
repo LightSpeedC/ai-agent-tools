@@ -12,11 +12,12 @@
 		--link:#1a4fa0;
 		--accent:#12224d; --accent2:#2f5fbf; --soft:#f2f5fb;
 	}
-	/* 章のアクセント色（4 章 / 色相 280 → 0 を 93.3 度刻み） */
+	/* 章のアクセント色（5 章 / 色相 280 → 0 を 70 度刻み） */
 	.ch01{ --accent:hsl(280,78%,25%); --accent2:hsl(280,58%,55%); --soft:hsl(280,28%,95%); }
-	.ch02{ --accent:hsl(186.7,78%,25%); --accent2:hsl(186.7,58%,55%); --soft:hsl(186.7,28%,95%); }
-	.ch03{ --accent:hsl(93.3,78%,25%); --accent2:hsl(93.3,58%,55%); --soft:hsl(93.3,28%,95%); }
-	.ch04{ --accent:hsl(0,78%,25%); --accent2:hsl(0,58%,55%); --soft:hsl(0,28%,95%); }
+	.ch02{ --accent:hsl(210,78%,25%); --accent2:hsl(210,58%,55%); --soft:hsl(210,28%,95%); }
+	.ch03{ --accent:hsl(140,78%,25%); --accent2:hsl(140,58%,55%); --soft:hsl(140,28%,95%); }
+	.ch04{ --accent:hsl(70,78%,25%); --accent2:hsl(70,58%,55%); --soft:hsl(70,28%,95%); }
+	.ch05{ --accent:hsl(0,78%,25%); --accent2:hsl(0,58%,55%); --soft:hsl(0,28%,95%); }
 
 	*{ box-sizing:border-box; }
 	body{
@@ -136,7 +137,7 @@
 	<div class="inner">
 		<h1>prepare-test 計画 (ai-agent-tools)</h1>
 		<p class="lead">試験の前に、利用者が起動した fm.exe を止め、0 個になったことを確かめる共有 CLI を作る。止めてよい exe は <code>etc/prepare-test.ini</code> の許可リストに書く。課題 i261203-02 (file-manager の依頼 m261203-05 ・ 同プロジェクトの課題 i261203-08)。</p>
-		<p class="date">📅 作成: 2026-12-03 / 更新: 2026-12-03</p>
+		<p class="date">📅 作成: 2026-12-03 / 更新: 2026-12-05</p>
 	</div>
 </div>
 
@@ -153,6 +154,7 @@
 		<li class="ch02"><a href="#ch02">仕様</a></li>
 		<li class="ch03"><a href="#ch03">試験</a></li>
 		<li class="ch04"><a href="#ch04">進め方と弱点</a></li>
+		<li class="ch05"><a href="#ch05">303-A の置き換え (tasklist をやめる)</a></li>
 	</ol>
 </div>
 
@@ -165,6 +167,7 @@
 			<tr><td class="nowrap">293-C</td><td>止める範囲 (i261203-02-d1)</td><td>許可リスト方式。止めてよい exe を <code>etc/prepare-test.ini</code> に書き、ファイルが無ければ失敗する。保護リストと除外リストは作らない。利用者が起動した fm.exe も止める。選ばなかった案: フォルダの指定を必須にする / 止める前に毎回確認する</td></tr>
 			<tr><td class="nowrap">294-B</td><td>ini の形式 (i261203-02-d2)</td><td>セクション付き。<code>[allow]</code> の下に <code>exe = 名前</code> を並べる。選ばなかった案: 1 行 1 つの exe 名</td></tr>
 			<tr><td class="nowrap">295-A</td><td>ini の置き場 (i261203-02-d3)</td><td>今のまま <code>etc/prepare-test.ini</code> に置く。子が書き換えれば許可を広げられる弱点は、「弱点」に書いて残す。選ばなかった案: 子の書き込みの外に置く</td></tr>
+			<tr><td class="nowrap">303-A</td><td>時間切れの直し方 (i261119-01-d4)</td><td>tasklist と taskkill をやめ、psls と同じ Win32 の呼び出しで、一覧の取得と停止をする (12/5、利用者)。選ばなかった案: 呼ぶ回数を減らす / 試験の上限を延ばす。置き換えの計画は、第 5 章</td></tr>
 		</tbody>
 	</table>
 	</div>
@@ -256,6 +259,104 @@ exe = fm.exe</code></pre>
 		<li><strong>許可リストは、道具が信頼する前提の設定。</strong>子のセッションが <code>etc/prepare-test.ini</code> を書き換えれば、許可を広げて、好きな exe を止められる。利用者が、<code>prepare-test</code> の名前を許可に足すと、この道具で止められる範囲は、ini の中身と、<code>tmp/</code> の下に子が書いた ini (<code>--ini</code>) になる。<code>--ini</code> は <code>tmp/</code> の下だけに絞るが、子は <code>tmp/</code> にも書けるので、弱点は残る。ini の書き換えを防ぐ仕組みは、今は作らない (利用者の決定 293-C ・ 295-A。ini の置き場を子の書き込みの外にする案は、選ばなかった)</li>
 		<li><strong>止めると、利用者の作業中の内容が失われる。</strong>窓を閉じる要求を先に送るので、確認の窓を出す exe は、そこで 3 秒待ってから強制終了される。利用者が使っている最中の fm.exe を、試験の前に止めるのは、file-manager のローカルルールが決めたこと</li>
 	</ul>
+</section>
+
+<section class="ch05" id="ch05">
+	<h1>303-A の置き換え (tasklist をやめる)</h1>
+	<p><strong>対象 ・ 入力 ・ 出力</strong>: 読むのは <code>src/prepare-test/</code> 一式、<code>tools/40_test/run-prepare-test-tests.ts</code>、<code>src/process-list/psls-main.ts</code>、<code>src/ui-lock/main.ts</code> (Win32 の呼び方の先例)。書くのは、新しい <code>src/prepare-test/win32.ts</code>、<code>deps.ts</code> の置き換え、<code>cli.ts</code> の 1 行、試験。<strong>この章は計画だけで、実装はしない。</strong>下の「決めること」の答えが出てから実装する。</p>
+
+	<h2>なぜ置き換えるか (実測)</h2>
+	<ul>
+		<li><code>tasklist /FO CSV /NH /FI "IMAGENAME eq node.exe"</code> を 3 回続けて測ると 3.2 秒 ・ 6.5 秒 ・ 21.4 秒だった (PowerShell の <code>Measure-Command</code>)。遅い理由は分かっていない。</li>
+		<li>止める手順 (<code>core.ts</code>) が tasklist を呼ぶ回数は、<code>--dry-run</code> で 2 回、実際に止めると 5〜21 回 (絞らない一覧 1 + 自分の一覧 1 + 待ちの集め直し 1〜7 + 残りの確認 1 + 確かめ 1〜11)。<code>taskkill</code> は PID ごとに、閉じる要求と強制終了で 2 回。1 回 3 秒なら、1 つの exe で約 15〜63 秒かかる。</li>
+		<li><strong>試験の側も tasklist を使っている。</strong><code>run-prepare-test-tests.ts</code> の <code>tasklistCount</code> を、実プロセスの試験が 6 回以上呼び、後始末の <code>taskkill /F</code> も使う。ここも置き換えないと、道具を直しても試験は遅いまま。</li>
+	</ul>
+
+	<h2>部品の調べ (a): <code>src/process-list/</code> の呼び方で足りるか</h2>
+	<p>psls は <code>bun:ffi</code> 専用 (node では動かない)。そのまま使えるのは Toolhelp の一覧の部分だけで、prepare-test は bun と node の両方で動かすので、<strong>決定 255-A の ui-lock と同じ形</strong> (bun は <code>bun:ffi</code>、node は <code>koffi</code>。<code>package.json</code> に <code>koffi ^3.3.2</code> がある) にする。次の試作 (<code>tmp/</code> に置いた使い捨てで、本体には入れない) で、bun と node の両方で動くことを確かめた。</p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>要る動き</th><th>Win32 の呼び出し</th><th>試作の結果 (bun ・ node)</th></tr></thead>
+		<tbody>
+			<tr><td>一覧 ・ 名前の絞り込み</td><td><code>CreateToolhelp32Snapshot</code> ・ <code>Process32FirstW</code> ・ <code>Process32NextW</code>。名前は、返った exe 名と大小を無視して完全一致で比べる</td><td>どちらも動く。<code>node.exe</code> の 30〜31 件を拾えた。1 回あたり約 81〜87 ms (20 回の平均。bun 81.3 ・ node 86.5)。tasklist の 3〜21 秒に比べ、桁が違う。ms の中身 (構造体を JS で 1 件ずつ読むため見込み) は、確かめていない</td></tr>
+			<tr><td>自分のユーザだけに絞る</td><td><code>OpenProcess</code> (<code>PROCESS_QUERY_LIMITED_INFORMATION</code>) → <code>OpenProcessToken</code> → <code>GetTokenInformation</code> (TokenUser) で、ユーザの SID を取り、自分のトークンの SID とバイト列で比べる</td><td>どちらも、自分の <code>node.exe</code> 30〜31 件を全部「自分」と判定した。別のユーザのプロセスは、この PC に無く、試していない (「試験で見られない部分」と同じ。開けなければ「別のユーザの分」に数える)</td></tr>
+			<tr><td>窓を閉じる要求 (<code>taskkill</code> の <code>/F</code> なしに当たる)</td><td>最上位の窓を <code>FindWindowExW</code> で順に回し (<code>EnumWindows</code> のコールバックは要らない)、<code>GetWindowThreadProcessId</code> で持ち主の PID を見て、対象なら <code>PostMessageW(WM_CLOSE)</code></td><td>走査と PID の照合までは、どちらも動いた (最上位 834〜841 枚を回り、<code>explorer.exe</code> の窓 166 枚を数えた)。<strong>要求を送る部分は、利用者の窓を閉じないため、試作していない</strong>。<code>taskkill</code> の <code>/F</code> なしと同じ窓に送るかは未確認 (実装のときに、窓を出す試験用の exe で確かめる。上の「窓を閉じる経路」の試験)</td></tr>
+			<tr><td>強制終了</td><td><code>OpenProcess</code> (<code>PROCESS_TERMINATE | SYNCHRONIZE</code>) → <code>TerminateProcess</code> → <code>WaitForSingleObject</code> (終わりを待てる)</td><td>自分が起動した <code>ping</code> を、bun では 25 ms ・ node では 16 ms で止め、待ちの結果は終了 (0)。一覧からも消えた</td></tr>
+		</tbody>
+	</table>
+	</div>
+	<ul>
+		<li>試作で踏んだ点: koffi は、出力の引数に渡した 8 バイトの領域から、ハンドルを <code>koffi.decode(領域, 'void *')</code> で取り出す (領域をそのまま渡すと、別のユーザ扱いになった)。bun は <code>readBigUInt64LE</code> で足りる。実装のときは、ui-lock の <code>Api</code> の形 (ハンドルの出し入れを 1 か所に集める) に合わせる。</li>
+		<li>bun で、子を起動して 300 ms 後の一覧に、その PID が 1 回だけ現れなかった (直後の一覧には現れた)。起動の遅れ (見込み。確かめていない) なので、試験は、起動したものが一覧に現れるまで待ってから止める (今の試験も、起動後に数えて確かめている)。</li>
+		<li>koffi は、この worktree には入っていないが、親のフォルダの <code>node_modules</code> から解決されて動いた。koffi が無い環境の扱いは、決めること。</li>
+	</ul>
+
+	<h2>今の動きと、置き換えても無くさない形 (b)</h2>
+	<p><strong>形は、<code>Deps</code> の中身 (<code>listAll</code> ・ <code>listMine</code> ・ <code>requestClose</code> ・ <code>forceKill</code> ・ <code>sleep</code>) を変えず、<code>deps.ts</code> の本物だけを置き換える。</strong>手順 (<code>core.ts</code>) ・ 引数 ・ ini ・ 終了コード (<code>cli.ts</code>) は、そのまま。差し替えで通す試験 (<code>core</code> と <code>runCli</code>) は、そのまま守りになる。変わるのは <code>cli.ts</code> の 1 行 (<code>deps ?? realDeps()</code> を、Win32 の読み込みが非同期なので <code>deps ?? await realDeps()</code> に)。</p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>今ある動き</th><th>守る試験</th><th>置き換え後</th></tr></thead>
+		<tbody>
+			<tr><td>許可リスト方式 (293-C) ・ ini の形 (294-B) ・ ini の置き場 (295-A) ・ <code>--ini</code> は <code>tmp/</code> の下だけ</td><td>ini の読み ・ 引数の検査 ・ <code>--ini</code> の置き場</td><td>触らない (<code>args.ts</code> ・ <code>ini.ts</code> ・ <code>cli.ts</code> の検査)</td></tr>
+			<tr><td>別のユーザの分は止めず、数だけ報告する。数え方は、絞らない一覧と自分の一覧の PID の集合の差</td><td>別のユーザの分 ・ 2 回の間に PID が入れ替わる (core の差し替え)</td><td>形は同じ。<code>listAll</code> は名前が一致する全件、<code>listMine</code> は SID が自分と一致する分。<strong>区分は SID になり、<code>USERDOMAIN</code> ・ <code>USERNAME</code> の文字列は使わなくなる</strong></td></tr>
+			<tr><td>集めた PID 全部に、まとめて閉じる要求を送り、最大 3 秒待つ。切り上げは「集めた PID が全部消えたら」</td><td>窓を持つ exe ・ 一部だけ消える ・ 待ちの間に新しく起動 (core)</td><td><code>core.ts</code> のまま。<code>sleep</code> の積算で数える形も同じ</td></tr>
+			<tr><td>強制終了は、残りだけ。PID の再利用で別の exe を止めないよう、PID にイメージ名の条件を付ける</td><td>窓を持たない exe ・ 強制終了しても残る (core)。再利用は「試験で見られない部分」</td><td><strong>同じ以上に守れる</strong>: 先にハンドルを開き、そのハンドルでイメージ名 (<code>QueryFullProcessImageNameW</code>) を確かめてから、同じハンドルで <code>TerminateProcess</code>。ハンドルを持つ間は PID が再利用されない。名前が違えば止めない (新しい試験を足す)</td></tr>
+			<tr><td>名前で 0 個になったことを、最大 5 秒、0.5 秒ごとに確かめる。確かめの間に新しく起動されたものは「新しい PID」</td><td>新しい PID が残る ・ 実プロセスで止める</td><td>core のまま</td></tr>
+			<tr><td>終了コード 0 ・ 3 ・ 4 ・ 5 ・ 6 (1 と 2 は使わない)。6 は内部の失敗で、例外を <code>main</code> の外で捕まえる</td><td>終了コード (runCli) ・ 内部の失敗は 6 ・ 途中の名前で失敗しても、それまでの報告は出す</td><td>意味は変えない。<strong>6 の原因が変わる</strong> (下)</td></tr>
+			<tr><td>tasklist ・ taskkill が応答しないときの 10 秒の上限</td><td>(差し替えで通す内部の失敗の試験)</td><td>上限は要らなくなる。Win32 の呼び出しは、応答を待つ外部の起動をしない</td></tr>
+			<tr><td>実プロセス (<code>ping.exe</code> のコピー) の試験 ・ 入口 (<code>bin/prepare-test.cmd</code>) を通す試験</td><td>実プロセス</td><td>そのまま守る。<strong>数える部分 (<code>tasklistCount</code>) と後始末の <code>taskkill /F</code> を、同じ Win32 の部品に置き換える</strong> (試験が自分で tasklist を呼ぶと、遅いまま)</td></tr>
+		</tbody>
+	</table>
+	</div>
+
+	<h2>置き換えの形</h2>
+	<ul>
+		<li>新しい <code>src/prepare-test/win32.ts</code>: ui-lock と同じく、bun は <code>bun:ffi</code>、node は <code>koffi</code> で、<code>kernel32</code> ・ <code>advapi32</code> ・ <code>user32</code> を読む。出すのは、名前で一覧 (PID の配列)、自分かの判定、窓へ閉じる要求 (送った窓の数を返す)、名前を確かめて強制終了 (止まったかを返す)。</li>
+		<li><code>deps.ts</code> は、<code>win32.ts</code> を <code>Deps</code> の形に包むだけにする。<strong>古い <code>tasklist</code> ・ <code>taskkill</code> の関数と <code>parseTasklistCsv</code> は、新しい版で試験が通ってから消す</strong> (置き換えるときは、新しいものを書いてから古いものを消す)。<code>parseTasklistCsv</code> の試験 (今の「tasklist の出力の読み」) も、同時に消す。試験の件数が減ることを、報告に書く。</li>
+		<li><code>core.ts</code> の注記 (「tasklist を 1 回呼ぶたびに 100〜300 ms」) と、<code>cli.ts</code> の [警告] のコメントは、実態に合わせて直す。</li>
+		<li>一覧は 1 回の呼び出しで、スナップショット 1 回から PID と名前を読む。<code>listMine</code> は、その PID に SID の判定をかけるだけで、スナップショットを取り直さない設計にもできるが、<code>core.ts</code> が毎回集め直す (待ちの切り上げの判定のため) ので、取り直しのままにする (1 回 ms)。</li>
+	</ul>
+
+	<h2>試験 (置き換えで足す分)</h2>
+	<p>先に書き、❌Red を見てから作る。bun と node の両方で流す。利用者の実プロセスには触れない (試験が起動した <code>ping.exe</code> のコピーだけ)。</p>
+	<ul>
+		<li><strong>今ある動きを無くさない</strong>: 上の表の「守る試験」を、置き換える前の版で ✅ にしておき、置き換えたあとも同じ試験で ✅ になること。</li>
+		<li><strong>新しい試験</strong>: ① 自分が起動したコピーが「自分」と判定される。② 一覧が、大小の違う名前でも拾う。③ 名前が違うと止めない (PID を指して、別の名前を渡す。止まらず、生きている)。④ 窓へ閉じる要求は、窓を出す試験用の exe で通せるかを、書くときに確かめる (通せなければ「試験で見られない部分」に残す)。⑤ koffi が無い node の動き (決めることの答えに従う)。</li>
+		<li><strong>前と後を測る</strong>: 置き換える前に、<code>run-prepare-test-tests.ts</code> を bun と node で、同じ場所 ・ 同じ時刻の近くで流し、所要時間を記録する。置き換えたあとも同じ条件で測り、この章に書く。目標は、夜の上限 120 秒に対して、tasklist の遅さに引きずられない時間 (実測してから数字を決める)。</li>
+		<li>実装のあと、試験の後に残ったプロセス ・ 窓を数える (残れば試験を ❌ にする)。</li>
+	</ul>
+
+	<h2>出力と終了コードが変わる点 (必ず書く)</h2>
+	<ul>
+		<li><strong>終了コード</strong>: 0 ・ 3 ・ 4 ・ 5 ・ 6 の意味は、変えない。6 の中身が変わる: 「tasklist ・ taskkill を起動できない ・ 10 秒応答しない」が消え、「Win32 の読み込みに失敗した」(koffi が無い node を含む) が入る。「自分のユーザ名を取れない (USERDOMAIN ・ USERNAME)」の 6 は、SID を使うので無くなる。</li>
+		<li><strong>標準出力の報告</strong>: 形は同じ (見つけた ・ 止めた ・ 残り ・ 確かめの間に新しく起動された ・ 別のユーザの分)。<code>--json</code> も同じ。</li>
+		<li><strong>標準エラー</strong>: [警告] (自分のユーザで 0 件で、別のユーザの分だけある) の文言が実態と合わなくなる。今の文言は、「ユーザの絞り込み (USERDOMAIN ・ USERNAME) が合っていない」可能性を挙げるが、SID の比較には、その不一致が無い。決めること。</li>
+		<li><strong>TOOLS-USAGE</strong> の prepare-test の章 (終了コードの段落) が、「tasklist ・ taskkill が 10 秒応答しないとき」と「自分のユーザの絞り込みが合っていない場合」を書いている。実装のときに、実態に合わせて直す。</li>
+		<li><strong>止める時間</strong>: 窓を持たない exe (<code>ping.exe</code> 等) は、閉じる要求が効かないのに、今は 3 秒待ってから強制終了する。決めることの答えによって、ここが変わる。</li>
+	</ul>
+
+	<h2>決めること (親へ返す。番号は、親が利用者に聞くときに付ける)</h2>
+	<ul>
+		<li><strong>koffi が無い node で、どうするか</strong> (Windows API の挙動ではなく、構成の話)。
+			<ul>
+				<li><strong>推奨</strong>: 終了コード 6 で「koffi が無い。入れ方」を 1 行で出す。bun か、koffi の入った node を前提にする (ui-lock と同じ前提)。古い tasklist 版は残さない。理由: 残すと二重の実装になり、試験も 2 通りになり、遅さも残る。</li>
+				<li>古い tasklist ・ taskkill 版に落とす (spawn-server-ts は、koffi が無いと PowerShell の起動に落ちる)。動きは続くが、遅いまま ・ 保つ試験が増える。</li>
+			</ul>
+		</li>
+		<li><strong>窓が 1 枚も無かったとき、閉じる要求のあとの 3 秒待ちを飛ばすか</strong> (手順 2 の仕様変更)。
+			<ul>
+				<li><strong>推奨</strong>: 飛ばす。窓を 1 枚も見つけなかったら、閉じる要求は何も起こさないので、待っても無駄。窓を持たない exe の止めが 3 秒短くなり、実プロセスの試験の所要も減る。窓があれば、今までどおり最大 3 秒待つ。</li>
+				<li>今のまま、必ず最大 3 秒待つ。仕様は変わらず、窓の有無の判定を作らなくてよい。窓の無い exe の止めは、3 秒かかる。</li>
+			</ul>
+		</li>
+		<li><strong>[警告] の文言</strong> (出力の変更)。
+			<ul>
+				<li><strong>推奨</strong>: 「ユーザの絞り込み (USERDOMAIN ・ USERNAME) が合っていない」の部分を消し、「別のユーザの分だけある (止めない)」だけにする。理由: SID の比較では、その不一致が起きず、残すと誤った手がかりを出す。警告そのものは残す。</li>
+				<li>文言を今のまま残す。出力は変わらないが、実態と合わない原因を挙げる。</li>
+			</ul>
+		</li>
+	</ul>
+	<p>ほかに、実装のときに実測で確かめて、結果を計画に足すもの (決めることではない): 窓へ閉じる要求の対象が、<code>taskkill</code> の <code>/F</code> なしと同じか ・ 別のユーザのプロセスを開けないときの動き ・ 一覧 1 回の ms の中身。同じにならないと分かったら、親へ返す。</p>
 </section>
 
 </div>
