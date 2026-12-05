@@ -38,8 +38,17 @@ started: 2026-12-05 10:54
 実装の記録 (12/5): 試験を先に足し (tools/40_test/run-issue-todo-md-tests.ts。run-all-tests.ps1 に登録)、直す前の版で 30 件中 20 件が ❌Red になることを見てから、読み方を src/issue/todo.ts (scanTodos ・ withMark ・ toWordForm ・ stateOfMark) に寄せ、4 か所 (check.ts ・ ops.ts の showIssue と doneBlockers と todoItemsOf ・ markdown.ts の TodoText) から呼んだ (✅Green。新しい試験 29 件が bun ・ node、issue の試験 12 本が bun で全件成功、run-issue-tests は node でも成功)。run-issue-tests の古い期待 (- [x] を状態の誤りの見本にしていた) は、- [保留] に直した (決定 298-1-A による意図した変更)。
 共有ツールの失敗 (12/5): 直している途中 (check.ts から TodoLine を消し、ops.ts の import を直す前の数秒) に、issue の全コマンドが「Export named 'TodoLine' not found」で落ちた (file-manager 側で issue stats が失敗)。bin/ の入口は作業ツリーの src/ を直接読むため。今後、実装は tools-w1 の worktree で行い、develop には試験が通ってから入れる (利用者の指示、12/5)。
 
+実装のあとのレビュー (tools-review、12/5、commit 2f614e5。⚠️1 件・推測 5 件) の扱い。実装前の 9 件は全部入っていると確認された。指摘は、すべて推奨どおりに仮に決め、tools-w1 の worktree で直す (利用者の指示、12/5):
+- 1 (⚠️): 閉じないフェンス (本文に ``` が 1 つだけ) で、後ろのやることを数えず、済にできてしまう (前は数えていた。後退)。閉じないフェンス (最後の開き) は、フェンスとして扱わず、前と同じに数える
+- 2: render を scanTodos と揃える ((a) 箇条が - のときだけバッジ、(b) - [x]文 もバッジ)
+- 3: フェンスは ``` のほか ~~~ も、開いた字で閉じる
+- 4: - [[ノート名]] (ウィキリンクの箇条) を状態の誤りにしない
+- 5: editTodo も、frontmatter を除いた本文の範囲だけを scanTodos に渡す
+- 6: 試験の不足を足す (閉じないフェンス ・ render の (a)(b) ・ - [ ](url))
+
 ## やること
 - [済] 試験を先に足す (- [ ] ・ - [x] ・ - [X] を数える・番号が振られる・済の判定・--done で [x]・--undone で [ ]・--doing で [着手]・語の形は語のまま・[~] はエラー)。直す前の版で ❌Red を見る
 - [済] check.ts ・ ops.ts の数え方と書き換えを直す
 - [未] --help の形と TOOLS-USAGE の「3 つだけ」の記述を直す
 - [未] 実装のあとのレビュー (tools-review)
+- [未] 実装のあとのレビュー (tools-review、12/5) の指摘の直し (tools-w1 の worktree で。閉じないフェンス・render の揃え・~~~ ・ ウィキリンク・editTodo の範囲・試験)
