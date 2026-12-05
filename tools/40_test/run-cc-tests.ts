@@ -83,7 +83,8 @@ function setup(): void {
 }
 
 function cleanup(): void {
-	fs.rmSync(work, { recursive: true, force: true });
+	// 12/5 の夜の全件で、後始末だけが EBUSY で落ちた (14 件は合格)。ウイルス対策などが一時的に握る間は、再試行で通す (課題 i261119-01)
+	fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }
 
 /** cc.cmd を動かし、代役の claude が書いた記録を返す（start は待たないので、出るまで待つ） */
