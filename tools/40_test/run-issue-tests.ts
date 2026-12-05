@@ -533,6 +533,9 @@ console.log('--- 呼び方 ・ 出力');
 	// 検査があるものだけに「警告」、無いものは「検査なし。目安」と書く (レビュー ⚠️1)。流れの補足 (レビュー 3 ・ 4 ・ 5 ・ 6)
 	check('--help の「やってはいけない書き方」は、「issue check が指摘する」と言い切らず、検査があるもの (警告) と無いもの (検査なし ・ 目安) を分ける', !flowText.includes('issue check が指摘する') && flowText.includes('issue check が警告') && flowText.includes('検査なし') && flowText.includes('目安'), flowText.slice(-700));
 	check('--help の使う流れが、archive の条件 (確認待ちが無い)・confirm を打つ引き金 (報告元が確かめて)・報告元がある課題の確認 ・ init の commit を教える', ['確認待ち', '報告元が確かめて', '済にする前に確認が要る', 'commit'].every((s) => flowText.includes(s)), flowText.slice(0, 900));
+	// 再レビュー: 二重書きの印を、検査なし (二重書きそのもの) と済の判定で止まる、に分ける。[済] [未] は止まらない。7 の行は括弧の補足を次の行へ
+	check('--help の「状態の語の二重」は、印を「二重書きの検査なし。済の判定で止まる」と分け、- [済] [未] は済として数え止まらないことを教える', flowText.includes('二重書きの検査なし。済の判定で止まる') && flowText.includes('- [済] [未]') && flowText.includes('済として数え'), flowText.slice(-900));
+	check('--help の 7 の行は長くせず、括弧の補足を次の行 (2 段目と同じ字下げ) に置く', flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).every((l) => l.length <= 90 && !l.includes('報告元が確かめて')) && flowText.includes('\n                          (報告元が確かめて OK と返したら'), flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).join(' | ').slice(0, 300));
 	const bad = run(['frobnicate'], work);
 	check('誤りの出力には、使う流れも出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('使う流れ') && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
 }

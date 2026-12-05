@@ -1108,7 +1108,7 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 	<p>初心者のエージェントが書いた課題で見つかった乱れ。<strong>検査があるのは <code>kind</code> の形と鍵の順だけ</strong> (どちらも警告で、エラーではない)。ほかは検査が無く、目安である。</p>
 	<ul>
 		<li><strong>やることを日誌にしない</strong> (検査なし。目安)。やること 1 つは、短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (800 字を超える行があった)。</li>
-		<li><strong>状態の語を二重に書かない</strong> (検査なし。目安)。<code>- [未] [未] 文</code> にしない。<code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> のどれか 1 つだけ。レビューの指摘の印に <code>[未]</code> を使わない。この形は未のやることとして数えるので、済の課題に残ると済にできず、<code>issue check</code> もエラーにする。</li>
+		<li><strong>状態の語を二重に書かない</strong> (二重書きの検査なし。済の判定で止まる)。<code>- [未] [未] 文</code> にしない。<code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> のどれか 1 つだけ。レビューの指摘の印に <code>[未]</code> を使わない。二重書きそのものは検査しない (<code>todo/</code> ・ <code>doing/</code> にあっても何も言わない)。<strong>済にしようとしたとき ・ <code>done/</code> にあるときだけ</strong>、未のやることが残るとして止まる (済にできず、<code>issue check</code> もエラーにする)。<code>- [済] [未] 文</code> (印に <code>[未]</code> を使い、行頭が <code>[済]</code>) は、済として数え、どこでも止まらない。気づけないので、書かない。</li>
 		<li><strong><code>kind</code> は、小文字の英数字と <code>-</code> ・ <code>_</code> だけ</strong> (<code>issue check</code> が警告)。例は <code>fix</code> ・ <code>new</code>。日本語 (<code>不具合</code> 等) にしない。</li>
 		<li><strong>本文に <code>## やること</code> を書く</strong> (検査なし。目安)。「場所: ・ 影響: ・ 直し方:」の段落だけにしない。</li>
 		<li><strong>frontmatter の鍵の順を守る</strong> (<code>issue check</code> が警告。「1 件の形」の順)。手で書き換えて入れ替えない。</li>
