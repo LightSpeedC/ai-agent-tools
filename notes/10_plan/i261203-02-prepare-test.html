@@ -199,28 +199,28 @@ exe = fm.exe</code></pre>
 
 	<h2>止める手順</h2>
 	<ol>
-		<li><code>tasklist</code> (<code>/FO CSV /NH</code>) で、名前が一致する、<strong>自分のユーザの</strong>プロセスの PID を集める。別のユーザの同じ名前のプロセスは、止めず、「別のユーザの分 n 件」として報告だけする (止められない分が、残りとして数えられ、毎回失敗するのを避けるため)。数え方は、絞らない一覧と、絞った一覧 (<code>/FI "USERNAME eq …"</code>) の 2 回呼んで、<strong>PID の集合の差</strong>を取り、絞った一覧に無い PID だけを別のユーザの分と数える (<code>/V</code> なしの CSV は利用者の列を持たない。数の引き算にしない。2 回の間に起動・終了があっても、報告の数がずれるだけで、止める動きには響かない)。絞り込みの書き方は、実装のときに実測で確かめる。出力は CSV の行 (<code>"</code> で始まる行) だけを読む。該当なしの案内の行 (地域の言語) は捨てる。0 個なら、何もせず終了コード 0</li>
-		<li>集めた PID 全部に、まとめて窓を閉じる要求 (<code>taskkill</code> の <code>/F</code> なし) を送り、<strong>そのあと 1 回だけ、最大約 3 秒待つ</strong> (n 個でも 3 秒)。0.5 秒ごとに集め直し、<strong>集めた PID が全部消えたら</strong>、待ちを切り上げる (名前で 0 個かは、ここでは見ない。待ちの間に新しく起動されたものがあっても、切り上げが止まらないようにする。名前で 0 個を守るのは、手順 4 の確かめだけ)。<strong><code>taskkill</code> の終了コードは、成否の判断に使わない</strong> (一致が無いと、案内を出して 0 で終わる見込み。窓を持たないコンソールの exe は、要求が「強制終了のみ可能」と失敗する)。成否は、集め直しだけで判断する。そのまま次へ進む</li>
-		<li>残っているものを、<code>taskkill /F</code> で強制終了する (子のプロセスは巻き込まない)。<strong>PID が再利用されて別の exe を止めないよう、要求も強制終了も、PID に加えて、イメージ名の条件 (<code>/FI "IMAGENAME eq fm.exe"</code>) を付ける</strong></li>
+		<li>Win32 のプロセスのスナップショット (<code>CreateToolhelp32Snapshot</code>) で、名前が一致するプロセスの PID を集め、各 PID を開いてユーザの SID を自分と比べて、<strong>自分のユーザの</strong>プロセスの PID に絞る (第 5 章)。別のユーザの同じ名前のプロセスは、止めず、「別のユーザの分 n 件」として報告だけする (止められない分が、残りとして数えられ、毎回失敗するのを避けるため)。数え方は、名前が一致する全件の一覧と、自分の SID の一覧の<strong>PID の集合の差</strong>を取り、自分の一覧に無い PID だけを別のユーザの分と数える (数の引き算にしない。2 回の間に起動・終了があっても、報告の数がずれるだけで、止める動きには響かない)。開けない PID の区分は、第 5 章の決めること。0 個なら、何もせず終了コード 0</li>
+		<li>集めた PID 全部の窓に、まとめて窓を閉じる要求 (<code>WM_CLOSE</code>。<code>taskkill</code> の <code>/F</code> なしに当たる) を送り、<strong>送った窓が 1 枚でもあれば、そのあと 1 回だけ、最大約 3 秒待つ</strong> (n 個でも 3 秒)。<strong>送った窓が 0 枚 (窓を持たない exe だけ) なら、待たずに手順 3 へ進む</strong> (決定 305-A ・ i261119-01-d6)。0.5 秒ごとに集め直し、<strong>集めた PID が全部消えたら</strong>、待ちを切り上げる (名前で 0 個かは、ここでは見ない。待ちの間に新しく起動されたものがあっても、切り上げが止まらないようにする。名前で 0 個を守るのは、手順 4 の確かめだけ)。<strong>要求を送れたかの戻り値は、成否の判断に使わない</strong> (送れても閉じるとは限らず、窓を持たないコンソールの exe には、そもそも送る窓が無い。戻り値は「窓の数」として、待つかの判断にだけ使う)。成否は、集め直しだけで判断する。そのまま次へ進む</li>
+		<li>残っているものを、<code>TerminateProcess</code> で強制終了する (子のプロセスは巻き込まない)。<strong>PID が再利用されて別の exe や別のユーザのプロセスを止めないよう、PID を 1 回だけ開いて得たハンドルで、SID (自分か) とイメージ名 (対象の名前か) の両方を確かめ直し、そのハンドルで止める</strong> (閉じる要求のときに確かめた結果は使い回さない。ハンドルを持つ間は、PID が再利用されない)。どちらかが違えば止めない</li>
 		<li>もう一度、同じ条件で集め、0 個になったことを確かめる。確かめは、最大 5 秒、0.5 秒ごと。<strong>守るのは「名前で 0 個」</strong> (目的が、試験の前に 0 個にすること)。確かめの間に新しく起動されたものは、残りに数えるが、報告では、集めたものと別に「新しい PID」と書く</li>
 		<li>残りがあれば、PID を出して終了コード 5 (権限が足りない ・ 止められない ・ 新しく起動された)</li>
 	</ol>
 
 	<h2>報告と終了コード</h2>
 	<ul>
-		<li>報告は、見つけた PID ・ 止めた PID ・ 残った PID ・ 別のユーザの分の数 ・ 確かめの間に新しく起動された PID。パスは出さない (ユーザ名を含むため)。<code>tasklist</code> は起動時刻を持たないので、PID と数だけにする</li>
+		<li>報告は、見つけた PID ・ 止めた PID ・ 残った PID ・ 別のユーザの分の数 ・ 確かめの間に新しく起動された PID。パスは出さない (ユーザ名を含むため)。起動時刻は持たないので、PID と数だけにする</li>
 		<li>終了コード: 0 は、止めた、または元から 0 個。3 は、ini が無い ・ 読めない ・ 許可リストが空 ・ 形が誤り。4 は、引数の誤り ・ 許可リストに無い名前 ・ <code>--ini</code> が <code>tmp/</code> の外 ・ Windows 以外。5 は、止めたあとに残りがある。6 は、道具の内部の失敗</li>
-		<li><strong>自分のユーザで見つからないのに、別のユーザの分だけある</strong>ときは、終了コード 0 のまま、標準エラーに [警告] を出す。別のユーザの分だけの場合と、自分のユーザの絞り込み (<code>USERDOMAIN</code> ・ <code>USERNAME</code>) が合わない場合を区別できず、後者で黙って成功しないため (ソースのレビューの指摘)</li>
-		<li><code>tasklist</code> ・ <code>taskkill</code> の呼び出しには、10 秒の上限を付ける。応答しないときは、内部の失敗 (6) で終える。複数の名前の途中で失敗しても、それまでに止めた分の報告は出す</li>
+		<li><strong>自分のユーザで見つからないのに、別のユーザの分だけある</strong>ときは、終了コード 0 のまま、標準エラーに [警告] を出す。別のユーザの分だけの場合と、自分の判定が合わない場合 (昇格した自分のプロセスを開けない等。第 5 章の決めること) を区別できず、後者で黙って成功しないため (ソースのレビューの指摘。文言は第 5 章の決めること)</li>
+		<li>外部のコマンドを呼ばないので、応答を待つ上限は要らない。Win32 を読めない ・ 呼び出しが失敗したときは、内部の失敗 (6) で終える。複数の名前の途中で失敗しても、それまでに止めた分の報告は出す</li>
 		<li><strong>終了コードに 1 と 2 を使わない</strong>。入口 (<code>bin/prepare-test</code> ・ <code>.cmd</code>) が、bun も node も無いときに 1 を返し、Stop フックが 2 を「続ける」と読むため (<code>bin/issue</code> と同じ取り決め)</li>
-		<li><strong>6 は、道具の内部の失敗</strong> (<code>tasklist</code> が起動できない ・ 出力が読めない等)。bun と node は、捕まえない例外で 1 を返すので、<code>main</code> の外側で全部の例外を捕まえて、6 で終える。何を失敗したかを 1 行で出す</li>
+		<li><strong>6 は、道具の内部の失敗</strong> (Win32 の呼び出しを読めない ・ 一覧を取れない等)。bun と node は、捕まえない例外で 1 を返すので、<code>main</code> の外側で全部の例外を捕まえて、6 で終える。何を失敗したかを 1 行で出す</li>
 		<li><strong>検査の順</strong>(どの失敗が先に出るかを決める): ① OS (Windows 以外は 4) → ② オプションと引数の形 (<code>--ini</code> の場所を含む。誤りは 4) → ③ ini の読み (誤りは 3) → ④ 許可リストとの照合 (許可外は 4)。許可外の判定は ini が要るので、③ が ④ の前になる。「ini が無い + 許可外の名前」は 3、「引数なし + ini が無い」は 4、「Windows 以外 + ini が無い」は 4</li>
 	</ul>
 
 	<h2>作り方</h2>
 	<ul>
-		<li>TypeScript で書き、bun と node の両方で動かす。<code>tasklist</code> と <code>taskkill</code> は Windows 標準で、FFI は要らない。入口は、ほかの TypeScript の道具 (issue 等) と同じ形にする</li>
-		<li>プロセスを止める部分は、<code>tasklist</code> と <code>taskkill</code> を呼ぶ関数に分け、ini の読みと引数の検査を、止めずに試験できるようにする</li>
+		<li>TypeScript で書き、bun と node の両方で動かす。Win32 の呼び出しは、bun は <code>bun:ffi</code>、node は <code>koffi</code> (決定 i261119-01-d5 ・ 第 5 章)。最初の版は <code>tasklist</code> と <code>taskkill</code> を呼んでいたが、遅さのため置き換える (決定 303-A)。入口は、ほかの TypeScript の道具 (issue 等) と同じ形にする</li>
+		<li>プロセスを止める部分は、一覧 ・ 閉じる要求 ・ 強制終了の関数 (<code>Deps</code>) に分け、ini の読みと引数の検査を、止めずに試験できるようにする</li>
 	</ul>
 </section>
 
@@ -233,12 +233,12 @@ exe = fm.exe</code></pre>
 		<li><strong>引数の検査</strong>: 引数なし ・ 知らないオプション ・ パスの区切り ・ ワイルドカード ・ <code>.exe</code> で終わらない名前 ・ 許可リストに無い名前 ・ <code>--dry-run</code> と許可外の同時指定 ・ 同じ名前を 2 回 ・ <code>--ini</code> が <code>tmp/</code> の外 (終了コード 4)。一部だけ許可リストにある場合も、何も止めない</li>
 		<li><strong>止める</strong>: 試験が <code>ping.exe</code> を別名 (<code>tmp/</code> の下の、<strong>回ごとに一意の名前</strong>。時刻か乱数を含める) でコピーして、<code>-n 60 127.0.0.1</code> のように、止めないと残る長さで起動し、許可リストに書いて止める。止まったこと ・ 終了コード 0 ・ 報告の PID。2 つ同時に起動した場合も、全部止まる。bun と node の試験を同時に流しても、互いの名前を止め合わない。コピーは試験の後に消す</li>
 		<li><strong>検査の順</strong>: 「ini が無い + 許可外の名前」(3) ・ 「引数なし + ini が無い」(4) ・ 「Windows 以外 + ini が無い」(4。Windows 以外は、判定の関数だけ試験する)。<code>--ini</code> に <code>tmp/../etc/x.ini</code> を渡す抜け (4)</li>
-		<li><strong>内部の失敗</strong>: <code>tasklist</code> が起動できない (試験用に、呼び出しを差し替える) とき、終了コード 6 で終わり、1 にならないこと</li>
+		<li><strong>内部の失敗</strong>: Win32 を読めない ・ 一覧を取れない (試験用に、呼び出しを差し替える) とき、終了コード 6 で終わり、1 にならないこと</li>
 		<li><strong>報告</strong>: <code>--json</code> の形 (別のユーザの分 ・ 新しい PID の項目を含む)。確かめの間の「新しい PID」は、内部の失敗の試験と同じく、集める関数を差し替えて、手順 4 の 1 回目にだけ新しい PID を返す形で通す (試験で見られない部分から外す)。実プロセスで通す試験を足すなら、終了コード 5 を期待し、起動したものを試験の後に必ず止める</li>
-		<li><strong>0 個</strong>: 起動していない名前で、終了コード 0 (<code>tasklist</code> の該当なしの案内の行を、PID と取り違えないこと)。<code>--dry-run</code> は止めずに対象を出す。<code>--json</code> の形</li>
+		<li><strong>0 個</strong>: 起動していない名前で、終了コード 0 (一覧が空のときに、何も止めずに 0 で終わること)。<code>--dry-run</code> は止めずに対象を出す。<code>--json</code> の形</li>
 		<li>試験の後に、試験が起動したプロセスが残っていないことを数える。残っていれば、試験を ❌ にする</li>
 		<li><strong>窓を閉じる経路</strong>: 小さな窓を出すもの (例: <code>Windows.Forms</code> の窓を出す ps1 を、別名にコピーした <code>powershell.exe</code> で起動する) で通せるかを、試験を書くときに確かめる。できなければ、次の「試験で見られない部分」に回す。窓を出す試験は、「試験・調べで他のアプリを起動する」に従い、起動した窓を必ず閉じる</li>
-		<li><strong>試験で見られない部分</strong>: 窓を持つ exe を、窓を閉じる要求で穏やかに閉じる経路 (上で通せなかった場合) ・ 権限が足りなくて止められない場合 ・ PID の再利用 ・ 別のユーザの同名のプロセス。コンソールの <code>ping.exe</code> は強制終了の経路を通る。穏やかな経路は、利用者が実際の fm.exe で確かめる</li>
+		<li><strong>試験で見られない部分</strong>: 窓を持つ exe を、窓を閉じる要求で穏やかに閉じる経路 (上で通せなかった場合) ・ 権限が足りなくて止められない場合 (昇格したプロセスを開けない場合を含む。第 5 章の実測の項目) ・ PID の再利用 ・ 別のユーザの同名のプロセス。コンソールの <code>ping.exe</code> は強制終了の経路を通る。穏やかな経路は、利用者が実際の fm.exe で確かめる</li>
 	</ul>
 </section>
 
@@ -279,9 +279,9 @@ exe = fm.exe</code></pre>
 		<thead><tr><th>要る動き</th><th>Win32 の呼び出し</th><th>試作の結果 (bun ・ node)</th></tr></thead>
 		<tbody>
 			<tr><td>一覧 ・ 名前の絞り込み</td><td><code>CreateToolhelp32Snapshot</code> ・ <code>Process32FirstW</code> ・ <code>Process32NextW</code>。名前は、返った exe 名と大小を無視して完全一致で比べる</td><td>どちらも動く。<code>node.exe</code> の 30〜31 件を拾えた。1 回あたり約 81〜87 ms (20 回の平均。bun 81.3 ・ node 86.5)。tasklist の 3〜21 秒に比べ、桁が違う。ms の中身 (構造体を JS で 1 件ずつ読むため見込み) は、確かめていない</td></tr>
-			<tr><td>自分のユーザだけに絞る</td><td><code>OpenProcess</code> (<code>PROCESS_QUERY_LIMITED_INFORMATION</code>) → <code>OpenProcessToken</code> → <code>GetTokenInformation</code> (TokenUser) で、ユーザの SID を取り、自分のトークンの SID とバイト列で比べる</td><td>どちらも、自分の <code>node.exe</code> 30〜31 件を全部「自分」と判定した。別のユーザのプロセスは、この PC に無く、試していない (「試験で見られない部分」と同じ。開けなければ「別のユーザの分」に数える)</td></tr>
-			<tr><td>窓を閉じる要求 (<code>taskkill</code> の <code>/F</code> なしに当たる)</td><td>最上位の窓を <code>FindWindowExW</code> で順に回し (<code>EnumWindows</code> のコールバックは要らない)、<code>GetWindowThreadProcessId</code> で持ち主の PID を見て、対象なら <code>PostMessageW(WM_CLOSE)</code></td><td>走査と PID の照合までは、どちらも動いた (最上位 834〜841 枚を回り、<code>explorer.exe</code> の窓 166 枚を数えた)。<strong>要求を送る部分は、利用者の窓を閉じないため、試作していない</strong>。<code>taskkill</code> の <code>/F</code> なしと同じ窓に送るかは未確認 (実装のときに、窓を出す試験用の exe で確かめる。上の「窓を閉じる経路」の試験)</td></tr>
-			<tr><td>強制終了</td><td><code>OpenProcess</code> (<code>PROCESS_TERMINATE | SYNCHRONIZE</code>) → <code>TerminateProcess</code> → <code>WaitForSingleObject</code> (終わりを待てる)</td><td>自分が起動した <code>ping</code> を、bun では 25 ms ・ node では 16 ms で止め、待ちの結果は終了 (0)。一覧からも消えた</td></tr>
+			<tr><td>自分のユーザだけに絞る</td><td><code>OpenProcess</code> (<code>PROCESS_QUERY_LIMITED_INFORMATION</code>) → <code>OpenProcessToken</code> → <code>GetTokenInformation</code> (TokenUser) で、ユーザの SID を取り、自分のトークンの SID とバイト列で比べる</td><td>どちらも、自分の <code>node.exe</code> 30〜31 件を全部「自分」と判定した。別のユーザのプロセスは、この PC に無く、試していない (「試験で見られない部分」と同じ)。<strong>開けなかったときの区分は、決めること (昇格した自分のプロセスを、別のユーザの分に数えてしまう恐れ)</strong></td></tr>
+			<tr><td>窓を閉じる要求 (<code>taskkill</code> の <code>/F</code> なしに当たる)</td><td>最上位の窓を <code>FindWindowExW</code> で順に回し (<code>EnumWindows</code> のコールバックは要らない)、<code>GetWindowThreadProcessId</code> で持ち主の PID を見て、対象なら <code>PostMessageW(WM_CLOSE)</code></td><td>走査と PID の照合までは、どちらも動いた (最上位 834〜841 枚を回り、<code>explorer.exe</code> の窓 166 枚を数えた)。<strong>要求を送る部分は、利用者の窓を閉じないため、試作していない</strong>。<code>taskkill</code> の <code>/F</code> なしと同じ窓に送るかは未確認 (実装のときに、窓を出す試験用の exe で確かめる。上の「窓を閉じる経路」の試験。<strong>確かめる項目に、見えない窓 (表示されていない最上位窓 ・ メッセージ専用の窓) に <code>WM_CLOSE</code> を送るかを入れる</strong>。<code>taskkill</code> の <code>/F</code> なしと同じ対象にそろえ、そろわなければ親へ返す。送った窓の数は、<code>PostMessageW</code> が成功した分だけ数える (待つかの判断に使うため。305-A))</td></tr>
+			<tr><td>強制終了</td><td><code>OpenProcess</code> (<code>PROCESS_TERMINATE | SYNCHRONIZE</code>。実装では <code>PROCESS_QUERY_LIMITED_INFORMATION</code> も足す) → <strong>同じハンドルで SID とイメージ名を確かめ直す</strong> → <code>TerminateProcess</code> → <code>WaitForSingleObject</code> (終わりを待てる)</td><td>自分が起動した <code>ping</code> を、bun では 25 ms ・ node では 16 ms で止め、待ちの結果は終了 (0)。一覧からも消えた</td></tr>
 		</tbody>
 	</table>
 	</div>
@@ -295,23 +295,23 @@ exe = fm.exe</code></pre>
 	<p><strong>決まったこと</strong>: bun は <code>bun:ffi</code>、node は <code>koffi</code> で、同じ呼び出し (一覧 ・ 閉じる要求 ・ 強制終了) を両方で動かす。tasklist ・ taskkill へは落とさない。終了コード 6 だけで止める案も採らない。以下は、その実装の仕方の案 (1 つ)。</p>
 	<ul>
 		<li><strong>読み方</strong>: ui-lock と同じ。<code>win32.ts</code> が、実行時に bun かを見て、bun なら <code>await import('bun' + ':ffi')</code>、node なら <code>(await import('koffi' as string)).default</code> を読む (型定義に無い名前を直に書くと <code>tsc</code> が止まるため、組み立てて読む。ui-lock の <code>loadApi</code> と同じ)。読むのは、止める部品を初めて使うときに 1 回だけで、結果は覚える。<code>--help</code> ・ 引数の検査 ・ ini の読み (終了コード 3 ・ 4) は、Win32 を読む前に済むので、koffi が無くても、今までどおり同じ終了コードで終わる。</li>
-		<li><strong>どこから読むか</strong>: <code>import('koffi')</code> は、<code>win32.ts</code> の場所 (<code>src/prepare-test/</code>) から親へたどって <code>node_modules/koffi</code> を探す。つまり<strong>リポジトリ直下の <code>node_modules</code></strong>。呼ぶ側のカレントには依存しない (入口 <code>bin/prepare-test</code> は、スクリプトの場所で <code>src/prepare-test/main.ts</code> を指す)。koffi は <code>package.json</code> の <code>dependencies</code> (<code>^3.3.2</code>) にあり、このリポジトリの直下で 3.3.2 が入っていることを確かめた。<code>node_modules</code> は git に入れない (追跡されているファイルは 0 件)。</li>
+		<li><strong>どこから読むか</strong>: <code>import('koffi')</code> は、<code>win32.ts</code> の場所 (<code>src/prepare-test/</code>) から親へたどって <code>node_modules/koffi</code> を探す。つまり<strong>リポジトリ直下の <code>node_modules</code></strong>。<strong>worktree は、リポジトリの中 (<code>.claude/worktrees/</code>) に置く。</strong>親へたどって直下の <code>node_modules</code> が見つかるので、worktree ごとの <code>npm install</code> は要らない (この worktree で、そうして動くことを確かめた)。リポジトリの外に置く worktree や別の clone では、そこで <code>npm install</code> が要る。呼ぶ側のカレントには依存しない (入口 <code>bin/prepare-test</code> は、スクリプトの場所で <code>src/prepare-test/main.ts</code> を指す)。koffi は <code>package.json</code> の <code>dependencies</code> (<code>^3.3.2</code>) にあり、このリポジトリの直下で 3.3.2 が入っていることを確かめた。<code>node_modules</code> は git に入れない (追跡されているファイルは 0 件)。</li>
 		<li><strong>node で koffi が見つかる条件</strong>: ① 共有ツールの置き場 (リポジトリ) の直下で <code>npm install</code> が済んでいる。② その PC の Windows 向けの koffi (取り込み済みの実行部) が読める。PATH の入口 <code>bin/prepare-test</code> は <strong>bun を優先し、無いときだけ node</strong> で動かす。したがって koffi が要るのは、bun の無い PC の node だけ。</li>
-		<li><strong>それでも読めなかったとき (案)</strong>: 終了コード 6 (道具の内部の失敗) で終え、標準エラーに 1 行を出す: <code>[NG] 道具の内部の失敗: Win32 の呼び出しを読めない (node の koffi が見つからない)。bun を入れるか、ai-agent-tools の直下で npm install を実行する</code> (原因の例外のメッセージを後ろに付ける)。何も止めない。tasklist ・ taskkill には落とさない (決定 d5)。終了コードに新しい番号は足さない (6 は、もともと内部の失敗)。</li>
+		<li><strong>それでも読めなかったとき (案)</strong>: 終了コード 6 (道具の内部の失敗) で終え、標準エラーに 1 行を出す: <code>[NG] 道具の内部の失敗: Win32 の呼び出しを読めない (node の koffi が見つからない)。bun を入れるか、ai-agent-tools の直下で npm install を実行する (code=ERR_MODULE_NOT_FOUND)</code>。<strong>後ろに付けるのは、例外の <code>code</code> (例 <code>ERR_MODULE_NOT_FOUND</code>。無ければ「不明」) だけ</strong>。例外のメッセージ本文は、読もうとしたパス (ユーザ名を含みうる) を含むので出さない (「フルパスを出さない」)。何も止めない。tasklist ・ taskkill には落とさない (決定 d5)。終了コードに新しい番号は足さない (6 は、もともと内部の失敗)。</li>
 		<li><strong>bun で <code>bun:ffi</code> が読めない</strong>ことは、実際には起きないが、同じ経路 (読み込みの失敗 → 6) で終える。</li>
 		<li><strong>試験</strong>: 読み込みの関数を差し替えられるようにし (<code>win32.ts</code> が、読む処理を引数で受ける。本物は既定)、「読み込みが失敗する」差し替えで、<code>runCli</code> が 6 を返し、上のメッセージを出し、<strong>それより前の検査 (3 ・ 4) は読み込みを呼ばずに先に返る</strong>ことを見る。実際に koffi を隠した node の試験は、<code>node_modules</code> がリポジトリの中にあり、隠すとほかの試験を壊すので、しない。</li>
 	</ul>
 
 	<h2>今の動きと、置き換えても無くさない形 (b)</h2>
-	<p><strong>形は、<code>Deps</code> の中身 (<code>listAll</code> ・ <code>listMine</code> ・ <code>requestClose</code> ・ <code>forceKill</code> ・ <code>sleep</code>) を変えず、<code>deps.ts</code> の本物だけを置き換える。</strong>手順 (<code>core.ts</code>) ・ 引数 ・ ini ・ 終了コード (<code>cli.ts</code>) は、そのまま。差し替えで通す試験 (<code>core</code> と <code>runCli</code>) は、そのまま守りになる。変わるのは <code>cli.ts</code> の 1 行 (<code>deps ?? realDeps()</code> を、Win32 の読み込みが非同期なので <code>deps ?? await realDeps()</code> に)。</p>
+	<p><strong>形は、<code>Deps</code> の中身 (<code>listAll</code> ・ <code>listMine</code> ・ <code>requestClose</code> ・ <code>forceKill</code> ・ <code>sleep</code>) をほぼ変えず、<code>deps.ts</code> の本物を置き換える。</strong>変わる点は 2 つ。① <code>requestClose</code> が、送った窓の数を返す (今は何も返さない)。<code>core.ts</code> は、0 なら、閉じる要求のあとの待ちを飛ばす (305-A)。② <code>cli.ts</code> の 1 行 (<code>deps ?? realDeps()</code> を、Win32 の読み込みが非同期なので <code>deps ?? await realDeps()</code> に)。そのほかの手順 ・ 引数 ・ ini ・ 終了コードは、そのまま。差し替えで通す試験 (<code>core</code> と <code>runCli</code>) は、①に合わせて差し替えの戻り値を足すほかは、そのまま守りになる。</p>
 	<div class="tablewrap">
 	<table>
 		<thead><tr><th>今ある動き</th><th>守る試験</th><th>置き換え後</th></tr></thead>
 		<tbody>
 			<tr><td>許可リスト方式 (293-C) ・ ini の形 (294-B) ・ ini の置き場 (295-A) ・ <code>--ini</code> は <code>tmp/</code> の下だけ</td><td>ini の読み ・ 引数の検査 ・ <code>--ini</code> の置き場</td><td>触らない (<code>args.ts</code> ・ <code>ini.ts</code> ・ <code>cli.ts</code> の検査)</td></tr>
 			<tr><td>別のユーザの分は止めず、数だけ報告する。数え方は、絞らない一覧と自分の一覧の PID の集合の差</td><td>別のユーザの分 ・ 2 回の間に PID が入れ替わる (core の差し替え)</td><td>形は同じ。<code>listAll</code> は名前が一致する全件、<code>listMine</code> は SID が自分と一致する分。<strong>区分は SID になり、<code>USERDOMAIN</code> ・ <code>USERNAME</code> の文字列は使わなくなる</strong></td></tr>
-			<tr><td>集めた PID 全部に、まとめて閉じる要求を送り、最大 3 秒待つ。切り上げは「集めた PID が全部消えたら」</td><td>窓を持つ exe ・ 一部だけ消える ・ 待ちの間に新しく起動 (core)</td><td><code>core.ts</code> のまま。<code>sleep</code> の積算で数える形も同じ</td></tr>
-			<tr><td>強制終了は、残りだけ。PID の再利用で別の exe を止めないよう、PID にイメージ名の条件を付ける</td><td>窓を持たない exe ・ 強制終了しても残る (core)。再利用は「試験で見られない部分」</td><td><strong>同じ以上に守れる</strong>: 先にハンドルを開き、そのハンドルでイメージ名 (<code>QueryFullProcessImageNameW</code>) を確かめてから、同じハンドルで <code>TerminateProcess</code>。ハンドルを持つ間は PID が再利用されない。名前が違えば止めない (新しい試験を足す)</td></tr>
+			<tr><td>集めた PID 全部に、まとめて閉じる要求を送り、最大 3 秒待つ。切り上げは「集めた PID が全部消えたら」</td><td>窓を持つ exe ・ 一部だけ消える ・ 待ちの間に新しく起動 (core)</td><td>待つ形 (切り上げ ・ <code>sleep</code> の積算) は同じ。<strong>送った窓が 0 枚なら待たない</strong> (305-A。窓を持つ exe が混じれば、今までどおり最大 3 秒)。窓を持たない exe の止めは、3 秒短くなる (今ある動きの変更)</td></tr>
+			<tr><td>強制終了は、残りだけ。PID の再利用で別の exe を止めないよう、PID にイメージ名の条件を付ける</td><td>窓を持たない exe ・ 強制終了しても残る (core)。再利用は「試験で見られない部分」</td><td><strong>同じ以上に守れる</strong>: PID を 1 回だけ開き、<strong>止めるときのそのハンドルで</strong> SID (<code>OpenProcessToken</code> ・ <code>GetTokenInformation</code>) とイメージ名 (<code>QueryFullProcessImageNameW</code>) の両方を確かめてから、同じハンドルで <code>TerminateProcess</code> (一覧のときの判定を使い回さない)。ハンドルを持つ間は PID が再利用されない。どちらかが違えば止めない (新しい試験を足す)</td></tr>
 			<tr><td>名前で 0 個になったことを、最大 5 秒、0.5 秒ごとに確かめる。確かめの間に新しく起動されたものは「新しい PID」</td><td>新しい PID が残る ・ 実プロセスで止める</td><td>core のまま</td></tr>
 			<tr><td>終了コード 0 ・ 3 ・ 4 ・ 5 ・ 6 (1 と 2 は使わない)。6 は内部の失敗で、例外を <code>main</code> の外で捕まえる</td><td>終了コード (runCli) ・ 内部の失敗は 6 ・ 途中の名前で失敗しても、それまでの報告は出す</td><td>意味は変えない。<strong>6 の原因が変わる</strong> (下)</td></tr>
 			<tr><td>tasklist ・ taskkill が応答しないときの 10 秒の上限</td><td>(差し替えで通す内部の失敗の試験)</td><td>上限は要らなくなる。Win32 の呼び出しは、応答を待つ外部の起動をしない</td></tr>
@@ -331,9 +331,17 @@ exe = fm.exe</code></pre>
 	<h2>試験 (置き換えで足す分)</h2>
 	<p>先に書き、❌Red を見てから作る。bun と node の両方で流す。利用者の実プロセスには触れない (試験が起動した <code>ping.exe</code> のコピーだけ)。</p>
 	<ul>
-		<li><strong>今ある動きを無くさない</strong>: 上の表の「守る試験」を、置き換える前の版で ✅ にしておき、置き換えたあとも同じ試験で ✅ になること。</li>
+		<li><strong>今ある動きを無くさない (今も通る守りの試験。置き換える前の版で ✅ にしておき、置き換えたあとも同じ試験で ✅ になること)</strong>: 上の表の「守る試験」のうち、ini の読み ・ 引数の検査 ・ <code>--ini</code> の置き場 ・ 終了コード (<code>runCli</code>) ・ 別のユーザの分 ・ 新しい PID ・ 一部だけ消える ・ 強制終了しても残る ・ 実プロセス (<code>ping.exe</code> のコピー) ・ 入口を通す試験。これらは、差し替えで通す試験が多く、今の版でも通る。<strong>置き換えで ❌ になったら、無くした動きがあるということ</strong>。</li>
+		<li><strong>直す前に ❌Red になる試験 (新しく足す。書いたあとに、置き換え前の版で ❌Red を見る)</strong>: 次の「新しい試験」の ① ② ③ ⑤ ⑥ と、305-A の試験 (<code>requestClose</code> が 0 を返すと待たない ・ 1 以上なら待つ)、第 3 の区分の試験 (決まったあと)、ハンドルでの SID とイメージ名の確かめ直しの試験、<strong>実プロセスの試験の「時間」</strong> (止めるのが N 秒以内。N は測ってから決める。tasklist の版では ❌ になる)。<code>parseTasklistCsv</code> の試験は、置き換えで消す (件数が減る)。</li>
 		<li><strong>新しい試験</strong>: ① 自分が起動したコピーが「自分」と判定される。② 一覧が、大小の違う名前でも拾う。③ 名前が違うと止めない (PID を指して、別の名前を渡す。止まらず、生きている)。④ 窓へ閉じる要求は、窓を出す試験用の exe で通せるかを、書くときに確かめる (通せなければ「試験で見られない部分」に残す)。⑤ Win32 を読めないときの動き (上の節の差し替えの試験。終了コード 6 ・ メッセージ ・ 3 と 4 は先に返る)。⑥ bun と node で、同じ試験が同じ結果になる (同じ呼び出しを両方で動かす、決定 d5)。</li>
-		<li><strong>前と後を測る</strong>: 置き換える前に、<code>run-prepare-test-tests.ts</code> を bun と node で、同じ場所 ・ 同じ時刻の近くで流し、所要時間を記録する。置き換えたあとも同じ条件で測り、この章に書く。目標は、夜の上限 120 秒に対して、tasklist の遅さに引きずられない時間 (実測してから数字を決める)。</li>
+		<li><strong>前と後を測る</strong> (「性能」の決まり。数字で残し、この章に書く): 置き換える前と後を、<strong>同じ場所 ・ 同じ時刻の近くで</strong>、次の 3 つで測る。前の版 (tasklist) は<strong>ゆれが大きい (3〜21 秒) ので、3 回以上</strong>測って、最小 ・ 最大を書く。
+			<ul>
+				<li><code>run-prepare-test-tests.ts</code> の全体の所要時間を、bun と node で。</li>
+				<li><strong>1 回の <code>prepare-test</code> の、終わりまでの時間</strong>を、対象が 0 件 ・ 1 件 ・ 30 件 (<code>ping.exe</code> のコピーを 30 個起動) で。</li>
+				<li><strong>一覧 1 回の ms</strong> (<code>listAll</code>。bun と node)。</li>
+			</ul>
+		</li>
+		<li><strong>比べる相手</strong>: 一覧の速さは、「その処理でいちばん速いと知られた道具」と比べる。ここでは <code>psls</code> の Toolhelp 一覧の部分 (<code>src/process-list/psls-main.ts</code> の <code>snapshotProcesses</code>) の ms。同じ呼び出しなので、同じ桁になるはず。桁が違えば、構造体を JS で読む部分に無駄がある。目標は、夜の上限 120 秒に対して、tasklist の遅さに引きずられない時間 (実測してから数字を決める)。</li>
 		<li>実装のあと、試験の後に残ったプロセス ・ 窓を数える (残れば試験を ❌ にする)。</li>
 	</ul>
 
@@ -343,16 +351,19 @@ exe = fm.exe</code></pre>
 		<li><strong>標準出力の報告</strong>: 形は同じ (見つけた ・ 止めた ・ 残り ・ 確かめの間に新しく起動された ・ 別のユーザの分)。<code>--json</code> も同じ。</li>
 		<li><strong>標準エラー</strong>: [警告] (自分のユーザで 0 件で、別のユーザの分だけある) の文言が実態と合わなくなる。今の文言は、「ユーザの絞り込み (USERDOMAIN ・ USERNAME) が合っていない」可能性を挙げるが、SID の比較には、その不一致が無い。決めること。</li>
 		<li><strong>TOOLS-USAGE</strong> の prepare-test の章 (終了コードの段落) が、「tasklist ・ taskkill が 10 秒応答しないとき」と「自分のユーザの絞り込みが合っていない場合」を書いている。実装のときに、実態に合わせて直す。</li>
-		<li><strong>止める時間</strong>: 窓を持たない exe (<code>ping.exe</code> 等) は、閉じる要求が効かないのに、今は 3 秒待ってから強制終了する。決めることの答えによって、ここが変わる。</li>
+		<li><strong>止める時間 (決定 305-A)</strong>: 窓を持たない exe (<code>ping.exe</code> 等) だけのときは、閉じる要求のあとの 3 秒待ちを省き、すぐ強制終了する。窓を持つ exe が 1 つでも混じれば、今までどおり最大 3 秒待つ。出力の形は変わらない。</li>
+		<li><strong>第 3 の区分を入れる場合 (決めること)</strong>: 報告に、「開けない分 n 件」の項目が増える (<code>--json</code> にも)。</li>
 	</ul>
 
 	<h2>決まったことと、決めること</h2>
-	<p><strong>決まった</strong>: koffi が無い node の扱いは、利用者が「koffi もしくは ffi で、bun でも node でも動くように」と決めた (決定 i261119-01-d5、選択肢 C)。上の「koffi の取り込み方」に反映した。残りの 2 つは、親が利用者に聞いている。</p>
+	<p><strong>決まった</strong>: koffi が無い node の扱いは、利用者が「koffi もしくは ffi で、bun でも node でも動くように」と決めた (決定 i261119-01-d5、選択肢 C)。上の「koffi の取り込み方」に反映した。残りは、下の 2 つ (親が利用者に聞く)。</p>
+	<p><strong>決まった (決定 305-A ・ i261119-01-d6)</strong>: 窓を持たない exe は、閉じる要求のあとの 3 秒待ちを省く。送った窓が 0 枚なら待たず、1 枚でもあれば今までどおり最大 3 秒待つ (手順 2 ・ 今の動きの表に反映した)。</p>
 	<ul>
-		<li><strong>窓が 1 枚も無かったとき、閉じる要求のあとの 3 秒待ちを飛ばすか</strong> (手順 2 の仕様変更)。
+		<li><strong>プロセスを開けなかったとき、どの区分に数えるか</strong> (昇格した自分の fm.exe を <code>OpenProcessToken</code> が開けないと、止めるはずの自分のプロセスを「別のユーザの分」に数え、止めずに成功と出してしまう恐れ。レビューの指摘)。
 			<ul>
-				<li><strong>推奨</strong>: 飛ばす。窓を 1 枚も見つけなかったら、閉じる要求は何も起こさないので、待っても無駄。窓を持たない exe の止めが 3 秒短くなり、実プロセスの試験の所要も減る。窓があれば、今までどおり最大 3 秒待つ。</li>
-				<li>今のまま、必ず最大 3 秒待つ。仕様は変わらず、窓の有無の判定を作らなくてよい。窓の無い exe の止めは、3 秒かかる。</li>
+				<li><strong>推奨 (案 1)</strong>: 第 3 の区分「開けない分」を作る。止めず、報告に別に数え (<code>--json</code> にも項目を足す)、[警告] を出す (「別のユーザの分か、昇格した自分のプロセス。止められない」)。終了コードは、別のユーザの分と同じで 0 のまま。理由: 別のユーザの分は毎回失敗させない (293-C の理由) が、黙って成功にもしない。</li>
+				<li>案 2: 開けないものは、全部「別のユーザの分」に数える (区分を増やさない)。単純だが、昇格した自分のプロセスが残っても、報告に出ない。</li>
+				<li>案 3: 開けないものがあれば、終了コード 5 (残りあり) にする。黙って成功しないが、別のユーザの同名のプロセスがある PC で、毎回失敗する (293-C が避けたこと)。</li>
 			</ul>
 		</li>
 		<li><strong>[警告] の文言</strong> (出力の変更)。
@@ -362,7 +373,7 @@ exe = fm.exe</code></pre>
 			</ul>
 		</li>
 	</ul>
-	<p>ほかに、実装のときに実測で確かめて、結果を計画に足すもの (決めることではない): 窓へ閉じる要求の対象が、<code>taskkill</code> の <code>/F</code> なしと同じか ・ 別のユーザのプロセスを開けないときの動き ・ 一覧 1 回の ms の中身。同じにならないと分かったら、親へ返す。</p>
+	<p>ほかに、実装のときに実測で確かめて、結果を計画に足すもの (決めることではない): 窓へ閉じる要求の対象が、<code>taskkill</code> の <code>/F</code> なしと同じか (見えない窓 ・ メッセージ専用の窓を含む) ・ <strong>昇格した <code>ping.exe</code> のコピーを、昇格していないプロセスから <code>OpenProcess</code> ・ <code>OpenProcessToken</code> で開けるかを 1 回測る</strong> (開けたか ・ どこで失敗するか。上の「開けなかったとき」の区分の根拠にする) ・ 一覧 1 回の ms の中身。同じにならないと分かったら、親へ返す。</p>
 </section>
 
 </div>
