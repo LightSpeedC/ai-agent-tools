@@ -25,7 +25,7 @@ export const Usage = [
  * 許可外の判定は ini が要るので、③ が ④ の前になる。
  * 終了コードに 1 と 2 を使わない (入口が bun も node も無いときに 1 を返す。Stop フックが 2 を「続ける」と読む)
  */
-export async function runCli(argv: string[], ctx: Ctx, deps?: Deps): Promise<number> {
+export async function runCli(argv: string[], ctx: Ctx, deps?: Deps | (() => Promise<Deps>)): Promise<number> {
 	try {
 		// ① OS
 		if (!isWindows(ctx.platform)) {
@@ -73,7 +73,8 @@ export async function runCli(argv: string[], ctx: Ctx, deps?: Deps): Promise<num
 			return 4;
 		}
 
-		const d = deps ?? realDeps();
+		// Win32 を読むのは、3 と 4 の検査のあと (許可リストの誤りを、読み込みの失敗より先に返す)
+		const d = typeof deps === 'function' ? await deps() : (deps ?? await realDeps());
 		const results: Result[] = [];
 		try {
 			for (const name of a.names) {
@@ -84,18 +85,21 @@ export async function runCli(argv: string[], ctx: Ctx, deps?: Deps): Promise<num
 			for (const r of results) { ctx.out(formatResult(r, a.dryRun)); }
 			throw e;
 		}
-		const ok = results.every((r) => r.remaining.length === 0);
+		// 開けない分 (止められない残り) も 5 にする。--dry-run は止めないので 0 のまま、本番なら 5 になることを知らせる
+		const blocked = results.some((r) => r.remaining.length > 0 || r.unopenable.length > 0);
+		const ok = a.dryRun ? true : !blocked;
+		const wouldExit5 = a.dryRun && results.some((r) => r.unopenable.length > 0);
 
 		if (a.json) {
-			ctx.out(JSON.stringify({ ok, results }));
+			ctx.out(JSON.stringify(wouldExit5 ? { ok, wouldExit: 5, results } : { ok, results }));
 		} else {
 			for (const r of results) { ctx.out(formatResult(r, a.dryRun)); }
+			if (wouldExit5) { ctx.out('本番なら終了コード 5 になる (開けない分があるため)'); }
 		}
-		// 自分のユーザで 1 件も無いのに、絞らない一覧には有るとき: 別のユーザの分だけの場合と、自分のユーザの絞り込みが
-		// tasklist の持つ名前と合わない場合 (環境変数の上書き ・ runas ・ ドメインの表記の違い) を、区別できない。黙って 0 にしない
+		// 自分のユーザで 1 件も無く、別のユーザの分だけあるとき (開けない分が無いとき) は、黙って 0 にせず警告する
 		for (const r of results) {
-			if (r.found.length === 0 && r.others > 0) {
-				ctx.err('[警告] ' + r.name + ': 自分のユーザでは見つからず、別のユーザの分だけ ' + r.others + ' 件ある (止めない)。自分の fm.exe が動いているのに出るなら、ユーザの絞り込み (USERDOMAIN ・ USERNAME) が合っていない');
+			if (r.found.length === 0 && r.others > 0 && r.unopenable.length === 0) {
+				ctx.err('[警告] ' + r.name + ': 別のユーザの分だけある (止めない): ' + r.others + ' 件');
 			}
 		}
 		return ok ? 0 : 5;
@@ -119,5 +123,6 @@ function formatResult(r: Result, dryRun: boolean): string {
 		if (r.newPids.length > 0) { parts.push('確かめの間に新しく起動された ' + pids(r.newPids)); }
 	}
 	if (r.others > 0) { parts.push('別のユーザの分 ' + r.others + ' 件 (止めない)'); }
+	if (r.unopenable.length > 0) { parts.push('開けない分 ' + pids(r.unopenable) + ' (止められない残り)'); }
 	return r.name + ': ' + parts.join(' / ');
 }
