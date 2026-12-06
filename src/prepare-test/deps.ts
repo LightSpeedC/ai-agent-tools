@@ -18,7 +18,7 @@ function readTable(n: Native): ProcEntry[] {
 }
 
 /** 部品を作る。Native と自分の SID ・ セッション番号を渡す (試験では偽の Native を渡す) */
-export function createDeps(n: Native, own: Identity): Deps {
+export function createDeps(n: Native, own: Identity, now: () => number = Date.now): Deps {
 	/** 開けなかった (トークンも読めなかった) PID の区分。自分と同じセッションなら、止められない残り。別のセッションなら、別のユーザとみなす */
 	const unreadable = (session: number): 'others' | 'unopenable' => (session === own.sessionId ? 'unopenable' : 'others');
 
@@ -42,7 +42,8 @@ export function createDeps(n: Native, own: Identity): Deps {
 				}
 			}
 			// 開けなかった PID は、失敗の理由の値 (GetLastError) に頼らず、表を取り直して決める。
-			// 別の FFI 呼び出しが GetLastError を上書きしうるため。取り直した表に同じ名前で居なければ終わったもの (数えない)、居れば区分へ
+			// 別の FFI 呼び出しが GetLastError を上書きしうるため。取り直した表に同じ名前で居なければ終わったもの (数えない)、居れば区分へ。
+			// 開けない PID がある回は、表の取得が 2 回になる。既知の限界: 同じ名前の exe への PID の再利用だと、別のプロセスでも開けない分に入りうる
 			if (failed.length > 0) {
 				const again = new Map(readTable(n).filter((x) => x.name.toLowerCase() === want).map((x) => [x.pid, x]));
 				for (const e of failed) {
@@ -90,8 +91,8 @@ export function createDeps(n: Native, own: Identity): Deps {
 					}
 				}
 				// 先に全部止めてから、全体で 3 秒に収めて待つ (止まらないものが n 個でも 3n 秒にならない)
-				const deadline = Date.now() + KillWaitMs;
-				for (const h of killed) { n.waitFor(h, Math.max(0, deadline - Date.now())); }
+				const deadline = now() + KillWaitMs;
+				for (const h of killed) { n.waitFor(h, Math.max(0, deadline - now())); }
 			} finally {
 				for (const h of killed) { n.closeHandle(h); }
 			}

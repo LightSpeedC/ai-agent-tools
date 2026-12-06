@@ -350,7 +350,14 @@ const own = { sid: SidMe, sessionId: OwnSession };
 		{ pid: 11, name: 'fm.exe', session: 1, sid: 'me' },
 		{ pid: 12, name: 'fm.exe', session: 1, sid: 'me' },
 	]);
-	createDeps(f.native, own).forceKill([10, 11, 12], 'fm.exe');
+	// 偽の時計: waitFor が渡された ms だけ進める (止まらないプロセスが、渡された時間をそのまま使い切る)
+	let clock = 0;
+	const given: number[] = [];
+	const baseWait = f.native.waitFor;
+	f.native.waitFor = (h, ms) => { given.push(ms); clock += ms; baseWait(h, ms); return 0x102; };
+	createDeps(f.native, own, () => clock).forceKill([10, 11, 12], 'fm.exe');
+	assertTrue('待ちの合計が 3000 以下', given.reduce((a, b) => a + b, 0) <= 3000, JSON.stringify(given));
+	assertEqual('1 本目が 3000 を使い切ったら、以降は 0', [3000, 0, 0], given);
 	const firstWait = f.stats.events.findIndex((e) => e.startsWith('wait:'));
 	assertEqual('先に全部 terminate してから待つ', ['terminate:10', 'terminate:11', 'terminate:12'], f.stats.events.slice(0, firstWait));
 	const waits = f.stats.events.filter((e) => e.startsWith('wait:')).map((e) => Number(e.split(':')[2]));
