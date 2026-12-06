@@ -35,7 +35,7 @@ const DEFAULT_WAIT_SEC = 60 * 60; // 決定 253-A (利用者の指定で 60 分)
 const DEFAULT_EVICT_SEC = 10 * 60; // 依頼 #1955 (利用者が持つ間、10 分待ったら終了を知らせる)
 const OWNER_PRINT_SEC = 60; // 待つ間、持ち主を出す間隔 (依頼 #1948)
 const TOAST_SEC = 5 * 60; // --toast のとき、待つ間にトーストを出す間隔 (決定 254-A。既定で出さないのは 297-A)
-const HOLD_READY_SEC = 5; // hold が持ち役の返事を待つ長さ
+const HOLD_READY_SEC = 15; // hold が持ち役の返事を待つ長さ (決定 302-A: 夜の全件で、持ち役の起動が 5 秒を超えて落ちたため 5 から延ばした。使用中は、待たずに 1 を返す)
 
 const WAIT_OBJECT_0 = 0;
 const WAIT_ABANDONED = 0x80;

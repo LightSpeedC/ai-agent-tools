@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { removeDirRetry } from './remove-dir-retry.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -83,7 +84,9 @@ function setup(): void {
 }
 
 function cleanup(): void {
-	fs.rmSync(work, { recursive: true, force: true });
+	// 12/5 の夜の全件で、後始末だけが EBUSY で落ちた (14 件は合格)。ウイルス対策などが一時的に握る間は、待って消す (課題 i261119-01)。
+	// fs.rmSync の maxRetries は bun で効かない (実測) ので、自前の輪 (remove-dir-retry.ts)。待ちは合計で最大約 9.5 秒 (500 ms × 19 回)
+	removeDirRetry(work);
 }
 
 /** cc.cmd を動かし、代役の claude が書いた記録を返す（start は待たないので、出るまで待つ） */

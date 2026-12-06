@@ -118,6 +118,7 @@ $Suites = @(
 	@{ Name = 'text の名前'; Script = 'run-text-names-tests.ts' },
 	@{ Name = 'html2md の入力の文字コード'; Script = 'run-html2md-encoding-tests.ts' },
 	@{ Name = '共通の書き込み'; Script = 'run-write-atomic-tests.ts' },
+	@{ Name = '後始末の再試行 (試験の部品)'; Script = 'run-remove-dir-retry-tests.ts' },
 	@{ Name = 'issue (決定の状態)'; Script = 'run-issue-decide-status-tests.ts' },
 	# psh のテストだけ ts で書いてある。道具自体が PowerShell を呼ぶため、
 	# テストまで ps1 にすると道具が壊れたときにテストも動かせない。
