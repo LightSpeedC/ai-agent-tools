@@ -20,7 +20,7 @@ import { isUnderTmp, isWindows, parseArgs } from '../../src/prepare-test/args.ts
 import { prepare, type Deps, type Listing } from '../../src/prepare-test/core.ts';
 import { MaxRetries, parseProcessTable, readProcessTable, type ProcEntry } from '../../src/prepare-test/proctable.ts';
 import { createDeps, readRealTable, realDeps } from '../../src/prepare-test/deps.ts';
-import { loadNative, ownIdentity, type Handle, type Native, type OpenResult } from '../../src/prepare-test/native.ts';
+import { loadNative, ownIdentity, sidFromTokenUser, type Handle, type Native, type OpenResult } from '../../src/prepare-test/native.ts';
 import { runCli } from '../../src/prepare-test/cli.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -229,20 +229,21 @@ const SidOther = Buffer.from([1, 2, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 2, 0, 0, 0]);
 const OwnSession = 1;
 
 /** how: 'ok' = 開けて SID を読める / 数 = OpenProcess の失敗 (Win32 のエラー番号) / 'token' = 開けるがトークンを開けない */
-type Fake = { pid: number; name: string; session: number; sid?: 'me' | 'other'; how?: 'ok' | 'token' | number; image?: string };
+type Fake = { pid: number; name: string; session: number; sid?: 'me' | 'other'; how?: 'ok' | 'token' | number; image?: string; gone?: boolean };
 type FakeWindow = { hwnd: number; pid: number; postOk?: boolean };
 
-function makeNative(procs: Fake[], opts: { windows?: FakeWindow[]; tokenSession?: number } = {}): { native: Native; stats: { queries: number; posted: number[]; terminated: number[]; closed: number } } {
-	const stats = { queries: 0, posted: [] as number[], terminated: [] as number[], closed: 0 };
+function makeNative(procs: Fake[], opts: { windows?: FakeWindow[]; tokenSession?: number } = {}): { native: Native; stats: { queries: number; posted: number[]; terminated: number[]; closed: number; events: string[] } } {
+	const stats = { queries: 0, posted: [] as number[], terminated: [] as number[], closed: 0, events: [] as string[] };
 	const byHandle = new Map<number, Fake>();
 	let nextHandle = 1000;
-	const rows: Row[] = [{ pid: process.pid, session: OwnSession, name: path.basename(process.execPath) }, ...procs.map((p) => ({ pid: p.pid, session: p.session, name: p.name }))];
+	const rowsOf = (all: boolean): Row[] => [{ pid: process.pid, session: OwnSession, name: path.basename(process.execPath) }, ...procs.filter((p) => all || !p.gone).map((p) => ({ pid: p.pid, session: p.session, name: p.name }))];
 	const windows = opts.windows ?? [];
 	const native: Native = {
 		addressOf: () => Base,
 		ntQuerySystemInformation: (b, size, ret) => {
 			stats.queries++;
-			const t = buildTable(rows);
+			// gone の PID は、1 回目の表にだけ居る (一覧のあとに終わったプロセス)
+			const t = buildTable(rowsOf(stats.queries === 1));
 			ret.writeUInt32LE(t.returned, 0);
 			if (size < t.returned) { return 0xC0000004 | 0; }
 			t.buf.copy(b);
@@ -277,8 +278,8 @@ function makeNative(procs: Fake[], opts: { windows?: FakeWindow[]; tokenSession?
 			if (!p) { return null; }
 			return p.image ?? p.name;
 		},
-		terminate: (h) => { const p = byHandle.get(h as number); if (p) { stats.terminated.push(p.pid); } return true; },
-		waitFor: () => 0,
+		terminate: (h) => { const p = byHandle.get(h as number); if (p) { stats.terminated.push(p.pid); stats.events.push('terminate:' + p.pid); } return true; },
+		waitFor: (h, ms) => { const p = byHandle.get(h as number); stats.events.push('wait:' + (p?.pid ?? 0) + ':' + ms); return 0; },
 		nextTopWindow: (prev) => {
 			const i = prev === null ? 0 : windows.findIndex((w) => w.hwnd === prev) + 1;
 			return i < windows.length ? windows[i].hwnd : null;
@@ -300,21 +301,24 @@ const own = { sid: SidMe, sessionId: OwnSession };
 		{ pid: 13, name: 'fm.exe', session: 2, how: 5 },
 		{ pid: 14, name: 'fm.exe', session: 1, how: 'token' },
 		{ pid: 15, name: 'fm.exe', session: 2, how: 'token' },
-		{ pid: 16, name: 'fm.exe', session: 1, how: 87 },
+		{ pid: 16, name: 'fm.exe', session: 1, how: 87, gone: true },
 		{ pid: 17, name: 'other.exe', session: 1, sid: 'me' },
+		// 理由の値 (87) を、別の Win32 の呼び出しが上書きして読み違えても、取り直した表に居れば区分へ入れる (昇格した自分の fm.exe を、黙って 0 にしない)
+		{ pid: 18, name: 'fm.exe', session: 1, how: 87 },
 	]);
 	const d = createDeps(f.native, own);
 	const l = d.list('fm.exe');
 	assertEqual('SID が自分と同じなら、自分の分 (名前の大小は区別しない)', [10], l.mine);
 	assertEqual('SID が別なら別のユーザの分。トークンを開けず別のセッションなら、別のユーザの分 (308-A)', [11, 13, 15], l.others);
-	assertEqual('トークンを開けず自分と同じセッションなら、開けない分 (307-A ・ 308-A)', [12, 14], l.unopenable);
-	assertEqual('開けなかった理由が「終わった」(87) の PID は、どの区分にも数えない (閉じかけを開けない分にしない)', false, [...l.mine, ...l.others, ...l.unopenable].includes(16));
+	assertEqual('トークンを開けず自分と同じセッションなら、開けない分 (307-A ・ 308-A)。理由が 87 でも取り直した表に居れば、開けない分 (18)', [12, 14, 18], l.unopenable);
+	assertEqual('開けなかった PID が、取り直した表に居なければ終わったものとして、どの区分にも数えない (閉じかけを開けない分にしない)', false, [...l.mine, ...l.others, ...l.unopenable].includes(16));
 	assertEqual('名前が違う PID は、どの区分にも入らない', false, [...l.mine, ...l.others, ...l.unopenable].includes(17));
 	const all = [...l.mine, ...l.others, ...l.unopenable];
-	assertEqual('名前が一致した PID は、3 つのうち 1 つだけに入る (重複も漏れも無い。87 を除く)', [10, 11, 12, 13, 14, 15], [...all].sort((a, b) => a - b));
-	assertEqual('list(name) 1 回につき、表の取得は 1 回 (一覧と区分が同じ表から出る。310-A)', 1, f.stats.queries);
-	d.list('fm.exe');
-	assertEqual('2 回呼べば、表の取得も 2 回 (集め直すたびに取り直す)', 2, f.stats.queries);
+	assertEqual('名前が一致した PID は、3 つのうち 1 つだけに入る (重複も漏れも無い。87 を除く)', [10, 11, 12, 13, 14, 15, 18], [...all].sort((a, b) => a - b));
+	assertEqual('開けなかった PID があるとき、表の取得は 2 回 (1 回目と、開けなかった PID を確かめ直す 2 回目)', 2, f.stats.queries);
+	const clean = makeNative([{ pid: 10, name: 'fm.exe', session: 1, sid: 'me' }]);
+	createDeps(clean.native, own).list('fm.exe');
+	assertEqual('開けなかった PID が無いとき、list(name) 1 回につき、表の取得は 1 回 (310-A)', 1, clean.stats.queries);
 }
 {
 	// 窓へ閉じる要求: 送った窓の数を返し、対象の PID の窓だけに送る
@@ -338,6 +342,35 @@ const own = { sid: SidMe, sessionId: OwnSession };
 	const d = createDeps(f.native, own);
 	d.forceKill([10, 11, 12, 13, 14, 15], 'fm.exe');
 	assertEqual('名前も SID も合う PID だけを止める。名前が変わった ・ SID が違う ・ トークンを確かめ直せない ・ 開けない ・ 消えた PID は、止めない', [10], f.stats.terminated);
+}
+{
+	// 停止の待ちは全体で 3 秒。先に全部 terminate し、そのあとまとめて待つ (止まらないものが n 個でも 3n 秒にならない)
+	const f = makeNative([
+		{ pid: 10, name: 'fm.exe', session: 1, sid: 'me' },
+		{ pid: 11, name: 'fm.exe', session: 1, sid: 'me' },
+		{ pid: 12, name: 'fm.exe', session: 1, sid: 'me' },
+	]);
+	createDeps(f.native, own).forceKill([10, 11, 12], 'fm.exe');
+	const firstWait = f.stats.events.findIndex((e) => e.startsWith('wait:'));
+	assertEqual('先に全部 terminate してから待つ', ['terminate:10', 'terminate:11', 'terminate:12'], f.stats.events.slice(0, firstWait));
+	const waits = f.stats.events.filter((e) => e.startsWith('wait:')).map((e) => Number(e.split(':')[2]));
+	assertEqual('待ちは 3 本分 (1 本ずつ待つが、残りの時間で待つ)', 3, waits.length);
+	assertTrue('待ちの 1 本あたりの上限は、全体の 3 秒を超えない', waits.every((w) => w <= 3000), JSON.stringify(waits));
+}
+{
+	// sidFromTokenUser: 先頭のポインタが buf の中を指すときだけ SID を読む。範囲外 ・ SubAuthorityCount > 15 は null
+	const make = (ptrOff: bigint, count: number): Buffer => {
+		const b = Buffer.alloc(512);
+		b.writeBigUInt64LE(Base + ptrOff, 0);
+		if (ptrOff >= 0n && ptrOff < 500n) { b[Number(ptrOff)] = 1; b[Number(ptrOff) + 1] = count; }
+		else if (ptrOff >= 500n && ptrOff < 510n) { b[Number(ptrOff)] = 1; b[Number(ptrOff) + 1] = count; }
+		return b;
+	};
+	assertEqual('SID を読める (ポインタが buf + 16 を指す)', 8 + 4 * 2, sidFromTokenUser(make(16n, 2), Base)?.length);
+	assertEqual('ポインタが buf の外 (前) を指すなら null', null, sidFromTokenUser(make(-64n, 2), Base));
+	assertEqual('ポインタが buf の外 (後ろ) を指すなら null', null, sidFromTokenUser(make(100000n, 2), Base));
+	assertEqual('SubAuthorityCount が 15 を超えるなら null', null, sidFromTokenUser(make(16n, 16), Base));
+	assertEqual('SID が buf からはみ出すなら null', null, sidFromTokenUser(make(500n, 15), Base));
 }
 
 // ---- realDeps (arch ・ 読み込みの失敗 ・ 自己検査) ----
@@ -589,6 +622,11 @@ await (async () => {
 	assertEqual('Win32 を読めないと 6', 6, r.code);
 	assertTrue('6 のメッセージは、例外の code を出し、パスを出さない', r.err.includes('ERR_MODULE_NOT_FOUND') && !r.err.includes('D:/dummy'), r.err);
 	assertTrue('6 のメッセージは、対処 (bun か npm install) を案内する', r.err.includes('npm install'), r.err);
+	// 位置がずれた表 (自分の項目のセッションが、トークンの値と違う) → realDeps の throw → runCli まで通って 6
+	const shifted = makeNative([], { tokenSession: 7 });
+	const sr = await cli(['fm.exe', '--ini', iniOk], () => realDeps({ arch: 'x64', loadNative: async () => shifted.native }));
+	assertEqual('自己検査の失敗は、runCli で 6', 6, sr.code);
+	assertTrue('自己検査の失敗の文を出す', sr.err.includes('位置が、この Windows と合わない'), sr.err);
 })();
 
 // ---- --json の形 ----

@@ -1,6 +1,9 @@
 import type { Deps, Listing } from './core.ts';
-import { baseName, loadNative, ownIdentity, ProcessQueryLimited, ProcessTerminate, Synchronize, type Identity, type Native } from './native.ts';
+import { baseName, loadNative, ownIdentity, ProcessQueryLimited, ProcessTerminate, Synchronize, type Handle, type Identity, type Native } from './native.ts';
 import { readProcessTable, type ProcEntry } from './proctable.ts';
+
+/** 強制終了のあと、止まるのを待つ全体の上限 (ミリ秒) */
+const KillWaitMs = 3000;
 
 function sameSid(a: Buffer, b: Buffer): boolean {
 	return a.length === b.length && a.equals(b);
@@ -14,9 +17,6 @@ function readTable(n: Native): ProcEntry[] {
 	}, (b) => n.addressOf(b));
 }
 
-/** OpenProcess の失敗のうち「もう終わったプロセス」(ERROR_INVALID_PARAMETER) */
-const ErrorGone = 87;
-
 /** 部品を作る。Native と自分の SID ・ セッション番号を渡す (試験では偽の Native を渡す) */
 export function createDeps(n: Native, own: Identity): Deps {
 	/** 開けなかった (トークンも読めなかった) PID の区分。自分と同じセッションなら、止められない残り。別のセッションなら、別のユーザとみなす */
@@ -26,15 +26,11 @@ export function createDeps(n: Native, own: Identity): Deps {
 		list(name: string): Listing {
 			const want = name.toLowerCase();
 			const out: Listing = { mine: [], others: [], unopenable: [] };
+			const failed: ProcEntry[] = [];
 			for (const e of readTable(n)) {
 				if (e.name.toLowerCase() !== want) { continue; }
 				const r = n.openProcess(ProcessQueryLimited, e.pid);
-				if ('error' in r) {
-					// 終わったプロセス (87) は数えない。閉じかけを「開けない分」にしない
-					if (r.error === ErrorGone) { continue; }
-					out[unreadable(e.sessionId)].push(e.pid);
-					continue;
-				}
+				if ('error' in r) { failed.push(e); continue; }
 				try {
 					const token = n.openProcessToken(r.handle);
 					const sid = token === null ? null : n.tokenUserSid(token);
@@ -45,9 +41,20 @@ export function createDeps(n: Native, own: Identity): Deps {
 					n.closeHandle(r.handle);
 				}
 			}
+			// 開けなかった PID は、失敗の理由の値 (GetLastError) に頼らず、表を取り直して決める。
+			// 別の FFI 呼び出しが GetLastError を上書きしうるため。取り直した表に同じ名前で居なければ終わったもの (数えない)、居れば区分へ
+			if (failed.length > 0) {
+				const again = new Map(readTable(n).filter((x) => x.name.toLowerCase() === want).map((x) => [x.pid, x]));
+				for (const e of failed) {
+					const cur = again.get(e.pid);
+					if (cur !== undefined) { out[unreadable(cur.sessionId)].push(e.pid); }
+				}
+			}
+			for (const k of ['mine', 'others', 'unopenable'] as const) { out[k].sort((a, b) => a - b); }
 			return out;
 		},
 
+		// 注意: 見えない窓 (表示されていない最上位窓 ・ メッセージ専用の窓) にも WM_CLOSE を送るかが、taskkill の /F なしと同じかは未確認
 		requestClose(pids: number[]): number {
 			const set = new Set(pids);
 			let sent = 0;
@@ -62,22 +69,31 @@ export function createDeps(n: Native, own: Identity): Deps {
 
 		forceKill(pids: number[], name: string): void {
 			const want = name.toLowerCase();
-			for (const pid of pids) {
-				// 止めるときのハンドル 1 本で、SID とイメージ名を確かめ直してから止める (PID の使い回しで、別のプロセスを止めない)
-				const r = n.openProcess(ProcessTerminate | Synchronize | ProcessQueryLimited, pid);
-				if ('error' in r) { continue; }
-				try {
-					const token = n.openProcessToken(r.handle);
-					if (token === null) { continue; }
-					const sid = n.tokenUserSid(token);
-					n.closeHandle(token);
-					if (sid === null || !sameSid(sid, own.sid)) { continue; }
-					const image = n.imageBaseName(r.handle);
-					if (image === null || baseName(image).toLowerCase() !== want) { continue; }
-					if (n.terminate(r.handle)) { n.waitFor(r.handle, 3000); }
-				} finally {
-					n.closeHandle(r.handle);
+			const killed: Handle[] = [];
+			try {
+				for (const pid of pids) {
+					// 止めるときのハンドル 1 本で、SID とイメージ名を確かめ直してから止める (PID の使い回しで、別のプロセスを止めない)
+					const r = n.openProcess(ProcessTerminate | Synchronize | ProcessQueryLimited, pid);
+					if ('error' in r) { continue; }
+					let keep = false;
+					try {
+						const token = n.openProcessToken(r.handle);
+						if (token === null) { continue; }
+						const sid = n.tokenUserSid(token);
+						n.closeHandle(token);
+						if (sid === null || !sameSid(sid, own.sid)) { continue; }
+						const image = n.imageBaseName(r.handle);
+						if (image === null || baseName(image).toLowerCase() !== want) { continue; }
+						if (n.terminate(r.handle)) { killed.push(r.handle); keep = true; }
+					} finally {
+						if (!keep) { n.closeHandle(r.handle); }
+					}
 				}
+				// 先に全部止めてから、全体で 3 秒に収めて待つ (止まらないものが n 個でも 3n 秒にならない)
+				const deadline = Date.now() + KillWaitMs;
+				for (const h of killed) { n.waitFor(h, Math.max(0, deadline - Date.now())); }
+			} finally {
+				for (const h of killed) { n.closeHandle(h); }
 			}
 		},
 

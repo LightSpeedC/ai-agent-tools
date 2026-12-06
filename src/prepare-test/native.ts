@@ -60,10 +60,18 @@ export function ownIdentity(n: Native): Identity {
 	}
 }
 
-/** TOKEN_USER の中身 (SID_AND_ATTRIBUTES が 16 バイト、その後ろに SID) から、SID だけを切り出す */
-export function sidFromTokenUser(buf: Buffer): Buffer {
-	const count = buf[17];
-	return Buffer.from(buf.subarray(16, 16 + 8 + 4 * count));
+/**
+ * TOKEN_USER の先頭 8 バイトのポインタ (SID の絶対アドレス) を、buf の先頭アドレス base を引いた位置に直して、SID を切り出す。
+ * 範囲外 ・ SubAuthorityCount が 15 を超える ・ SID が buf からはみ出す場合は null
+ */
+export function sidFromTokenUser(buf: Buffer, base: bigint): Buffer | null {
+	if (buf.length < 8) { return null; }
+	const off = buf.readBigUInt64LE(0) - base;
+	if (off < 0n || off + 8n > BigInt(buf.length)) { return null; }
+	const pos = Number(off);
+	const count = buf[pos + 1];
+	if (count > 15 || pos + 8 + 4 * count > buf.length) { return null; }
+	return Buffer.from(buf.subarray(pos, pos + 8 + 4 * count));
 }
 
 export function baseName(p: string): string {
@@ -107,7 +115,7 @@ function makeNative(raw: {
 		tokenUserSid: (t) => {
 			const buf = Buffer.alloc(512);
 			if (!raw.getTokenInformation(t, TokenUser, buf, Buffer.alloc(4))) { return null; }
-			return sidFromTokenUser(buf);
+			return sidFromTokenUser(buf, raw.addressOf(buf));
 		},
 		tokenSessionId: (t) => {
 			const buf = Buffer.alloc(4);
@@ -115,9 +123,10 @@ function makeNative(raw: {
 			return buf.readUInt32LE(0);
 		},
 		imageBaseName: (p) => {
-			const buf = Buffer.alloc(1040);
+			// 長いパス (最大 32767 文字) でも失敗しない大きさ
+			const buf = Buffer.alloc(32768 * 2);
 			const size = Buffer.alloc(4);
-			size.writeUInt32LE(520, 0);
+			size.writeUInt32LE(32768, 0);
 			if (!raw.queryImageName(p, buf, size)) { return null; }
 			return baseName(buf.toString('utf16le', 0, size.readUInt32LE(0) * 2));
 		},
