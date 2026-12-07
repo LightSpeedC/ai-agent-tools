@@ -901,7 +901,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 
 ## xxレビュー (yyyy-mm-dd hh:mm)
 
-事後レビューなどは後ろに追記する。
+事後レビューなどは後ろに追記する (強く疑えるものは ⚠️、推測は ❔)。
 ```
 
 **上の 5 つ (`schema` ・ `id` ・ `title` ・ `group` ・ `created`) は `issue new` が必ず書く。**`started` ・ `closed` は `issue set --state` のほか `--started` ・ `--closed` でも書ける (JST の `yyyy-mm-dd hh:mm`。`closed` は `yyyy-mm-dd` も可)。`version` ・ `released` (`yyyy-mm-dd hh:mm`) ・ `kind` ・ `note` は `issue set` の同名の引数が書く。`confirmed` は `issue confirm` が書き換える。**鍵の順は決まっている**: `schema` ・ `id` ・ `title` ・ `group` ・ `created` ・ `started` ・ `closed` ・ `from` ・ `confirmed` ・ `refs` ・ `version` ・ `released` ・ `kind` ・ `note` (`issue check` が見る。手で書くときも守る)。**状態はファイルのあるフォルダで表す**: `todo/` (未) ・ `doing/` (着手) ・ `done/` (済) ・ `archived/` (保管)。`issue set --state` がフォルダを動かす。
