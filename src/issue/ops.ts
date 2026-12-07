@@ -215,7 +215,15 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 			const lines = ['schema: 1', `id: ${id}`, `title: ${title}`, `group: ${group}`, `created: ${today}`];
 			if (from !== undefined) lines.push(`from: ${from}`, 'confirmed: false');
 			if (refs !== undefined) lines.push(`refs: ${refs}`);
-			const body = o.body === undefined ? '\n' : '\n' + o.body.replace(/\r\n?/g, '\n').replace(/\n+$/, '') + '\n';
+			const trimmedBody = o.body === undefined ? '' : o.body.replace(/\r\n?/g, '\n').trim();
+			let body: string;
+			if (trimmedBody === '') {
+				body = '\n## 概要 (目的・背景・依頼)\n\n## やること\n';
+			} else if (/^##(\s|$)/.test(trimmedBody)) {
+				body = '\n' + trimmedBody + '\n';
+			} else {
+				body = '\n## 概要 (目的・背景・依頼)\n\n' + trimmedBody + '\n';
+			}
 			const name = `${id}-${slug}.md`;
 			fs.mkdirSync(todoDir, { recursive: true });
 			fs.writeFileSync(path.join(todoDir, name), '---\n' + lines.join('\n') + '\n---\n' + body, { flag: 'wx' });

@@ -156,8 +156,8 @@ console.log('--- new');
 	const r = newIssue(dir, Basic);
 	const rel = Todo + 'i261105-01-li-の中の表.md';
 	check('new は todo/ に <id>-<件名>.md を作る (id は今日の日付と連番 01)', r.code === 0 && exists(dir, rel), r.out + r.err);
-	check('new が作るファイルの中身 (キーは仕様の順。state は無い。本文は空行 1 つ)',
-		read(dir, rel) === '---\nschema: 1\nid: i261105-01\ntitle: li の中の表\ngroup: html2md\ncreated: 2026-11-05\n---\n\n', read(dir, rel));
+	check('new が作るファイルの中身 (キーは仕様の順。state は無い。本文はテンプレート)',
+		read(dir, rel) === '---\nschema: 1\nid: i261105-01\ntitle: li の中の表\ngroup: html2md\ncreated: 2026-11-05\n---\n\n## 概要 (目的・背景・依頼)\n\n## やること\n', read(dir, rel));
 	check('new の出力に、id と相対パスが出て、絶対パスは出ない', r.out.includes('i261105-01') && r.out.includes('notes/40_issues/items/todo/') && !r.out.includes(dir) && !r.out.includes(fwd(dir)), r.out);
 	check('new したあとのプロジェクトは、issue check が通る', run(['check', '--root', dir], dir).code === 0, run(['check', '--root', dir], dir).out);
 	let bytes: Buffer = Buffer.alloc(0);
@@ -264,7 +264,17 @@ console.log('--- new');
 {
 	const dir = std('new-body');
 	newIssue(dir, [...Basic, '--body', '本文です']);
-	check('--body は、閉じの --- の次の空行のあとに書く', read(dir, Todo + 'i261105-01-li-の中の表.md').endsWith('---\n\n本文です\n'), read(dir, Todo + 'i261105-01-li-の中の表.md'));
+	check('--body が ## で始まらないとき、頭に ## 概要 (目的・背景・依頼) を付ける', read(dir, Todo + 'i261105-01-li-の中の表.md').endsWith('---\n\n## 概要 (目的・背景・依頼)\n\n本文です\n'), read(dir, Todo + 'i261105-01-li-の中の表.md'));
+}
+{
+	const dir = std('new-body-heading');
+	newIssue(dir, [...Basic, '--body', '## 背景\n\n本文です']);
+	check('--body が ## で始まるとき、そのまま書く', read(dir, Todo + 'i261105-01-li-の中の表.md').endsWith('---\n\n## 背景\n\n本文です\n'), read(dir, Todo + 'i261105-01-li-の中の表.md'));
+}
+{
+	const dir = std('new-body-empty');
+	newIssue(dir, Basic);
+	check('--body 省略時は ## 概要 (目的・背景・依頼) と ## やること を出す', read(dir, Todo + 'i261105-01-li-の中の表.md').endsWith('---\n\n## 概要 (目的・背景・依頼)\n\n## やること\n'), read(dir, Todo + 'i261105-01-li-の中の表.md'));
 }
 {
 	const dir = mkProject('new-bootstrap', { 'README.md': '# x\n' });
