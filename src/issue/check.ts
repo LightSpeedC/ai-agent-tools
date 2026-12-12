@@ -95,6 +95,11 @@ function idSortKey(id: string): string {
 /** レビューの見出しの分け方 (決定 d6)。事前の語を先に見て、そうでなければ事後の語。どちらでもない見出しは無視する */
 export const ReviewPreWords = ['事前', '設計', '計画'] as const;
 export const ReviewPostWords = ['コード', '事後', '再', 'ソース', '実装後'] as const;
+/** 事後のレビューの見出しか (事前の語を含むものは除く)。issue check の form-order と、issue todo --add の見出しの置き場が使う */
+export function isPostReviewHead(text: string): boolean {
+	const isPre = ReviewPreWords.some((w) => text.includes(w));
+	return text.includes('レビュー') && !isPre && ReviewPostWords.some((w) => text.includes(w));
+}
 /** 「## やること」の見出し。後ろが行末 ・ 空白 ・ ( のものだけ (## やることの整理 等は別の見出し) */
 const TodoHeadRe = /^## やること(?:$|[\s(])/;
 /** 状態の語の二重書き: 文の先頭に、さらに [未] [着手] [済] がある */
@@ -380,9 +385,7 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add, opts
 		if (todoHead === undefined) {
 			if (!isDone) add('warning', 'form-todo-missing', rel, '## やること の見出しが無い (やることは ## やること の下に - [未] 文 で書く)');
 		} else {
-			const isPre = (t: string): boolean => ReviewPreWords.some((w) => t.includes(w));
-			const isPost = (t: string): boolean => t.includes('レビュー') && !isPre(t) && ReviewPostWords.some((w) => t.includes(w));
-			const post = heads.find((h) => isPost(h.text));
+			const post = heads.find((h) => isPostReviewHead(h.text));
 			if (post !== undefined && post.index < todoHead.index) {
 				add('warning', 'form-order', rel, `## やること (${at(todoHead.index)} 行目) が、事後のレビューの見出し (${at(post.index)} 行目) より後ろにある (やることはレビューの前に置き、レビューは後ろへ追記する)`);
 			}

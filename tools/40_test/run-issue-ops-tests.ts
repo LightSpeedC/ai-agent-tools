@@ -593,6 +593,26 @@ console.log('--- 書き換えは原子的 (i261118-01。決定 273-A)');
 	run(['todo', 'i261103-01', '--root', dir, '--done', '1'], dir);
 	check('issue todo --done の書き込みは、置き換え', inoOf(dir, FieldFile) !== before && noTmp(dir, Todo));
 
+	// やること見出しが無く、事後のレビュー見出しがある課題: --add は見出しを事後レビューの直前に作る (form-order にしない)
+	dir = std('todo-add-before-post', { [FieldFile]: issueText({}, '\n本文\n\n## コードレビュー (2026-12-12 11:00)\n- 指摘 a\n') });
+	run(['todo', 'i261103-01', '--root', dir, '--add', 'あ'], dir);
+	check('todo --add: やること見出しが無く事後レビューがあれば、見出しをその直前に作る',
+		read(dir, FieldFile) === issueText({}, '\n本文\n\n## やること\n- [未] あ\n\n## コードレビュー (2026-12-12 11:00)\n- 指摘 a\n'), read(dir, FieldFile));
+	const ck = run(['check', '--root', dir, '--json'], dir);
+	check('todo --add のあと issue check が form-order を出さない', !ck.out.includes('form-order'), ck.out);
+
+	// 事前レビューだけなら、これまでどおり末尾
+	dir = std('todo-add-pre-only', { [FieldFile]: issueText({}, '\n本文\n\n## 事前レビュー (2026-12-12 11:00)\n- 指摘 a\n') });
+	run(['todo', 'i261103-01', '--root', dir, '--add', 'あ'], dir);
+	check('todo --add: 事前レビューだけなら、見出しは末尾に作る',
+		read(dir, FieldFile) === issueText({}, '\n本文\n\n## 事前レビュー (2026-12-12 11:00)\n- 指摘 a\n\n## やること\n- [未] あ\n'), read(dir, FieldFile));
+
+	// コードフェンスの中の見出しは、事後レビューと見なさない
+	dir = std('todo-add-fence', { [FieldFile]: issueText({}, '\n本文\n\n```\n## コードレビュー\n```\n') });
+	run(['todo', 'i261103-01', '--root', dir, '--add', 'あ'], dir);
+	check('todo --add: フェンスの中の事後レビュー見出しは無視して末尾に作る',
+		read(dir, FieldFile).endsWith('```\n\n## やること\n- [未] あ\n'), read(dir, FieldFile));
+
 	dir = std('atomic-decide', { [FieldFile]: issueText() });
 	run(['decide', 'new', '--root', dir, '--parent', 'i261103-01', '--title', '問い', '--option', 'あ', '--option', 'い', '--chosen', 'A', '--status', '答え待ち'], dir);
 	const decDir = 'notes/40_issues/decisions';

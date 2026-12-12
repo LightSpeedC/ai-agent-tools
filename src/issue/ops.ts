@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { Folders, ItemsRel, NamePattern, SlugMax, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
-import { bodyStart, scanTodos, toWordForm, withMark } from './todo.ts';
+import { Folders, ItemsRel, NamePattern, SlugMax, isPostReviewHead, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
+import { bodyStart, fenceLines, scanTodos, toWordForm, withMark } from './todo.ts';
 import { FieldKeys, KeyOrder, StampKeys, fieldLines, isRealClosed, isRealDateTime, splitIssue } from './meta.ts';
 import { writeAtomic } from '../lib/write-atomic.ts';
 import { OldIdFileName, UuidFileName, mainFolderName, copyUuid, maxReserved, numbersBaseOf, prune, readProjectFile, reserve, uuidFileText } from './numbers.ts';
@@ -569,7 +569,15 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 			lines.splice(items[items.length - 1].index + 1, 0, `- [未] ${text}`);
 			next = lines.join('\n');
 		} else {
-			next = (raw.endsWith('\n') ? raw : raw + '\n') + `\n## やること\n- [未] ${text}\n`;
+			// 事後のレビューの見出しがあれば、その直前に作る (後ろに作ると form-order の警告になる)。フェンスの中は見ない
+			const fenced = fenceLines(lines, 0);
+			const post = lines.findIndex((l, i) => !fenced.has(i) && l.startsWith('## ') && isPostReviewHead(l));
+			if (post >= 0) {
+				lines.splice(post, 0, '## やること', `- [未] ${text}`, '');
+				next = lines.join('\n');
+			} else {
+				next = (raw.endsWith('\n') ? raw : raw + '\n') + `\n## やること\n- [未] ${text}\n`;
+			}
 		}
 		writeText(abs, next);
 		const todos = todoItemsOf(next.split('\n')).map((t) => t.item);
