@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { Folders, ItemsRel, NamePattern, SlugMax, isPostReviewHead, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
+import { Folders, ItemsRel, NamePattern, SlugMax, TodoHeadRe, isPostReviewHead, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
 import { bodyStart, fenceLines, scanTodos, toWordForm, withMark } from './todo.ts';
 import { FieldKeys, KeyOrder, StampKeys, fieldLines, isRealClosed, isRealDateTime, splitIssue } from './meta.ts';
 import { writeAtomic } from '../lib/write-atomic.ts';
@@ -569,11 +569,19 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 			lines.splice(items[items.length - 1].index + 1, 0, `- [未] ${text}`);
 			next = lines.join('\n');
 		} else {
-			// 事後のレビューの見出しがあれば、その直前に作る (後ろに作ると form-order の警告になる)。フェンスの中は見ない
-			const fenced = fenceLines(lines, 0);
-			const post = lines.findIndex((l, i) => !fenced.has(i) && l.startsWith('## ') && isPostReviewHead(l));
-			if (post >= 0) {
-				lines.splice(post, 0, '## やること', `- [未] ${text}`, '');
+			// やることの行が無いとき。本文だけ・フェンスの外の「## 」見出しを見る (検査と同じ)
+			const start = bodyStart(lines);
+			const fenced = fenceLines(lines, start);
+			const isHead = (i: number): boolean => i >= start && !fenced.has(i) && lines[i].startsWith('## ');
+			const empty = lines.findIndex((l, i) => isHead(i) && TodoHeadRe.test(l));
+			const post = lines.findIndex((l, i) => isHead(i) && isPostReviewHead(l));
+			if (empty >= 0) {
+				// 空の「## やること」が既にあれば、その下に足す (見出しを二重にしない)
+				lines.splice(empty + 1, 0, `- [未] ${text}`);
+				next = lines.join('\n');
+			} else if (post >= 0) {
+				// 事後のレビューの見出しがあれば、その直前に作る (後ろに作ると form-order の警告になる)
+				lines.splice(post, 0, ...(post > 0 && lines[post - 1] !== '' ? [''] : []), '## やること', `- [未] ${text}`, '');
 				next = lines.join('\n');
 			} else {
 				next = (raw.endsWith('\n') ? raw : raw + '\n') + `\n## やること\n- [未] ${text}\n`;

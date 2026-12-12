@@ -601,6 +601,18 @@ console.log('--- 書き換えは原子的 (i261118-01。決定 273-A)');
 	const ck = run(['check', '--root', dir, '--json'], dir);
 	check('todo --add のあと issue check が form-order を出さない', !ck.out.includes('form-order'), ck.out);
 
+	// 事後レビュー見出しの直前が空行でない課題: 見出しの前にも空行を入れる (tools-review の指摘 1)
+	dir = std('todo-add-no-blank', { [FieldFile]: issueText({}, '\n本文\n## コードレビュー\n- 指摘 a\n') });
+	run(['todo', 'i261103-01', '--root', dir, '--add', 'あ'], dir);
+	check('todo --add: 事後レビュー見出しの直前が空行でなければ、空行も足す',
+		read(dir, FieldFile) === issueText({}, '\n本文\n\n## やること\n- [未] あ\n\n## コードレビュー\n- 指摘 a\n'), read(dir, FieldFile));
+
+	// 空の「## やること」が既にある課題: 見出しを二重にせず、その下に足す (tools-review の指摘 2)
+	dir = std('todo-add-empty-head', { [FieldFile]: issueText({}, '\n本文\n\n## やること\n\n## コードレビュー\n- 指摘 a\n') });
+	run(['todo', 'i261103-01', '--root', dir, '--add', 'あ'], dir);
+	check('todo --add: 空の ## やること があれば、その下に足す (見出しを二重にしない)',
+		read(dir, FieldFile) === issueText({}, '\n本文\n\n## やること\n- [未] あ\n\n## コードレビュー\n- 指摘 a\n'), read(dir, FieldFile));
+
 	// 事前レビューだけなら、これまでどおり末尾
 	dir = std('todo-add-pre-only', { [FieldFile]: issueText({}, '\n本文\n\n## 事前レビュー (2026-12-12 11:00)\n- 指摘 a\n') });
 	run(['todo', 'i261103-01', '--root', dir, '--add', 'あ'], dir);

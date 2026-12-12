@@ -101,7 +101,7 @@ export function isPostReviewHead(text: string): boolean {
 	return text.includes('レビュー') && !isPre && ReviewPostWords.some((w) => text.includes(w));
 }
 /** 「## やること」の見出し。後ろが行末 ・ 空白 ・ ( のものだけ (## やることの整理 等は別の見出し) */
-const TodoHeadRe = /^## やること(?:$|[\s(])/;
+export const TodoHeadRe =/^## やること(?:$|[\s(])/;
 /** 状態の語の二重書き: 文の先頭に、さらに [未] [着手] [済] がある */
 const DoubleStateRe = /^\[(?:未|着手|済)\]/;
 
