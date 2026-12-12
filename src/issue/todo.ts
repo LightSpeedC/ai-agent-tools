@@ -42,7 +42,7 @@ export function bodyStart(lines: readonly string[]): number {
 }
 
 /** コードフェンスの中 (開き ・ 閉じの行も) の位置。閉じないフェンス (最後の開き) は含めない (前と同じに数える) */
-function fenceLines(lines: readonly string[], from: number): Set<number> {
+export function fenceLines(lines: readonly string[], from: number): Set<number> {
 	const skip = new Set<number>();
 	let open: { ch: string; len: number; at: number } | null = null;
 	for (let i = from; i < lines.length; i++) {

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KeyOrder, States, isRealClosed, isRealDateTime, parsePairs, splitIssue } from './meta.ts';
 import { OldIdFileName, UuidFileName, mainFolderName } from './numbers.ts';
-import { scanTodos } from './todo.ts';
+import { fenceLines, scanTodos } from './todo.ts';
 
 export type Level = 'error' | 'warning';
 export type Finding = { level: Level; code: string; file: string; message: string };
@@ -75,6 +75,30 @@ export const isRefForm = (s: string): boolean => RefPattern.test(s) || ChatRefPa
 const Required = ['schema', 'id', 'title', 'group', 'created'] as const;
 /** refs の参照先を探す、notes/ の下のフォルダ（ファイル名の先頭が番号） */
 const RefFolders = ['notes/01_research', 'notes/02_ideas', 'notes/10_plan'];
+
+/** 課題の書き方の検査 (課題 i261212-01。決定 d1〜d7) の設定 */
+export type CheckOptions = {
+	/** やること 1 行の字数の上限 (コードポイント)。既定 TodoMaxDefault */
+	todoMax?: number;
+	/** この番号以上の課題だけ、書き方の検査 4 種をかける (課題番号の頭。例 i261208)。既定は無し (全件) */
+	since?: string;
+};
+export const TodoMaxDefault = 200;
+/** --since の形: 課題の番号の頭 (日付だけ) か、連番まで */
+export const SincePattern = /^i\d{6}(?:-[0-9a-kLm-z]{2})?$/;
+/** 連番の 36 進数の字の順 (l は欠番で大文字の L) */
+const SeqDigits = '0123456789abcdefghijkLmnopqrstuvwxyz';
+/** 番号の並べ替えの鍵。日付の部分はそのまま、連番は 36 進数の順にした字へ直す。since は連番が無いこともある */
+function idSortKey(id: string): string {
+	return id.slice(0, 7) + (id.length > 7 ? '-' + [...id.slice(8)].map((c) => String.fromCharCode(48 + SeqDigits.indexOf(c))).join('') : '');
+}
+/** レビューの見出しの分け方 (決定 d6)。事前の語を先に見て、そうでなければ事後の語。どちらでもない見出しは無視する */
+export const ReviewPreWords = ['事前', '設計', '計画'] as const;
+export const ReviewPostWords = ['コード', '事後', '再', 'ソース', '実装後'] as const;
+/** 「## やること」の見出し。後ろが行末 ・ 空白 ・ ( のものだけ (## やることの整理 等は別の見出し) */
+const TodoHeadRe = /^## やること(?:$|[\s(])/;
+/** 状態の語の二重書き: 文の先頭に、さらに [未] [着手] [済] がある */
+const DoubleStateRe = /^\[(?:未|着手|済)\]/;
 
 type Add = (level: Level, code: string, file: string, message: string) => void;
 type Entry = { rel: string; abs: string; folder: Folder };
@@ -234,7 +258,7 @@ function readGroups(itemsDir: string, add: Add): Set<string> | null {
 	return groups;
 }
 
-function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add): FileInfo {
+function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add, opts: CheckOptions): FileInfo {
 	const rel = entry.rel;
 	const info: FileInfo = { rel, nameId: null, refs: [] };
 
@@ -337,6 +361,33 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add): Fil
 	for (const b of scanned.bad) add('error', 'todo', rel, `${parts.bodyFirstLine + b.index} 行目: やることの状態が 未 / 着手 / 済 のどれでもない: [${b.word}]`);
 	const open = scanned.items.filter((t) => t.state !== '済').length;
 	if (isDone && open > 0) add('error', 'todo', rel, `${entry.folder}/ にあるのに、未・着手のやることが ${open} 件残っている`);
+
+	// 課題の書き方 (警告のみ。1 ファイル 1 件で行番号を並べる。決定 d7)
+	if (opts.since === undefined || idSortKey(info.nameId) >= idSortKey(opts.since)) {
+		const bodyLines = parts.body.split('\n');
+		const at = (index: number): number => parts.bodyFirstLine + index;
+		const fenced = fenceLines(bodyLines, 0);
+		const todoMax = opts.todoMax ?? TodoMaxDefault;
+		const longs = scanned.items.filter((t) => [...t.text].length > todoMax).map((t) => at(t.index));
+		if (longs.length > 0) add('warning', 'todo-long', rel, `やることの行が ${todoMax} 字を超えている (${longs.join(', ')} 行目)。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く`);
+		const doubles = scanned.items.filter((t) => DoubleStateRe.test(t.text)).map((t) => at(t.index));
+		if (doubles.length > 0) add('warning', 'todo-double', rel, `やることの行で、状態の語が二重になっている (${doubles.join(', ')} 行目)。[未] [着手] [済] のどれか 1 つにする`);
+		const heads: { index: number; text: string }[] = [];
+		bodyLines.forEach((line, index) => {
+			if (!fenced.has(index) && line.startsWith('## ')) heads.push({ index, text: line });
+		});
+		const todoHead = heads.find((h) => TodoHeadRe.test(h.text));
+		if (todoHead === undefined) {
+			if (!isDone) add('warning', 'form-todo-missing', rel, '## やること の見出しが無い (やることは ## やること の下に - [未] 文 で書く)');
+		} else {
+			const isPre = (t: string): boolean => ReviewPreWords.some((w) => t.includes(w));
+			const isPost = (t: string): boolean => t.includes('レビュー') && !isPre(t) && ReviewPostWords.some((w) => t.includes(w));
+			const post = heads.find((h) => isPost(h.text));
+			if (post !== undefined && post.index < todoHead.index) {
+				add('warning', 'form-order', rel, `## やること (${at(todoHead.index)} 行目) が、事後のレビューの見出し (${at(post.index)} 行目) より後ろにある (やることはレビューの前に置き、レビューは後ろへ追記する)`);
+			}
+		}
+	}
 
 	// グループ
 	const group = get('group');
@@ -512,7 +563,7 @@ function notIgnoredByGit(root: string, targets: string[]): string[] {
 }
 
 /** プロジェクトの root を指して検査する。何も書き換えない */
-export function checkProject(root: string): CheckResult {
+export function checkProject(root: string, opts: CheckOptions = {}): CheckResult {
 	const findings: Finding[] = [];
 	const add: Add = (level, code, file, message) => { findings.push({ level, code, file, message }); };
 
@@ -531,7 +582,7 @@ export function checkProject(root: string): CheckResult {
 			entries.push({ rel: `${ItemsRel}/${folder}/${name}`, abs: path.join(itemsDir, folder, name), folder });
 		}
 	}
-	const infos = entries.map((e) => checkIssueFile(e, groups, add));
+	const infos = entries.map((e) => checkIssueFile(e, groups, add, opts));
 
 	// 同じ id のファイルが複数ある (別の PC ・ クラウドで件名違いに立つと、git は競合を出さない)
 	const byId = new Map<string, string[]>();

@@ -92,10 +92,13 @@ const A = 'i261103-01-a.md';
 const B = 'i261103-02-b.md';
 const C = 'i261103-03-c.md';
 
+/** ## やること がある本文 (issue check の form-todo-missing に当たらない。i261212-01) */
+const WithTodos = '\n本文\n\n## やること\n- [済] 確認\n';
+
 function basic(name: string): string {
 	return std(name, {
-		[Todo + A]: issueText({ id: 'i261103-01', title: '未の課題あ', group: 'html2md' }),
-		[Doing + B]: issueText({ id: 'i261103-02', title: '着手の課題い', group: 'html2md' }),
+		[Todo + A]: issueText({ id: 'i261103-01', title: '未の課題あ', group: 'html2md' }, WithTodos),
+		[Doing + B]: issueText({ id: 'i261103-02', title: '着手の課題い', group: 'html2md' }, WithTodos),
 		[Done + C]: issueText({ id: 'i261103-03', title: '済の課題う', group: 'text' }),
 		[Archived + 'i261103-04-d.md']: issueText({ id: 'i261103-04', title: '保管の課題え', group: 'old' }),
 	});

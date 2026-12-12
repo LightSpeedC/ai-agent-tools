@@ -32,7 +32,7 @@ const Decisions = 'notes/40_issues/decisions/';
 const Today = '2026-11-08';
 
 function issueText(id: string): string {
-	return `---\nschema: 1\nid: ${id}\ntitle: 題\ngroup: g\ncreated: 2026-11-03\n---\n\n本文\n`;
+	return `---\nschema: 1\nid: ${id}\ntitle: 題\ngroup: g\ncreated: 2026-11-03\n---\n\n本文\n\n## やること\n- [済] a\n`;   // ## やること が無いと、check が警告する (i261212-01)
 }
 
 function decisionText(over: Record<string, string | null> = {}, body: string = '\n## 案\n\n- A: 一つ目\n- B: 二つ目\n'): string {

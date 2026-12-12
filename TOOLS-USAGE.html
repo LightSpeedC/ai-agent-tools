@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-05</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-12</p>
 	</div>
 </div>
 
@@ -1105,12 +1105,14 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 	<p><strong>済にできない条件</strong> (どちらも終了コード 1。何も動かない): <strong>やること (<code>[未]</code> ・ <code>[着手]</code>) が残っている</strong> ・ <strong>報告元の確認 (<code>confirmed</code>) が <code>true</code> でない</strong>。両方に当たると、1 つのメッセージに両方が出る。直し方は、やることを <code>--done</code> にする ・ 報告元に確かめて <code>issue confirm</code> を打つ。確認が取れていないが利用者が済にしてよいと決めたときだけ、<code>--unconfirmed</code> を付ける (「主なコマンド」)。</p>
 
 	<h3>やってはいけない書き方</h3>
-	<p>初心者のエージェントが書いた課題で見つかった乱れ。<strong>検査があるのは <code>kind</code> の形と鍵の順だけ</strong> (どちらも警告で、エラーではない)。ほかは検査が無く、目安である。</p>
+	<p>初心者のエージェントが書いた課題で見つかった乱れ。<strong>検査があるのは、やること行の長さ ・ 状態の語の二重書き ・ <code>## やること</code> の有無と位置 ・ <code>kind</code> の形 ・ 鍵の順</strong> (すべて警告で、エラーではない。i261212-01)。題の頭の「不具合:」は検査が無く、目安である。</p>
+	<p>書き方の警告 4 種 (<code>todo-long</code> ・ <code>todo-double</code> ・ <code>form-todo-missing</code> ・ <code>form-order</code>。<code>--json</code> の <code>findings[].code</code> はこの名前) は、1 ファイル 1 件で、行番号を並べる。コードフェンスの中の見出しとやること行は数えない。<code>--todo-max &lt;字数&gt;</code> (既定 200。1 以上の整数。字数はコードポイント) と <code>--since &lt;課題番号の頭&gt;</code> (例 <code>i261208</code> ・ <code>i261208-0a</code>。この番号以上の課題だけを、この 4 種にかける。既定は全件で、済 ・ archived も含む) を取る。<code>--since</code> は前からの検査には効かない。</p>
+	<pre>issue check --since i261208 --todo-max 150</pre>
 	<ul>
-		<li><strong>やることを日誌にしない</strong> (検査なし。目安)。やること 1 つは、短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (800 字を超える行があった)。</li>
-		<li><strong>状態の語を二重に書かない</strong> (二重書きの検査なし。済の判定で止まる)。<code>- [未] [未] 文</code> にしない。<code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> のどれか 1 つだけ。レビューの指摘の印に <code>[未]</code> を使わない。二重書きそのものは検査しない (<code>todo/</code> ・ <code>doing/</code> にあっても何も言わない)。<strong>済にしようとしたとき ・ <code>done/</code> にあるときだけ</strong>、未のやることが残るとして止まる (済にできず、<code>issue check</code> もエラーにする)。<code>- [済] [未] 文</code> (印に <code>[未]</code> を使い、行頭が <code>[済]</code>) は、済として数え、どこでも止まらない。気づけないので、書かない。</li>
+		<li><strong>やることを日誌にしない</strong> (<code>issue check</code> が警告 <code>todo-long</code>。既定 200 字)。やること 1 つは、短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (800 字を超える行があった)。</li>
+		<li><strong>状態の語を二重に書かない</strong> (<code>issue check</code> が警告 <code>todo-double</code>。文の先頭に、さらに <code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> がある行)。<code>- [未] [未] 文</code> にしない。<code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> のどれか 1 つだけ。レビューの指摘の印に <code>[未]</code> を使わない。警告は <code>todo/</code> ・ <code>doing/</code> ・ <code>done/</code> ・ <code>archived/</code> のどこでも出る。<strong>済にしようとしたとき ・ <code>done/</code> にあるときは</strong>、未のやることが残るとして止まる (済にできず、<code>issue check</code> もエラーにする)。<code>- [済] [未] 文</code> (印に <code>[未]</code> を使い、行頭が <code>[済]</code>) は、済の判定では済として数え止まらないので、気づけない。警告で知らせる。書かない。</li>
 		<li><strong><code>kind</code> は、小文字の英数字と <code>-</code> ・ <code>_</code> だけ</strong> (<code>issue check</code> が警告)。例は <code>fix</code> ・ <code>new</code>。日本語 (<code>不具合</code> 等) にしない。</li>
-		<li><strong>本文に <code>## やること</code> を書く</strong> (検査なし。目安)。「場所: ・ 影響: ・ 直し方:」の段落だけにしない。</li>
+		<li><strong>本文に <code>## やること</code> を書く</strong> (<code>issue check</code> が警告 <code>form-todo-missing</code>。<code>todo/</code> ・ <code>doing/</code> の課題だけ。<code>## やることの整理</code> のように後ろに字が続く見出しは、<code>## やること</code> と数えない)。「場所: ・ 影響: ・ 直し方:」の段落だけにしない。<code>## やること</code> は、事後のレビューの見出し (レビューを含み、コード ・ 事後 ・ 再 ・ ソース ・ 実装後 のどれかを含む。事前 ・ 設計 ・ 計画 を含むものは事前) より前に置く (後ろにあれば <code>form-order</code>。事前レビューより後ろでも警告しない)。</li>
 		<li><strong>frontmatter の鍵の順を守る</strong> (<code>issue check</code> が警告。「1 件の形」の順)。手で書き換えて入れ替えない。</li>
 		<li><strong>題の頭に「不具合:」を付けない</strong> (検査なし。目安)。種別は <code>kind</code> で持つ。</li>
 	</ul>
@@ -1187,7 +1189,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 			<tr><td class="nowrap"><code>issue set &lt;id&gt; --state 済 --unconfirmed</code></td><td>報告元の確認 (<code>confirmed</code>) が未のまま済にする (確認が取れていないが、利用者が済にしてよいと決めたとき)。<code>confirmed: false</code> は残る。<code>--unconfirmed</code> を付けない <code>--state 済</code> は、今までどおり、確認が true でないと断る。やることの未・着手が残っているときも断る。<code>--state 済</code> 以外には付けられない。確認が未の済の課題は、<code>issue archive</code> で動かせない (確認してから)</td></tr>
 			<tr><td class="nowrap"><code>issue list --unconfirmed</code></td><td>報告元の確認が false の課題の一覧。済 ・ archived も含む (<code>--state</code> ・ <code>--all</code> を付ければ、その範囲で絞る)。「済だが確認が未」を、あとでまとめて確かめるために使う</td></tr>
 			<tr><td class="nowrap"><code>issue archive &lt;グループ&gt;</code></td><td>全件が済のグループを <code>archived/</code> へ動かす。<code>issue archive &lt;番号&gt;</code> なら、済の課題 1 件だけを動かす。<code>issue archive --closed-before &lt;yyyy-mm-dd&gt;</code> なら、済にした日 (<code>closed</code>。無ければ立てた日) がその日より前の済の課題をまとめて動かす (<code>--dry-run</code> で先に一覧を見る。旧名の <code>--done-before</code> も受ける。両方を渡すと終了コード 5)。保管したグループにも、<code>issue new</code> で立てられる</td></tr>
-			<tr><td class="nowrap"><code>issue check</code></td><td>課題ファイルを検査する。commit の前に流す。済でない課題が <code>closed</code> を持つ警告の code は <code>closed-folder</code> (<code>--json</code> の <code>findings[].code</code> を読む側は、この名前を見る)</td></tr>
+			<tr><td class="nowrap"><code>issue check</code></td><td>課題ファイルを検査する。commit の前に流す。<code>--todo-max</code> ・ <code>--since</code> で書き方の警告 4 種を調整する (上の「やってはいけない書き方」)。済でない課題が <code>closed</code> を持つ警告の code は <code>closed-folder</code> (<code>--json</code> の <code>findings[].code</code> を読む側は、この名前を見る)</td></tr>
 			<tr><td class="nowrap"><code>issue render</code> ・ <code>issue view</code></td><td>一覧の HTML を作る (<code>view</code> は作って開く)。<code>--out</code> ・ id ・ <code>--group</code> を渡さない <code>render</code> は、<code>_issues.html</code> と保管の <code>_issues-archive.html</code> の両方を作り直す (中身が同じなら書かない。240-A)。<code>--all</code> は <code>_issues.html</code> に保管も含める指定。決定は、親の課題の下と、最後の「課題の外の決定」の章に出る</td></tr>
 			<tr><td class="nowrap"><code>issue choice next</code></td><td>選択肢の通し番号 (<code>202-A</code> の <code>202</code>) を 1 つ予約して出す。案を出す前に呼び、出た番号を使う (子セッションでも重ならない)。予約のほか、決定の <code>legacy_ids</code> と、決定の題の頭の番号 (<code>243: …</code>) も、使った番号として数える</td></tr>
 			<tr><td class="nowrap"><code>issue decide migrate</code></td><td>資料と課題に散っている過去の決定を <code>decisions/</code> へ移す (既定は <code>--dry-run</code>。<code>--apply</code> は書いたあとに確かめ、だめなら戻す。<code>--undo</code> で戻せる)。<strong>先に課題を <code>issue migrate</code> で移しておく</strong></td></tr>

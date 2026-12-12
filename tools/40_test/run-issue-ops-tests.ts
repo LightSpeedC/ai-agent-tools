@@ -449,7 +449,7 @@ const FieldRel = (n: string): string => Todo + n;
 }
 {
 	// 4 つを一度に。鍵の順は version → released → kind → note
-	const dir = std('fields-all', { [FieldFile]: issueText({ refs: '#1923' }) });
+	const dir = std('fields-all', { [FieldFile]: issueText({ refs: '#1923' }, '\n本文\n\n## やること\n- [済] a\n') });   // ## やること が無いと、書いたあとの issue check が警告する (i261212-01)
 	const r = run(['set', 'i261103-01', '--root', dir, '--note', '右下の表示が v0.0.1347: … の形に。', '--kind', 'fix', '--released', '2026-11-17 11:30', '--version', '0.0.1347'], dir);
 	const after = read(dir, FieldFile);
 	check('4 つを一度に書ける', r.code === 0, r.out + r.err);
@@ -467,7 +467,7 @@ const FieldRel = (n: string): string => Todo + n;
 {
 	// note の複数行 ・ コロン ・ 引用符は、読み戻して同じ文字列になる
 	const note = '1 行目\n2 行目: コロンと "引用符" と \'一重\'\n  字下げの行\n\n空行のあと';
-	const dir = std('fields-note', { [FieldFile]: issueText() });
+	const dir = std('fields-note', { [FieldFile]: issueText({}, '\n本文\n\n## やること\n- [済] a\n') });
 	const r = run(['set', 'i261103-01', '--root', dir, '--note', note], dir);
 	check('複数行の note を書ける', r.code === 0, r.out + r.err);
 	const after = read(dir, FieldFile);

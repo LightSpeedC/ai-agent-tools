@@ -51,7 +51,7 @@ const Defaults: Record<string, string> = {
  * 課題ファイルの中身を作る。over の値が null ならそのキーを省く。
  * 既定のキーは仕様の順に並べ、知らないキーは最後に足す。
  */
-function issueText(over: Record<string, string | null> = {}, body: string = '\n本文\n'): string {
+function issueText(over: Record<string, string | null> = {}, body: string = '\n本文\n\n## やること\n- [済] 本文の確認\n'): string {   // 既定の本文は書き方の検査 (form-todo-missing。i261212-01) に当たらない形
 	const all: Record<string, string | null> = { ...Defaults, ...over };
 	const keys = [...KeyOrder.filter((k) => k in all), ...Object.keys(all).filter((k) => !KeyOrder.includes(k))];
 	const lines = keys.filter((k) => all[k] !== null).map((k) => k + ': ' + all[k]);
@@ -475,9 +475,138 @@ console.log('--- やること ・ 報告元の確認 (済は done/ ・ archived/
 	check('報告元の確認が false でも、todo/ ・ doing/ にあれば問題ない (済にしなければよい)', checkRun(dir).code === 0, checkRun(dir).out);
 }
 
+console.log('--- 課題の書き方の検査 (i261212-01。決定 d1〜d7。警告のみ)');
+{
+	const TodoHead = '\n## やること\n';
+	/** 警告 (code ごと) の行。1 ファイル 1 件 (d7) */
+	const lines = (r: Result, code: string): string[] => r.out.split('\n').filter((l) => l.startsWith('[警告] ') && l.includes('[' + code + ']'));
+	const longText = (n: number): string => 'あ'.repeat(n);
+	// form-todo-missing: ## やること が無い (todo/ ・ doing/ だけ。d5)
+	{
+		const dir = std('form-missing', {
+			[Name1]: issueText({}, '\n場所: x\n影響: y\n'),
+			[Doing + 'i261103-02-b.md']: issueText({ id: 'i261103-02' }, '\n本文だけ\n'),
+			[Done + 'i261103-03-c.md']: issueText({ id: 'i261103-03' }, '\n本文だけ\n'),
+			[Archived + 'i261103-04-d.md']: issueText({ id: 'i261103-04' }, '\n本文だけ\n'),
+			[Todo + 'i261103-05-e.md']: issueText({ id: 'i261103-05' }, TodoHead + '- [未] a\n'),
+		});
+		const r = checkRun(dir);
+		const w = lines(r, 'form-todo-missing');
+		check('form-todo-missing: ## やること が無い todo/ ・ doing/ の課題に警告 (終了コード 0)', r.code === 0 && w.length === 2 && w.some((l) => l.includes('i261103-01')) && w.some((l) => l.includes('i261103-02')), r.out);
+		check('form-todo-missing: done/ ・ archived/ と、見出しがある課題には出さない (d5)', !w.some((l) => l.includes('i261103-03') || l.includes('i261103-04') || l.includes('i261103-05')), r.out);
+	}
+	{
+		const dir = std('form-missing-variants', {
+			[Todo + 'i261103-01-a.md']: issueText({}, '\n## やること (調査)\n- [未] a\n'),
+			[Todo + 'i261103-02-b.md']: issueText({ id: 'i261103-02' }, '\n## やることの整理\n- [未] a\n'),
+			[Todo + 'i261103-03-c.md']: issueText({ id: 'i261103-03' }, '\n```\n## やること\n```\n- [未] a\n'),
+			[Todo + 'i261103-04-d.md']: issueText({ id: 'i261103-04' }, '\n### やること\n- [未] a\n'),
+		});
+		const w = lines(checkRun(dir), 'form-todo-missing');
+		check('form-todo-missing: 見出しは「## やること」のあとが行末 ・ 空白 ・ ( のものだけ。後ろに字が続く (やることの整理) ・ フェンスの中 ・ ### は見出しと数えず警告', w.length === 3 && !w.some((l) => l.includes('i261103-01')) && ['i261103-02', 'i261103-03', 'i261103-04'].every((id) => w.some((l) => l.includes(id))), w.join('\n'));
+	}
+	// todo-long: コードポイントで数える。199 ・ 200 ・ 201 (境界)
+	{
+		const dir = std('todo-long', {
+			[Name1]: issueText({}, TodoHead + `- [未] ${longText(199)}\n- [未] ${longText(200)}\n- [未] ${longText(201)}\n- [済] ${longText(250)}\n`),
+		});
+		const r = checkRun(dir);
+		const w = lines(r, 'todo-long');
+		check('todo-long: 既定 200 字。201 字以上の行だけ警告し、199 ・ 200 字は出さない (終了コード 0)', r.code === 0 && w.length === 1, r.out);
+		check('todo-long: 1 ファイル 1 件で、超えた行の行番号を全部並べる', w.length === 1 && w[0].includes('(12, 13 行目)'), w.join('\n'));   // 本文は 8 行目から。## やること = 9 ・ 199 字 = 10 ・ 200 字 = 11 ・ 201 字 = 12 ・ 済の 250 字 = 13
+	}
+	{
+		const emoji = '😀'.repeat(200);   // UTF-16 では 400 だが、コードポイントでは 200
+		const dir = std('todo-long-cp', { [Name1]: issueText({}, TodoHead + `- [未] ${emoji}\n`) });
+		check('todo-long: 字数はコードポイントで数える (サロゲートペア 200 字は超えない)', lines(checkRun(dir), 'todo-long').length === 0);
+	}
+	{
+		const dir = std('todo-long-fence', { [Name1]: issueText({}, TodoHead + '- [未] a\n\n```\n- [未] ' + longText(300) + '\n```\n') });
+		check('todo-long: コードフェンスの中の行は数えない', lines(checkRun(dir), 'todo-long').length === 0);
+	}
+	{
+		const dir = std('todo-max', { [Name1]: issueText({}, TodoHead + `- [未] ${longText(50)}\n- [未] ${longText(10)}\n`) });
+		check('--todo-max 40 で、50 字の行が警告になる', lines(checkRun(dir, ['--todo-max', '40']), 'todo-long').length === 1);
+		check('--todo-max 50 なら、50 字の行は警告にならない', lines(checkRun(dir, ['--todo-max', '50']), 'todo-long').length === 0);
+		for (const bad of ['0', '-1', '2.5', 'abc', '']) {
+			const r = checkRun(dir, ['--todo-max', bad]);
+			check(`--todo-max ${JSON.stringify(bad)} は使い方の誤り (終了コード 5)`, r.code === 5 && r.err.includes('--todo-max'), `code=${r.code} err=${r.err}`);
+		}
+		check('--todo-max に値が無ければ終了コード 5', run(['check', '--root', dir, '--todo-max'], dir).code === 5);
+	}
+	// todo-double: 状態の語の二重書き
+	{
+		const dir = std('todo-double', {
+			[Name1]: issueText({}, TodoHead + '- [未] [未] a\n- [着手] [済] b\n- [済] [未] c\n- [未] 普通\n'),
+			[Done + 'i261103-02-b.md']: issueText({ id: 'i261103-02' }, TodoHead + '- [済] [済] x\n'),
+		});
+		const r = checkRun(dir);
+		const w = lines(r, 'todo-double');
+		check('todo-double: 行頭の語のあとに、さらに [未] [着手] [済] が続く行を警告 (1 ファイル 1 件で行番号を並べる。10 ・ 11 ・ 12 行目。13 行目の普通の行は入れない)', w.some((l) => l.includes('i261103-01') && l.includes('10, 11, 12') && !l.includes('13')), r.out);
+		check('todo-double: done/ の課題にも出す (d3。全件が対象)', w.some((l) => l.includes('i261103-02')), r.out);
+	}
+	{
+		const dir = std('todo-double-fine', { [Name1]: issueText({}, TodoHead + '- [未] 文の中の [未] という語\n- [済] ok\n') });
+		check('todo-double: 文の途中に語があるだけなら出さない (文の先頭だけ見る)', lines(checkRun(dir), 'todo-double').length === 0);
+	}
+	// form-order: やること が事後レビューより後ろ (d4=B ・ d6=A)
+	{
+		const dir = std('form-order', {
+			[Todo + 'i261103-01-a.md']: issueText({}, '\n## コードレビュー (2026-12-12 10:00)\n- 指摘\n\n## やること\n- [未] a\n'),
+			[Todo + 'i261103-02-b.md']: issueText({ id: 'i261103-02' }, '\n## やること\n- [未] a\n\n## 事前レビュー (2026-12-12 10:00)\n- 指摘\n\n## コードレビュー\n- 指摘\n'),
+			[Todo + 'i261103-03-c.md']: issueText({ id: 'i261103-03' }, '\n## 事前レビュー\n- 指摘\n\n## やること\n- [未] a\n'),
+			[Todo + 'i261103-04-d.md']: issueText({ id: 'i261103-04' }, '\n## 事後レビュー\n- x\n\n## やること\n- [未] a\n'),
+			[Todo + 'i261103-05-e.md']: issueText({ id: 'i261103-05' }, '\n## 再現手順\n- x\n\n## やること\n- [未] a\n'),
+			[Todo + 'i261103-06-f.md']: issueText({ id: 'i261103-06' }, '\n```\n## 事後レビュー\n```\n## やること\n- [未] a\n'),
+			[Todo + 'i261103-07-g.md']: issueText({ id: 'i261103-07' }, '\n## 実装後のレビュー\n- x\n\n## やること\n- [未] a\n'),
+			[Todo + 'i261103-08-h.md']: issueText({ id: 'i261103-08' }, '\n## ソースレビュー\n- x\n\n## 事前レビューの再評価\n- y\n\n## やること\n- [未] a\n'),
+		});
+		const r = checkRun(dir);
+		const w = lines(r, 'form-order');
+		const hit = (id: string): boolean => w.some((l) => l.includes(id));
+		check('form-order: ## やること が コード・事後・再・ソース・実装後 のレビュー見出しより後ろなら警告 (1 ・ 4 ・ 7 ・ 8。終了コード 0)', r.code === 0 && [1, 4, 7, 8].every((n) => hit('i261103-0' + n)), r.out);
+		check('form-order: やること が先 ・ 事前レビューが後 ・ レビュー見出しが無い ・ 再現手順 (レビューでない) ・ フェンスの中の見出しは出さない (2 ・ 3 ・ 5 ・ 6)。事前レビューの前でも出さない (d4=B)', [2, 3, 5, 6].every((n) => !hit('i261103-0' + n)), r.out);
+		check('form-order: 事前の語を含む見出し (事前レビューの再評価) は事後と数えない', w.filter((l) => l.includes('i261103-08')).length === 1 && w.every((l) => l.includes('行目')), r.out);
+	}
+	{
+		const dir = std('form-order-missing', { [Name1]: issueText({}, '\n## コードレビュー\n- x\n') });
+		check('form-order: ## やること が無い課題には出さない (form-todo-missing だけ)', lines(checkRun(dir), 'form-order').length === 0 && lines(checkRun(dir), 'form-todo-missing').length === 1);
+	}
+	// --since
+	{
+		const dir = std('since', {
+			[Todo + 'i261201-01-a.md']: issueText({ id: 'i261201-01' }, '\n本文\n'),
+			[Todo + 'i261208-01-b.md']: issueText({ id: 'i261208-01' }, '\n本文\n'),
+			[Todo + 'i261210-0L-c.md']: issueText({ id: 'i261210-0L' }, '\n本文\n'),
+			[Todo + 'i261210-0m-d.md']: issueText({ id: 'i261210-0m' }, '\n本文\n'),
+		});
+		const all = lines(checkRun(dir), 'form-todo-missing');
+		check('--since が無ければ、全件が対象 (d5=B。既定の --since は無い)', all.length === 4, all.join('\n'));
+		const w = lines(checkRun(dir, ['--since', 'i261208']), 'form-todo-missing');
+		check('--since i261208 は、日付の部分が i261208 以上の課題だけを検査する (i261201 は対象外)', w.length === 3 && !w.some((l) => l.includes('i261201-01')), w.join('\n'));
+		const w2 = lines(checkRun(dir, ['--since', 'i261210-0m']), 'form-todo-missing');
+		check('--since i261210-0m は、連番まで見る。36 進数の順 (0L < 0m) で、0L は対象外', w2.length === 1 && w2[0].includes('i261210-0m'), w2.join('\n'));
+		for (const bad of ['261208', 'i26120', 'i261208-0', 'I261208', 'i261208-0l', 'x']) {
+			const r = checkRun(dir, ['--since', bad]);
+			check(`--since ${bad} は使い方の誤り (終了コード 5)`, r.code === 5 && r.err.includes('--since'), `code=${r.code} err=${r.err}`);
+		}
+	}
+	{
+		const dir = std('since-old-checks', { [Todo + 'i261201-01-a.md']: issueText({ id: 'i261201-01', kind: '不具合' }, '\n本文\n') });
+		check('--since は新しい 4 種だけを絞り、前からの検査 (kind の形) は全件に出す', warnWith(checkRun(dir, ['--since', 'i261210']), 'value') && lines(checkRun(dir, ['--since', 'i261210']), 'form-todo-missing').length === 0);
+	}
+	{
+		const dir = std('json-new-codes', { [Name1]: issueText({}, '\n本文\n') });
+		const r = checkRun(dir, ['--json']);
+		let parsed: { warnings?: number; findings?: { level: string; code: string }[] } = {};
+		try { parsed = JSON.parse(r.out); } catch { /* 下で失敗にする */ }
+		check('--json の findings に、新しい code (form-todo-missing) が warning で出る', (parsed.findings ?? []).some((f) => f.code === 'form-todo-missing' && f.level === 'warning') && parsed.warnings === 1, r.out);
+	}
+}
+
 console.log('--- 呼び方 ・ 出力');
 {
-	const dir = std('find-up', { [Name1]: issueText() });
+	const dir = std('find-up', {[Name1]: issueText() });
 	const r = run(['check'], path.join(dir, 'notes', '40_issues'));
 	check('--root が無ければ、作業フォルダから親をたどってプロジェクトを見つける', r.code === 0 && r.out.includes('課題 1 件'), r.out);
 }
@@ -534,7 +663,9 @@ console.log('--- 呼び方 ・ 出力');
 	check('--help の「やってはいけない書き方」は、「issue check が指摘する」と言い切らず、検査があるもの (警告) と無いもの (検査なし ・ 目安) を分ける', !flowText.includes('issue check が指摘する') && flowText.includes('issue check が警告') && flowText.includes('検査なし') && flowText.includes('目安'), flowText.slice(-700));
 	check('--help の使う流れが、archive の条件 (確認待ちが無い)・confirm を打つ引き金 (報告元が確かめて)・報告元がある課題の確認 ・ init の commit を教える', ['確認待ち', '報告元が確かめて', '済にする前に確認が要る', 'commit'].every((s) => flowText.includes(s)), flowText.slice(0, 900));
 	// 再レビュー: 二重書きの印を、検査なし (二重書きそのもの) と済の判定で止まる、に分ける。[済] [未] は止まらない。7 の行は括弧の補足を次の行へ
-	check('--help の「状態の語の二重」は、印を「二重書きの検査なし。済の判定で止まる」と分け、- [済] [未] は済として数え止まらないことを教える', flowText.includes('二重書きの検査なし。済の判定で止まる') && flowText.includes('- [済] [未]') && flowText.includes('済として数え'), flowText.slice(-900));
+	// i261212-01: 二重書き ・ 長い行 ・ ## やること は検査ができた。印は「issue check が警告 <code>」にする
+	check('--help の「状態の語の二重」は、印を「issue check が警告 todo-double。済の判定でも止まる」とし、- [済] [未] は済の判定では止まらないので警告で知らせることを教える', flowText.includes('issue check が警告 todo-double。済の判定でも止まる') && flowText.includes('- [済] [未]') && flowText.includes('済として数え止まらない') && !flowText.includes('二重書きの検査なし'), flowText.slice(-900));
+	check('--help の「やってはいけない書き方」が、長い行 (todo-long。--todo-max) ・ ## やること (form-todo-missing ・ form-order。--since) の検査も教える', ['todo-long', '--todo-max', 'form-todo-missing', 'form-order', '--since'].every((s) => flowText.includes(s)) && h.out.includes('issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]'), flowText.slice(-900));
 	check('--help の 7 の行は長くせず、括弧の補足を次の行 (2 段目と同じ字下げ) に置く', flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).every((l) => l.length <= 90 && !l.includes('報告元が確かめて')) && flowText.includes('\n                          (報告元が確かめて OK と返したら'), flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).join(' | ').slice(0, 300));
 	const bad = run(['frobnicate'], work);
 	check('誤りの出力には、使う流れも出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('使う流れ') && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));

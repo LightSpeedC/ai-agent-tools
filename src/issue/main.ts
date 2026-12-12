@@ -37,7 +37,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { Folders, checkProject, findProjectRoot, hasItems, type Finding, type Folder } from './check.ts';
+import { Folders, SincePattern, checkProject, findProjectRoot, hasItems, type Finding, type Folder } from './check.ts';
 import { renderHtml, writeIfChanged } from './render.ts';
 import {
 	Failure, StateOf, UsageError, archiveClosedBefore, archiveGroup, archiveOne, editTodo, initProject, listIssues, listTodos, newIssue, searchIssues, setConfirmed, setFields, setState, showIssue, unarchiveGroup,
@@ -72,18 +72,18 @@ const Flow = [
 	'  8. 片付ける             issue archive <グループ|番号>               (グループの全件が済で、確認待ち (confirmed が false) が無ければ、archived/ へ動かす。番号のときも同じ)',
 	'',
 	'やってはいけない書き方 (検査があるものは「issue check が警告」、無いものは「検査なし。目安」):',
-	'  ・ やることは短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (検査なし。目安)',
-	'  ・ 状態の語を二重に書かない。- [未] [未] 文 にしない ([未] [着手] [済] のどれか 1 つ。済の課題にこの形が残ると、未のやることとして数えて済にできない) (二重書きの検査なし。済の判定で止まる)',
-	'    - [済] [未] 文 (印に [未] を使い、行頭が [済]) は、済として数え、どこでも止まらない。気づけないので、書かない',
+	'  ・ やることは短い 1 行。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く (issue check が警告 todo-long。既定 200 字。--todo-max で変える)',
+	'  ・ 状態の語を二重に書かない。- [未] [未] 文 にしない ([未] [着手] [済] のどれか 1 つ。済の課題にこの形が残ると、未のやることとして数えて済にできない) (issue check が警告 todo-double。済の判定でも止まる)',
+	'    - [済] [未] 文 (印に [未] を使い、行頭が [済]) も二重書きで、todo-double が警告する。済の判定では済として数え止まらないので、気づけない。書かない',
 	'  ・ kind は小文字の英数字と - ・ _ だけ (例 fix ・ new)。日本語 (不具合 等) にしない (issue check が警告)',
-	'  ・ 本文に ## やること を書く (場所: ・ 影響: ・ 直し方: の段落だけにしない) (検査なし。目安)',
+	'  ・ 本文に ## やること を書く (場所: ・ 影響: ・ 直し方: の段落だけにしない。レビューの見出し (コード ・ 事後 等) より前に置く) (issue check が警告 form-todo-missing ・ form-order。--since <課題番号の頭> で、新しい課題だけに絞れる)',
 	'  ・ frontmatter の鍵の順は下の「課題ファイルの形」のとおり。手で書き換えて入れ替えない (issue check が警告)',
 	'  ・ 題の頭に「不具合:」を付けない (種別は kind で持つ) (検査なし。目安)',
 ].join('\n');
 
 const Usage = [
 	'使い方:',
-	'  issue check [--root <dir>] [--json]                   課題ファイルと project-uuid.txt を検査する',
+	'  issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]   課題ファイルと project-uuid.txt を検査する (書き方の警告 4 種 todo-long ・ todo-double ・ form-todo-missing ・ form-order は、1 ファイル 1 件で行番号を並べる。--todo-max は既定 200 字。--since i261208 は、この番号以上の課題だけを書き方の検査にかける。既定は全件)',
 	'  issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す。--root のフォルダが無ければ失敗で、何も作らない)',
 	'  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文>] [--root <dir>] [--json]   (--refs には chat の発言 #1923 ・ m261117-0c も並べられる。--root のフォルダが無ければ失敗で、何も作らない)',
 	'  issue show <id> [--root <dir>] [--json]               課題を 1 件読む',
@@ -93,7 +93,7 @@ const Usage = [
 	'                                                                 状態を変える (隣のフォルダへ動かす。着手にすると started を、済にすると closed を JST で書く) ・ 鍵を書く (値が空なら鍵を消す。note の複数行は | の塊で書く)',
 	'  issue stats [--since <yyyy-mm-dd>] [--until <yyyy-mm-dd>] [--root <dir>] [--json]   日別に 立てた ・ 着手にした ・ 済にした ・ 残り の数を出す (既定は、いちばん古い日付から今日まで)',
 	'  issue backfill-closed [--dry-run | --apply] [--skip-commit <hash,…>] [--root <dir>] [--json]   済 (done/ ・ archived/) で closed の無い課題に、git の履歴 (done/ ・ archived/ に現れた commit の日時、JST) から closed を書く (既定は --dry-run。一度に 10 件以上が現れた commit は、移行とみなして飛ばす。書いたあとに確かめ、だめなら戻す)',
-	'  issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n>] [--root <dir>] [--json]',
+	'  issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n>] [--root <dir>] [--json]   (--add: 事後のレビュー見出しがあるとき、作られる「やること」の見出しが form-order の警告になる)',
 	'  issue confirm <id> [--undo] [--root <dir>] [--json]            報告元の確認 (confirmed) を true にする (--undo で false)',
 	'  issue render [<id>…] [--state … | --all] [--group <g>] [--out <ファイル>] [--standalone] [--root <dir>] [--json]',
 	'                                                                 HTML を作る (開かない)。既定は notes/40_issues/_issues.html と _issues-archive.html の 2 枚',
@@ -208,9 +208,13 @@ function label(f: Finding): string {
 }
 
 function runCheck(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root'], flags: ['--json'], positionals: 0 });
+	const o = parseOptions(rest, { valued: ['--root', '--todo-max', '--since'], flags: ['--json'], positionals: 0 });
+	const todoMaxArg = o.values.get('--todo-max');
+	if (todoMaxArg !== undefined && !/^[1-9]\d*$/.test(todoMaxArg)) throw new UsageError(`--todo-max は 1 以上の整数 (字数): ${todoMaxArg}`);
+	const since = o.values.get('--since');
+	if (since !== undefined && !SincePattern.test(since)) throw new UsageError(`--since は課題番号の頭 (例 i261208 ・ i261208-0a): ${since}`);
 	const root = existingRoot(o);
-	const result = checkProject(root);
+	const result = checkProject(root, { todoMax: todoMaxArg === undefined ? undefined : Number(todoMaxArg), since });
 	const errors = result.findings.filter((f) => f.level === 'error').length;
 	const warnings = result.findings.length - errors;
 

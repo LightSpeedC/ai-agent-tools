@@ -144,7 +144,7 @@
 	<div class="inner">
 		<h1>課題ファイルの形と検査の仕様 (ai-agent-tools)</h1>
 		<p class="lead">課題管理ツール <code>issue</code> が読み ・ 検査する、課題ファイルと <code>project-uuid.txt</code> の形と、番号の予約。いまは、読み込み ・ <code>issue check</code> ・ <code>init</code> ・ <code>new</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>set</code> ・ <code>todo</code> ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> ・ <code>render</code> ・ <code>decide</code> ・ <code>choice</code> まで。</p>
-		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-03</p>
+		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-12</p>
 	</div>
 </div>
 
@@ -336,8 +336,11 @@ legacy_ids: :ai-agent-tools:171-A
 	<h1><code>issue check</code> の検査</h1>
 <pre><code class="language-shell">issue check                  # 作業フォルダから親をたどって、プロジェクトを探す
 issue check --root &lt;dir&gt;      # プロジェクトのフォルダを指す
-issue check --json           # 結果を JSON で出す</code></pre>
+issue check --json           # 結果を JSON で出す
+issue check --since i261208 --todo-max 150   # 書き方の警告 4 種を、新しい課題だけに ・ 字数の上限を変えて流す</code></pre>
 	<ul>
+		<li><strong><code>--todo-max &lt;字数&gt;</code></strong> (課題 i261212-01。決定 d2): やること 1 行の字数の上限。既定は 200。1 以上の整数だけ受け、0 ・ 負 ・ 小数 ・ 数字でない値は終了コード 5</li>
+		<li><strong><code>--since &lt;課題番号の頭&gt;</code></strong> (決定 d3 ・ d5): この番号以上の課題だけを、下の書き方の警告 4 種にかける。形は <code>i</code> + 日付 6 桁 (例 <code>i261208</code>) か、連番まで (<code>i261208-0a</code>。連番は 36 進数の順で、l は大文字の L)。ほかの形は終了コード 5。<strong>既定は無く、全件 (done/ ・ archived/ も) が対象</strong>。前からの検査 (kind の形 ・ 鍵の順 等) は、<code>--since</code> で絞らない</li>
 		<li><strong>プロジェクトの探し方</strong>: 作業フォルダから親へたどり、<code>notes/40_issues/items/</code> を持つ最初のフォルダ。<code>--root</code> があれば、そのフォルダを使う。見つからなければ終了コード 5</li>
 		<li><strong>読み取り専用</strong>。何も書き換えない。ほかのプロジェクトも読まない</li>
 		<li><strong>出力に絶対パスを出さない</strong>。ファイルはプロジェクトからの相対パス (<code>/</code> 区切り)</li>
@@ -380,6 +383,10 @@ issue check --json           # 結果を JSON で出す</code></pre>
 			<tr><td class="nowrap"><code>before-created</code></td><td>警告</td><td><code>started</code> ・ <code>closed</code> の日付が <code>created</code> より前 (同じ日は警告しない)</td></tr>
 			<tr><td class="nowrap"><code>key-order</code></td><td>警告</td><td>キーの順が、表の順と違う</td></tr>
 			<tr><td class="nowrap"><code>unknown-key</code></td><td>警告</td><td>知らないキーがある</td></tr>
+			<tr><td class="nowrap"><code>todo-long</code></td><td>警告</td><td>やることの行が <code>--todo-max</code> (既定 200) 字を超える (課題 i261212-01。決定 d2)。字数は、行の文 (<code>- [未]</code> の後ろ) をコードポイントで数える。全フォルダが対象。<strong>1 ファイル 1 件で、超えた行の行番号を並べる</strong> (決定 d7)</td></tr>
+			<tr><td class="nowrap"><code>todo-double</code></td><td>警告</td><td>やることの行の文の先頭に、さらに <code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> がある (<code>- [未] [未] 文</code> ・ <code>- [済] [未] 文</code>。決定 d1)。全フォルダが対象。1 ファイル 1 件で、行番号を並べる。文の途中にある語は見ない</td></tr>
+			<tr><td class="nowrap"><code>form-todo-missing</code></td><td>警告</td><td><code>## やること</code> の見出しが無い。<strong><code>todo/</code> ・ <code>doing/</code> の課題だけ</strong> (<code>done/</code> ・ <code>archived/</code> は除く。決定 d5)。見出しは、行頭の <code>## やること</code> で、後ろが行末 ・ 空白 ・ <code>(</code> のもの (<code>## やることの整理</code> ・ <code>### やること</code> は数えない)</td></tr>
+			<tr><td class="nowrap"><code>form-order</code></td><td>警告</td><td><code>## やること</code> が、事後のレビューの見出しより後ろにある (決定 d4=B ・ d6=A)。事後のレビューの見出し = 見出しに「レビュー」を含み、事前の語 (事前 ・ 設計 ・ 計画) を含まず、事後の語 (コード ・ 事後 ・ 再 ・ ソース ・ 実装後) を含む <code>## </code> の見出し。事後は先頭の 1 つを採る。<strong>事前レビューより後ろにあっても警告しない</strong> (ひな形の「やること → 事前レビュー」の文言は直さない)。どちらの語も含まない見出しは無視する。<code>## やること</code> が無ければ出さない (<code>form-todo-missing</code> だけ)</td></tr>
 			<tr><td class="nowrap"><code>refs</code></td><td>警告</td><td><code>refs</code> の参照先が見つからない (課題は 4 つのフォルダのどれか、計画 ・ 調査 ・ アイデアは <code>notes/</code> のファイル名の先頭)。<code>プロジェクト名:番号</code> の形は、外を読まないので確かめない。<code>#1923</code> ・ <code>m261117-0c</code> の形 (chat の発言) は、探す先が無いので確かめない</td></tr>
 			<tr><td class="nowrap"><code>slug-long</code></td><td>警告</td><td>件名が 30 文字を超える</td></tr>
 			<tr><td class="nowrap"><code>gitignore</code></td><td>警告</td><td><code>git check-ignore</code> で見て、<code>notes/40_issues/_issues.html</code> が Git の管理外になっていない (<code>.gitignore</code> に <code>_*</code> を足す)。git の管理の外 ・ git が無いときは、見られないので警告しない</td></tr>
@@ -387,6 +394,7 @@ issue check --json           # 結果を JSON で出す</code></pre>
 		</tbody>
 	</table>
 	</div>
+	<p><strong>書き方の警告 4 種 (<code>todo-long</code> ・ <code>todo-double</code> ・ <code>form-todo-missing</code> ・ <code>form-order</code>) の共通の決まり</strong> (課題 i261212-01)。すべて警告のみで、エラーにしない。コードフェンス (<code>```</code> ・ <code>~~~</code>) の中の見出しとやることの行は数えない。<code>--since</code> で絞れる (上の <code>--since</code>)。警告は 1 ファイル 1 件で、行番号を並べる (決定 d7)。<code>issue todo --add</code> は、事後のレビューの見出しがある課題では、やることをその後ろに作るので、<code>form-order</code> の警告になる (直し方は別に決める)。</p>
 	<p><strong>決定のファイル (<code>decisions/</code>) にも、同じ種別で次を見る</strong>。<code>name</code> (名前が <code>&lt;親の番号&gt;-d&lt;連番&gt;-&lt;件名&gt;.md</code> の形でない) ・ <code>place</code> (<code>decisions/</code> の下のフォルダに置いた) ・ <code>encoding</code> ・ <code>meta</code> ・ <code>key</code> (必須の 6 つ) ・ <code>value</code> (値の形 ・ id と名前の食い違い ・ <code>parent</code> が id の <code>-d</code> より前と違う ・ <code>decided</code> が実在しない日) ・ <code>chosen</code> (エラー。<code>chosen</code> の字の案の行が本文に無い) ・ <code>duplicate</code> (同じ id のファイルが複数。別の PC で同じ親へ同時に足したとき) ・ <code>refs</code> (警告。親 ・ <code>refs</code> ・ <code>replaces</code> の参照先が見つからない。決定の id は <code>decisions/</code> から、ほかは課題と同じく探す。別プロジェクトは確かめない) ・ <code>key-order</code> ・ <code>unknown-key</code> ・ <code>slug-long</code>。</p>
 </section>
 
