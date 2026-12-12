@@ -4,8 +4,9 @@ id: i261212-01
 title: issue check に課題の書き方の検査 (やること行の長さ・## やること 見出し・レビューの位置) を足す
 group: issue
 created: 2026-12-12
+closed: 2026-12-12 16:37
 from: file-manager
-confirmed: false
+confirmed: true
 refs: m261212-05
 ---
 
@@ -29,7 +30,7 @@ tools-review が課題と決定 d1〜d3 を読んだ結果。実装の前に利�
 - [済] 実装 (tools-w1 の worktree): 検査 4 種 (## やること 無し・やること行の長さ・状態の語の二重書き・## やること と レビュー見出しの順) を check.ts に warning で足す。先に試験を書き ❌Red を見る。--todo-max (既定 200) ・ --since。決定 d1〜d3
 - [済] 実装後、試験の前に tools-review にソースレビューを頼む
 - [済] 関係する試験を bun と node で流す (check の試験)
-- [未] TOOLS-USAGE と --help に追記し、file-manager に返信して確認を頼む (確認が取れるまで済にしない)
+- [済] TOOLS-USAGE と --help に追記し、file-manager に返信して確認を頼む (確認が取れるまで済にしない)
 - [済] 事前レビューの仮決め (❔ の分) を実装に反映し、既存試験の期待を洗った (中身は上の事前レビュー)
 - [済] ソースレビューの指摘 (tools-review): 仕様 notes/50_spec の反映 ・ 無関係な空白の戻し ・ help に todo --add の注意を w1 が直した
 - [済] 後で決める: issue todo --add が事後レビュー見出しの後ろに ## やること を作り form-order になる (直前に作る案。詳細は下のコードレビュー)
