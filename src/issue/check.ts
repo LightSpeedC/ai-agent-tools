@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { KeyOrder, States, isRealClosed, isRealDateTime, parsePairs, splitIssue } from './meta.ts';
+import { KeyOrder, isRealClosed, isRealDateTime, parsePairs, splitIssue } from './meta.ts';
 import { OldIdFileName, UuidFileName, mainFolderName } from './numbers.ts';
 import { fenceLines, scanTodos } from './todo.ts';
 
