@@ -1,0 +1,5 @@
+exit: 0
+--- stdout ---
+[{"id":"i261101-01","state":"未","folder":"todo","group":"fixture","title":"固定の課題","created":"2026-11-01","file":"notes/40_issues/items/todo/i261101-01-fixture.md","matches":[{"line":10,"text":"- [未] 確かめる"}]}]
+
+--- stderr ---

@@ -1,0 +1,15 @@
+exit: 0
+--- stdout ---
+i261101-01  未 (todo/)  notes/40_issues/items/todo/i261101-01-fixture.md
+---
+schema: 1
+id: i261101-01
+title: 固定の課題
+group: fixture
+created: 2026-11-01
+---
+
+## やること
+- [未] 確かめる
+
+--- stderr ---

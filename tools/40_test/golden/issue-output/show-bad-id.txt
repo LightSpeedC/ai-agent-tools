@@ -1,0 +1,38 @@
+exit: 5
+--- stdout ---
+
+--- stderr ---
+[NG] id の形が違う: i261101-0l (例: i261103-01)
+使い方:
+  issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]   課題ファイルと project-uuid.txt を検査する (書き方の警告 4 種 todo-long ・ todo-double ・ form-todo-missing ・ form-order は、1 ファイル 1 件で行番号を並べる。--todo-max は既定 200 字。--since i261208 は、この番号以上の課題だけを書き方の検査にかける。既定は全件)
+  issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す。--root のフォルダが無ければ失敗で、何も作らない)
+  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文>] [--root <dir>] [--json]   (--refs には chat の発言 #1923 ・ m261117-0c も並べられる。--root のフォルダが無ければ失敗で、何も作らない)
+  issue show <id> [--root <dir>] [--json]               課題を 1 件読む
+  issue list [--state 未,着手,済,archived | --all] [--group <g>] [--missing <鍵,…>] [--unconfirmed] [--root <dir>] [--json]   (--missing は version ・ released ・ kind ・ note のどれかを持たない課題。--unconfirmed は報告元の確認が false の課題で、済 ・ archived も含む)
+  issue search <語> [--regex] [--state 未,着手,済,archived | --all] [--group <g>] [--root <dir>] [--json]
+  issue set <id> [--state 未|着手|済 [--unconfirmed]] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>] [--root <dir>] [--json]
+                                                                 状態を変える (隣のフォルダへ動かす。着手にすると started を、済にすると closed を JST で書く) ・ 鍵を書く (値が空なら鍵を消す。note の複数行は | の塊で書く)
+  issue stats [--since <yyyy-mm-dd>] [--until <yyyy-mm-dd>] [--root <dir>] [--json]   日別に 立てた ・ 着手にした ・ 済にした ・ 残り の数を出す (既定は、いちばん古い日付から今日まで)
+  issue backfill-closed [--dry-run | --apply] [--skip-commit <hash,…>] [--root <dir>] [--json]   済 (done/ ・ archived/) で closed の無い課題に、git の履歴 (done/ ・ archived/ に現れた commit の日時、JST) から closed を書く (既定は --dry-run。一度に 10 件以上が現れた commit は、移行とみなして飛ばす。書いたあとに確かめ、だめなら戻す)
+  issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n>] [--root <dir>] [--json]   (--add: やることの行が無ければ、空の見出しの下か、事後のレビュー見出しの直前 (無ければ末尾) に作る)
+  issue confirm <id> [--undo] [--root <dir>] [--json]            報告元の確認 (confirmed) を true にする (--undo で false)
+  issue render [<id>…] [--state … | --all] [--group <g>] [--out <ファイル>] [--standalone] [--root <dir>] [--json]
+                                                                 HTML を作る (開かない)。既定は notes/40_issues/_issues.html と _issues-archive.html の 2 枚
+  issue view [--state … | --all] [--group <g>] [--root <dir>] [--json]
+                                                                 _issues.html を作り直して、既定のアプリで開く
+  issue archive <group|番号> [--root <dir>] [--json]             グループの全件が済なら、archived/ へ動かす。番号なら済の課題 1 件だけを動かす
+  issue archive --closed-before <yyyy-mm-dd> [--dry-run] [--root <dir>] [--json]   済にした日 (closed。無ければ立てた日) がその日より前の済の課題を、グループを問わずまとめて動かす
+  issue unarchive <group> [--root <dir>] [--json]                archived/ のグループを、done/ へ戻す
+  issue decide new --parent <番号> --title <問い> --option <文> [--option <文> …] --chosen <A|B|…|A,C>
+                  [--status 決めた|仮に決めた|答え待ち] [--slug <件名>] [--refs <番号,…>] [--replaces <id,…>] [--legacy <:名前:旧番号,…>] [--body <本文>] [--root <dir>] [--json]
+                                                                 決定を decisions/ に記録する (id は <親>-d<連番>)
+  issue decide set <id> [--status 決めた|仮に決めた|答え待ち] [--chosen <字>] [--root <dir>] [--json]
+                                                                 決定の状態と選んだ字を変える (決めた日は今日になる)
+  issue decide list [--parent <番号>] [--root <dir>] [--json]    決定の一覧
+  issue decide show <id> [--root <dir>] [--json]                 決定を 1 件読む
+  issue decide migrate [--dry-run [--recheck] | --apply | --undo] [--pending <旧番号,…>] [--provisional <旧番号,…>] [--root <dir>] [--json]
+                                                                 資料と課題の過去の決定 (96-A 等) を decisions/ へ移す (既定は --dry-run。--apply は書いたあとに確かめ、だめなら戻す)
+  issue choice next [--root <dir>] [--json]                      選択肢の通し番号を 1 つ予約して出す (worktree の間でも重ならない)
+  issue migrate [--dry-run | --apply] [--root <dir>] [--json]    旧 issues.html の課題を読み、移す計画を出す (既定は --dry-run。--apply で items/ へ書く。すでにある番号は飛ばす。旧の記録が食い違うものは、--state-override で状態を決めるまで書かない)
+
+(課題ファイルの形は issue --help)

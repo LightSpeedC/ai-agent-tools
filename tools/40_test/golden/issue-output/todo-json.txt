@@ -1,0 +1,5 @@
+exit: 0
+--- stdout ---
+{"id":"i261101-01","todos":[{"n":1,"state":"未","text":"確かめる"}]}
+
+--- stderr ---

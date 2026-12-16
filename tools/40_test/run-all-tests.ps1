@@ -102,6 +102,8 @@ $Suites = @(
 	@{ Name = 'issue (render)'; Script = 'run-issue-render-tests.ts' },
 	# 課題管理ツール issue のフェーズ 3b: view (開く) ・ 更新の操作の最後の自動の作り直し ・ check の .gitignore の検査
 	@{ Name = 'issue (view)'; Script = 'run-issue-view-tests.ts' },
+	# 課題 i261216-01: src/issue/main.ts を分ける前後で、--help・代表コマンドの出力・誤り時の stderr と終了コードが変わらないことを見る
+	@{ Name = 'issue (出力の固定)'; Script = 'run-issue-output-tests.ts' },
 	# 課題管理ツール issue の移行 (p261106-01 のフェーズ 1): 旧 HTML の読み取りと migrate --dry-run
 	@{ Name = 'issue (migrate)'; Script = 'run-issue-migrate-tests.ts' },
 	# 課題管理ツール issue の決定の記録 (p261108-01): decide new ・ list ・ show と、check の decisions/ の検査
