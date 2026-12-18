@@ -1,0 +1,261 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>office コマンド計画 (ai-agent-tools)</title>
+<style>
+	:root{
+		--navy1:#12224d; --navy2:#2f5fbf;
+		--ink:#1c2330; --ink-soft:#4a5568; --line:#d9dfe8; --code-bg:#f4f6fa;
+		--link:#1a4fa0;
+		--accent:#12224d; --accent2:#2f5fbf; --soft:#f2f5fb;
+	}
+	/* 章のアクセント色（5 章 / 色相 280 → 0 を 70 度刻み） */
+	.ch01{ --accent:hsl(280,78%,25%); --accent2:hsl(280,58%,55%); --soft:hsl(280,28%,95%); }
+	.ch02{ --accent:hsl(210,78%,25%); --accent2:hsl(210,58%,55%); --soft:hsl(210,28%,95%); }
+	.ch03{ --accent:hsl(140,78%,25%); --accent2:hsl(140,58%,55%); --soft:hsl(140,28%,95%); }
+	.ch04{ --accent:hsl(70,78%,25%); --accent2:hsl(70,58%,55%); --soft:hsl(70,28%,95%); }
+	.ch05{ --accent:hsl(0,78%,25%); --accent2:hsl(0,58%,55%); --soft:hsl(0,28%,95%); }
+
+	*{ box-sizing:border-box; }
+	body{
+		margin:0; background:#fff; color:var(--ink,#1c2330);
+		font-family:"Segoe UI","Yu Gothic UI",Meiryo,sans-serif;
+		font-size:15.5px; line-height:1.85;
+	}
+
+	.titlebar{
+		background:#12224d;
+		background:linear-gradient(135deg,var(--navy1,#12224d),var(--navy2,#2f5fbf));
+		color:#fff; padding:34px 30px 30px;
+	}
+	.titlebar .inner{ max-width:1600px; margin:0 auto; }
+	.titlebar h1{ font-size:1.95em; margin:0 0 8px; }
+	.titlebar .lead{ margin:0 0 10px; font-size:.98em; color:#dce6fb; background:transparent; }
+	.titlebar .date{ margin:0; font-size:.88em; color:#c6d5f5; background:transparent; }
+	.titlebar code{ background:rgba(255,255,255,.16); color:#fff; border:none; }
+
+	.wrap{ max-width:1600px; margin:0 auto; padding:0 30px; }
+	.wrap a{ color:var(--link,#1a4fa0); background:transparent; }
+	.backlink{ margin:18px 0 0; font-size:.94em; }
+
+	section{
+		background:#f2f5fb;
+		background:linear-gradient(180deg,var(--soft,#f2f5fb),#fff);
+		color:var(--ink,#1c2330);
+		border:1px solid var(--line,#d9dfe8); border-radius:10px;
+		padding:4px 26px 26px; margin:34px 0;
+	}
+	section h1{
+		background:#12224d;
+		background:linear-gradient(100deg,var(--accent,#12224d),var(--accent2,#2f5fbf));
+		color:#fff; padding:14px 20px; margin:26px 0 20px;
+		border-radius:8px; font-size:1.35em;
+		box-shadow:0 3px 10px rgba(0,0,0,.18);
+	}
+	section h1 code{ background:rgba(255,255,255,.16); color:#fff; border:none; }
+	h2{
+		border-left:6px solid var(--accent,#12224d);
+		background:#f2f5fb;
+		background:linear-gradient(90deg,var(--soft,#f2f5fb),#fff);
+		color:var(--accent,#12224d);
+		padding:6px 12px; margin:30px 0 12px; font-size:1.16em;
+	}
+	p{ margin:12px 0; }
+	ul,ol{ margin:12px 0; padding-left:1.6em; }
+	li{ margin:5px 0; }
+
+	code{
+		background:#f4f6fa;
+		background:var(--code-bg,#f4f6fa); color:#17335f;
+		border:1px solid var(--line,#d9dfe8);
+		padding:1px 5px; border-radius:4px; font-size:.93em;
+		font-family:Consolas,"Courier New",monospace;
+	}
+	pre{
+		background:#f4f6fa;
+		background:var(--code-bg,#f4f6fa); color:#17335f;
+		border:1px solid var(--line,#d9dfe8);
+		border-left:5px solid var(--accent2,#2f5fbf);
+		padding:13px 16px; overflow-x:auto; font-size:.93em; line-height:1.6;
+		font-family:Consolas,"Courier New",monospace;
+	}
+	pre code{ background:transparent; border:none; padding:0; }
+
+	.tablewrap{ overflow-x:auto; margin:14px 0; }
+	table{
+		border-collapse:collapse; width:100%; font-size:.94em;
+		border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.08);
+	}
+	th{
+		background:#12224d;
+		background:linear-gradient(100deg,var(--accent,#12224d),var(--accent2,#2f5fbf));
+		color:#fff; text-align:left; padding:9px 12px; white-space:nowrap;
+	}
+	td{ padding:9px 12px; border-bottom:1px solid var(--line,#d9dfe8); vertical-align:top; }
+	tr:nth-child(even) td{ background:#fafbfe; color:var(--ink,#1c2330); }
+	td.nowrap{ white-space:nowrap; }
+
+	.toc{ margin:26px 0 6px; }
+	.toc ol{
+		list-style:none; display:flex; flex-wrap:wrap; gap:8px;
+		padding:0; margin:0; counter-reset:toc;
+	}
+	.toc ol li{ counter-increment:toc; }
+	.toc ol a{
+		display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+		overflow:hidden; text-overflow:ellipsis; white-space:normal;
+		width:310px; max-width:100%;
+		background:#12224d;
+		background:linear-gradient(100deg,var(--accent,#12224d),var(--accent2,#2f5fbf));
+		color:#fff; text-decoration:none; padding:9px 13px;
+		border-radius:6px; font-size:.95em; line-height:1.45;
+		font-weight:700;
+	}
+	.toc ol a::before{ content:counter(toc) ". "; font-weight:700; }
+
+	footer{
+		max-width:1600px; margin:0 auto; padding:18px 30px 30px;
+		border-top:1px solid var(--line,#d9dfe8);
+		background:#fff; color:var(--ink-soft,#4a5568); font-size:.94em;
+	}
+	footer a{ color:var(--link,#1a4fa0); background:transparent; }
+	.wrap a.home, footer a.home{
+		display:inline-block; vertical-align:middle; line-height:1; text-decoration:none;
+		background:#12224d;
+		background:linear-gradient(100deg,var(--navy1,#12224d),var(--navy2,#2f5fbf));
+		color:#fff; padding:3px 9px; border-radius:6px;
+	}
+	a.home svg{ display:block; }
+﻿</style>
+</head>
+<body>
+
+<div class="titlebar">
+	<div class="inner">
+		<h1>office コマンド計画 (ai-agent-tools)</h1>
+		<p class="lead">Word ・ Excel ・ PowerPoint ・ PDF の文字を UTF-8 で標準出力へ出す、Rust 製の共有 CLI <code>office</code>。課題 i261218-01。実装は済んでおり、この計画は決めたこと ・ 仕様 ・ 試験 ・ 弱点 ・ 後続をまとめる。</p>
+		<p class="date">📅 作成: 2026-12-18 / 更新: 2026-12-18</p>
+	</div>
+</div>
+
+<div class="wrap">
+
+<p class="backlink"><a class="home" href="../../README.html" aria-label="戻る" title="README へ戻る"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v7h4v-4h2v4h4V7h2z"/></svg></a></p>
+
+<p><strong>対象 ・ 入力 ・ 出力</strong>: 対象は、このプロジェクトに足した <code>src/office-rs/</code>、入口 <code>bin/office</code> ・ <code>bin/office.cmd</code>、ビルド <code>tools/20_build/build-office-rs.cmd</code>、試験 <code>tools/40_test/run-office-tests.ts</code> と試料 <code>tools/40_test/fixtures/office/</code>、TOOLS-USAGE の章 18。入力は Office 文書 ・ PDF のパス。出力は、標準出力の UTF-8 の文字と、標準エラー出力の理由。</p>
+
+<div class="toc">
+	<h2>目次</h2>
+	<ol>
+		<li class="ch01"><a href="#ch01">決めたこと</a></li>
+		<li class="ch02"><a href="#ch02">仕様</a></li>
+		<li class="ch03"><a href="#ch03">試験</a></li>
+		<li class="ch04"><a href="#ch04">レビューと弱点</a></li>
+		<li class="ch05"><a href="#ch05">後続</a></li>
+	</ol>
+</div>
+
+<section class="ch01" id="ch01">
+	<h1>決めたこと</h1>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>番号</th><th>問い</th><th>選んだ案</th></tr></thead>
+		<tbody>
+			<tr><td class="nowrap">1</td><td>対応する形式</td><td>docx ・ xlsx ・ pptx ・ pdf と、旧形式の doc ・ xls ・ ppt (利用者 12/18)。OpenDocument は対象外。<strong>doc は、実測していない</strong> (xls ・ ppt と同じ部品で読む見込み。「レビューと弱点」)</td></tr>
+			<tr><td class="nowrap">2</td><td>実装言語</td><td>Rust (利用者 12/18)。置き場は、既存の Rust 版 (<code>src/psh-rs</code> ・ <code>src/ui-lock-rs</code>) に倣って <code>src/office-rs</code> (利用者 12/18「進めて (office-rs で)」。名前の末尾の <code>-rs</code> は、TypeScript 版を持たない道具でも付ける)。TypeScript 版は作らない</td></tr>
+			<tr><td class="nowrap">3</td><td>旧形式の読み方</td><td>A 案 (利用者 12/18): IFilter を先に試し、読めなければ COM に落とす。実測で IFilter だけで足りたため、COM に落とす道は作っていない</td></tr>
+			<tr><td class="nowrap">4</td><td>新しい形式の読み方</td><td>docx ・ xlsx ・ pptx も IFilter。file-manager の zip + XML の読み方は流用しなかった (セルの番地 ・ 表の形が要るときの後続)。file-manager は読むだけで、書き換えていない</td></tr>
+			<tr><td class="nowrap">5</td><td>pdf の読み方</td><td><code>pdftotext -enc UTF-8</code> を呼ぶ。<code>Windows.Data.Pdf</code> は IFilter ではなく (LoadIFilter が <code>E_NOINTERFACE</code>)、文字取りに使えない。pdftotext が無い PC では理由を返す</td></tr>
+			<tr><td class="nowrap">6</td><td><code>text</code> との関係</td><td>別コマンド <code>office</code>。<code>text</code> は SJIS ・ UTF-16 のテキスト用で、実装言語 (TypeScript) も依存も違う</td></tr>
+			<tr><td class="nowrap">7</td><td>IFilter の初期化の旗</td><td>0。旧形式は、正規化の旗 (CANON_PARAGRAPHS=1 ・ CANON_HYPHENS=2 ・ CANON_SPACES=4) を 1 つでも付けると、チャンクが 0 で何も取れない (実測)</td></tr>
+			<tr><td class="nowrap">8</td><td>固まる ・ 落ちる IFilter への備え</td><td>1 ファイルごとに、自分自身を <code>--one</code> の子プロセスとして起こして読み、時間の上限 (<code>--timeout</code>、既定 60 秒) で子ごと止める (ソースレビューの ⚠️2 ・ ⚠️3 を受けて、スレッドから子プロセスに替えた)</td></tr>
+			<tr><td class="nowrap">9</td><td>計画書を先に立てるか</td><td>立てなかった。利用者が「止まらずに推奨案で最後まで」と指示した (12/18) ため。この計画書は、その後に利用者の「計画を作って」で作った</td></tr>
+		</tbody>
+	</table>
+	</div>
+</section>
+
+<section class="ch02" id="ch02">
+	<h1>仕様</h1>
+	<p>使い方の本体は TOOLS-USAGE の章 18。ここには、決めた動きだけを書く。</p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>項目</th><th>動き</th></tr></thead>
+		<tbody>
+			<tr><td class="nowrap">呼び方</td><td><code>office [--timeout 秒] [--] &lt;ファイル&gt;...</code>。読む前に、相対パスを絶対パスに直す。<code>--</code> 以降は、<code>--</code> で始まる名前もファイルとして扱う。<code>--one &lt;パス&gt;</code> は、親が子を起こすための内部用で、ヘルプには出さない。拡張子の判定は、大小を区別しない</td></tr>
+			<tr><td class="nowrap">出力</td><td>UTF-8 の平文。改行は LF だけ (CR を含まない)、末尾は改行。ファイルが 2 つ以上のときは、各ファイルの前に「=== パス ===」の行 (パスは引数のまま。読めなかったファイルには見出しも出ない。途中までのファイルは見出しつき)。チャンク (段落 ・ セル ・ スライドの項目) の区切りは改行</td></tr>
+			<tr><td class="nowrap">IFilter の形式</td><td>doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか、pdf 以外すべて。子プロセスが <code>LoadIFilter</code> で開き、<code>Init(0)</code> → <code>GetChunk</code> / <code>GetText</code> で文字を取る。窓は出ない</td></tr>
+			<tr><td class="nowrap">pdf</td><td><code>pdftotext -enc UTF-8 &lt;パス&gt; -</code> を子プロセスで呼ぶ。<code>-enc UTF-8</code> を付けないと日本語が落ちる (この PC の xpdf 4.00 で実測)</td></tr>
+			<tr><td class="nowrap">終了コード</td><td>0 全部読めた / 1 読めないもの ・ 途中までのものがあった (ほかのファイルは読む。理由は標準エラー出力) / 2 使い方の誤り。子 → 親の内部の約束として、途中までの読みは 4</td></tr>
+			<tr><td class="nowrap">途中までの読み</td><td>GetChunk ・ GetText の失敗、IFilter が進まない (0 文字の読みが 1000 回を超えて続く)、文字数の上限 (32M 単位)、取れた文字が 0 (空の文書。パスワード付きもこうなる見込みだが、<strong>パスワード付きは未実測</strong>)。どれも、取れた分は出し、理由を標準エラーへ出して終了コード 1</td></tr>
+			<tr><td class="nowrap">理由の出し方</td><td>HRESULT を 16 進で添える。ファイルが無い ・ フォルダ ・ 調べられない、は分ける。pdftotext は、無い (NotFound) ・ 時間切れ ・ 起動できない ・ 読めなかった (標準エラーの先頭行を添える) を分ける</td></tr>
+			<tr><td class="nowrap">出力先が閉じたとき</td><td><code>office a.docx | head</code> のような BrokenPipe は静かに終える (0)。それ以外の書き込みの失敗は 1</td></tr>
+			<tr><td class="nowrap">上限</td><td>子の標準出力は 192 MB まで、標準エラーは 64 KB まで受ける。超えても警告は出ず、子が書き込みで詰まって時間切れになる。IFilter の出力 (上限 32M 単位) は届かない。届くのは pdftotext の巨大な出力のときだけで、超えたら警告にするのは後続</td></tr>
+			<tr><td class="nowrap">試験用の切り替え</td><td>環境変数 <code>OFFICE_TEST_HANG</code> があると、子が止まったままになる (<code>--timeout</code> の試験用。本番の動きは変えない)</td></tr>
+		</tbody>
+	</table>
+	</div>
+</section>
+
+<section class="ch03" id="ch03">
+	<h1>試験</h1>
+	<p><code>tools/40_test/run-office-tests.ts</code>。bun ・ node のどちらでも流れ、全件ランチャ (<code>run-all-tests.ps1</code>) に <code>office</code> として入っている。exe は <code>OFFICE_TEST_TARGET</code> で差し替えられる。試料は Office の COM で作った 5 つ (xls ・ xlsx ・ ppt ・ pptx ・ pdf)。本文は「テスト本文 こんにちは世界 ABC123」。</p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>守る動き</th><th>試験</th></tr></thead>
+		<tbody>
+			<tr><td>各形式で、日本語と英数字が化けずに出る</td><td>5 形式 × (終了コード 0 ・ 日本語 ・ 英数字)。xls のシート名と数値 ・ ppt の見出しの語</td></tr>
+			<tr><td>旧形式は旗 0 のときだけ読める</td><td><code>INIT_FLAGS</code> を 4 にして xls ・ ppt の項目 (6 件) が ❌Red になることを見てから、0 に戻した (手で確かめた。恒久の試験ではなく、上の「各形式」の試験がこの動きを守る)</td></tr>
+			<tr><td>複数ファイルの見出し</td><td>先頭が 1 つ目の見出し、2 つ目の見出しの前は改行、1 ファイルのときは出さない</td></tr>
+			<tr><td>読めないものが混じる</td><td>無いファイル ・ 壊れた xlsx ・ 空のファイル ・ フォルダ ・ 壊れた pdf で終了コード 1 と理由。ほかのファイルは読む</td></tr>
+			<tr><td>出力の形</td><td>CR を含まない ・ 末尾が改行</td></tr>
+			<tr><td>引数</td><td>引数なし ・ 知らないオプション ・ <code>--timeout</code> の 0 ・ 数字でない ・ 値が無い、は終了コード 2。<code>--help</code>。相対パス ・ 空白を含む名前 ・ <code>--</code> で始まる名前 (<code>--</code> の後ろだけ)</td></tr>
+			<tr><td>固まった読み</td><td><code>OFFICE_TEST_HANG</code> + <code>--timeout 1</code> で、終了コード 1、理由に「応えない」、20 秒未満で打ち切る</td></tr>
+			<tr><td>pdftotext が無い</td><td>PATH を空にして、理由を返し、ほかの形式は読める</td></tr>
+		</tbody>
+	</table>
+	</div>
+	<p>結果は 50 件 OK / 0 NG (12/18、bun ・ node のどちらで流しても同じ)。試験は実装のあとに書いた。旗の試験だけ、実装を壊して ❌Red を見た。1 本ごとに <code>spawnSync</code> の上限 (90 秒) を付け、一時フォルダは <code>finally</code> で消す。</p>
+</section>
+
+<section class="ch04" id="ch04">
+	<h1>レビューと弱点</h1>
+	<p>ソースレビューは、tools-review の子セッションが無かったため、読むだけのサブエージェントに頼んだ。強く疑える 8 件と推測 8 件の 1 件ずつの対応は、課題 i261218-01 の「ソースレビューの対応」に書いてある。主な直しは、子プロセス方式 ・ 途中までの読みの警告 ・ 出力エラーの扱い ・ 理由の細分化 ・ <code>--</code> の終端子 ・ 試験の補強。</p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>弱点</th><th>扱い</th></tr></thead>
+		<tbody>
+			<tr><td><strong>doc は実測していない</strong>。Word の COM が <code>SaveAs2</code> で止まり、試料を作れなかった (原因不明。Excel と PowerPoint は保存できた)</td><td>xls ・ ppt と同じ <code>OffFilt.dll</code> で読む見込み。手元の doc で確かめる (後続)</td></tr>
+			<tr><td>pdf は pdftotext が PATH に要る。日本語の縦書き ・ 画像だけの pdf は取れない</td><td>無い PC では理由を返す。OCR は対象外</td></tr>
+			<tr><td>IFilter の平文は、Excel のセルの番地 ・ 表の形 ・ 書式を含まない (xls の数値は <code>12345.00</code> と書式付きで出る)</td><td>構造が要る場面が出たら、OOXML を自前で読む道 (後続)</td></tr>
+			<tr><td>拡張子が未知のファイルも IFilter に回す。バイナリが出る可能性がある</td><td>許可リストか警告かを後続で決める (ソースレビューの ❔G)</td></tr>
+			<tr><td>制御文字 (セルの終端 0x07 等) と連続する空行が、出力に残るかもしれない</td><td>必要になったら整える (❔F)</td></tr>
+			<tr><td>試験は、exe が古い (ビルド漏れ) ことを検出できない</td><td>試験の前に <code>build-office-rs.cmd</code> を流す運用</td></tr>
+			<tr><td>STA で登録された IFilter は、MTA の子では開けない可能性がある</td><td>Office のフィルタでは問題が出ていない。Office 以外の拡張子を扱うときに検討する (❔B)</td></tr>
+		</tbody>
+	</table>
+	</div>
+</section>
+
+<section class="ch05" id="ch05">
+	<h1>後続</h1>
+	<ol>
+		<li><strong>doc の実測</strong>: 手元の doc で、IFilter が文字を返すかを確かめ、試料と試験を足す。</li>
+		<li><strong>COM に落とす道</strong>: IFilter が応えない形式が出たとき。Word の COM が止まる原因の調査を含む。</li>
+		<li><strong>OOXML の構造 (セルの番地 ・ 表の形)</strong>: file-manager の <code>office.rs</code> (zip + XML) の流用を、利用者に確かめてから検討する。</li>
+		<li><strong>file-manager への連絡</strong>: <code>src/fs/ifilter.rs</code> の初期化の旗が、この PC の実測で xls ・ ppt を取れなくする旗を含む。中身の検索で xls ・ ppt が読めているかの確認を、chat で頼んだ (12/18 22:04、m261218-04)。返信を待つ。</li>
+		<li><strong>未知の拡張子の扱い</strong>: 許可リストか、警告か。</li>
+	</ol>
+</section>
+
+</div>
+
+<footer>
+	<a class="home" href="../../README.html" aria-label="戻る" title="README へ戻る"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v7h4v-4h2v4h4V7h2z"/></svg></a>
+</footer>
+
+</body>
+</html>
