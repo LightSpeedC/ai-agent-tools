@@ -65,7 +65,8 @@ const Cases: Case[] = [
 	{ name: 'archive-id-0l', args: (p) => ['archive', 'i261101-0l', '--root', p] },
 	{ name: 'todo-json', args: (p) => ['todo', 'i261101-01', '--root', p, '--json'] },
 	{ name: 'search-json', args: (p) => ['search', '確かめ', '--root', p, '--json'] },
-	{ name: 'stats-json', args: (p) => ['stats', '--root', p, '--json'] },
+	// until を固定する。既定は実行日で、golden が実行日の入った出力になり、日が変わると落ちた (i261218-02)
+	{ name: 'stats-json', args: (p) => ['stats', '--root', p, '--until', '2026-12-16', '--json'] },
 	{ name: 'decide-list-json', args: (p) => ['decide', 'list', '--root', p, '--json'] },
 	{ name: 'bad-new-no-group', args: (p) => ['new', '--title', 'x', '--root', p], exit5: true },
 	{ name: 'bad-unknown-command', args: () => ['no-such-command'], exit5: true },
