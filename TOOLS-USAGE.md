@@ -2,7 +2,7 @@
 
 HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。
 
-> 📅 作成: 2026-09-04 / 更新: 2026-12-12
+> 📅 作成: 2026-09-04 / 更新: 2026-12-18
 
 [^^](README.md) ／ [タグ対応仕様](notes/10_plan/html2md-tag-spec.md) ／ [クラス名の取り決め](notes/90_rules/html-class-rules.md)
 
@@ -25,6 +25,7 @@ HTML と Markdown、文字コード、公開前の検査。自プロジェクト
 15. [課題を管理する (issue)](#15-課題を管理する-issue)
 16. [画面を使う作業を 1 つずつにする（ui-lock）](#16-画面を使う作業を-1-つずつにするui-lock)
 17. [試験の前にアプリを止める（prepare-test）](#17-試験の前にアプリを止めるprepare-test)
+18. [Office 文書と PDF を読む（office）](#18-office-文書と-pdf-を読むoffice)
 
 ## 1. 使えるコマンド
 
@@ -42,6 +43,7 @@ HTML と Markdown、文字コード、公開前の検査。自プロジェクト
 | `psls` | プロセス一覧をツリー表示する。物理メモリ使用量・キーワード絞り込み付き（「プロセス一覧を見る（psls）」） |
 | `ui-lock` | 画面 ・ マウス ・ キーを使う作業を、全プロジェクトで 1 つずつにする（「画面を使う作業を 1 つずつにする（ui-lock）」） |
 | `prepare-test` | 試験の前に、許可リスト (`etc/prepare-test.ini`) にある**アプリを止めて 0 個にする**（「試験の前にアプリを止める（prepare-test）」） |
+| `office` | Word ・ Excel ・ PowerPoint ・ PDF の**文字を UTF-8 で出す**（「Office 文書と PDF を読む（office）」） |
 | `spawn-server` | HTTP で受けたコマンドを、同じユーザーのまま**新しい窓で起動する**（「HTTP で受けたコマンドを新しい窓で起動する（spawn-server）」） |
 | `transcribe` | 音声を whisper.cpp で**書き起こす**。複数の音声を 1 回の起動でまとめて処理する（「音声を書き起こす（transcribe）」） |
 | `convert-audio` | 音声の形式を ffmpeg で**変える**（WAV を mp3 にする等）（「音声の形式を変える（convert-audio）」） |
@@ -1058,5 +1060,26 @@ prepare-test fm.exe --json      # 結果を JSON で出す ({"ok":…,"results":
 
 > [!WARNING]
 > <strong>許可リストは、この道具が信頼する設定。</strong>子のセッションが `etc/prepare-test.ini` を書き換えれば、許可を広げて、好きな exe を止められる (利用者の決定で、書き換えを防ぐ仕組みは作っていない)。止めると、その exe で作業中の内容は失われる。
+
+## 18. Office 文書と PDF を読む（office）
+
+<strong>Word ・ Excel ・ PowerPoint ・ PDF の文字を、UTF-8 で標準出力へ出す。</strong>AI が文書を読むための道具で、`text` と同じく、読むだけ。実装は Rust だけ (TypeScript 版は無い)。exe は `tools/20_build/build-office-rs.cmd` で作る (git には含めない)。課題は i261218-01。
+
+```shell
+office 資料.docx                      # 文字を出す
+office a.xls b.pptx --timeout 30      # 2 つ以上のときは、各ファイルの前に「=== パス ===」の行を出す
+```
+
+| 形式 | 読み方 |
+|---|---|
+| doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか | Windows の **IFilter** (`LoadIFilter`)。Office が入っていなくても、旧形式は Windows 標準の部品で読める。窓は出ない。IFilter が応えないときのために、読みは別のスレッドで行い、`--timeout` (既定 60 秒) を過ぎたら、その理由を返す |
+| pdf | `pdftotext -enc UTF-8` を呼ぶ。**PATH に pdftotext が要る**。無ければ、その理由を返す (`-enc UTF-8` を付けないと日本語が落ちる) |
+
+**終了コードは 0 ・ 1 ・ 2**。0 は全部読めた。1 は読めないものがあった (ほかのファイルは読み、理由は標準エラー出力へ出す)。2 は使い方の誤り。
+
+出てくる文字は、IFilter が返す順の平文で、Excel のセルの番地 ・ 表の形 ・ 書式は含まない (xls は数値が `12345.00` のように書式付きで出る)。パスワード付き ・ 壊れたファイルは、落ちずに理由を返す。
+
+> [!WARNING]
+> **旧形式 (xls ・ ppt) は、IFilter の初期化の旗に正規化の旗 (CANON_PARAGRAPHS ・ CANON_HYPHENS ・ CANON_SPACES) を 1 つでも付けると、何も取れない** (実測。この道具は旗を 0 にしている)。IFilter を自分で呼ぶ道具は、この点に注意する。
 
 [^^](README.md)

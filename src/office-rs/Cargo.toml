@@ -1,0 +1,28 @@
+[package]
+name = "office"
+version = "0.1.0"
+edition = "2021"
+description = "Word・Excel・PowerPoint・PDF の文字を UTF-8 で標準出力へ出す (課題 i261218-01)"
+publish = false
+
+[[bin]]
+name = "office"
+path = "src/main.rs"
+
+[dependencies.windows]
+# IFilter (LoadIFilter) を呼ぶ。file-manager の src/fs/ifilter.rs と同じ道具立て
+version = "0.62"
+features = [
+	"Win32_Foundation",
+	"Win32_Storage_IndexServer",
+	"Win32_System_Com",
+	# STAT_CHUNK と IFilter の各メソッドは、この feature の下にある
+	"Win32_System_Com_StructuredStorage",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

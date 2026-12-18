@@ -1,0 +1,12 @@
+#!/bin/sh
+# office: Word・Excel・PowerPoint・PDF の文字を UTF-8 で出す (課題 i261218-01)。
+# Rust 版 (src/office-rs/target/release/office.exe) だけ。exe は tools/20_build/build-office-rs.cmd で作る。git には含めない。
+dir=$(dirname "$0")
+
+if [ -f "$dir/../src/office-rs/target/release/office.exe" ]; then
+	exec "$dir/../src/office-rs/target/release/office.exe" "$@"
+	exit $?
+fi
+
+echo "[NG] office.exe がありません。tools/20_build/build-office-rs.cmd で作ってください" >&2
+exit 2

@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-12</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-18</p>
 	</div>
 </div>
 
@@ -205,6 +205,7 @@
 		<li class="ch15"><a href="#ch15">課題を管理する (issue)</a></li>
 		<li class="ch16"><a href="#ch16">画面を使う作業を 1 つずつにする（ui-lock）</a></li>
 		<li class="ch17"><a href="#ch17">試験の前にアプリを止める（prepare-test）</a></li>
+		<li class="ch18"><a href="#ch18">Office 文書と PDF を読む（office）</a></li>
 	</ol>
 </div>
 
@@ -227,6 +228,7 @@
 			<tr><td class="nowrap"><code>psls</code></td><td>プロセス一覧をツリー表示する。物理メモリ使用量・キーワード絞り込み付き（「プロセス一覧を見る（psls）」）</td></tr>
 			<tr><td class="nowrap"><code>ui-lock</code></td><td>画面 ・ マウス ・ キーを使う作業を、全プロジェクトで 1 つずつにする（「画面を使う作業を 1 つずつにする（ui-lock）」）</td></tr>
 			<tr><td class="nowrap"><code>prepare-test</code></td><td>試験の前に、許可リスト (<code>etc/prepare-test.ini</code>) にある<strong>アプリを止めて 0 個にする</strong>（「試験の前にアプリを止める（prepare-test）」）</td></tr>
+			<tr><td class="nowrap"><code>office</code></td><td>Word ・ Excel ・ PowerPoint ・ PDF の<strong>文字を UTF-8 で出す</strong>（「Office 文書と PDF を読む（office）」）</td></tr>
 			<tr><td class="nowrap"><code>spawn-server</code></td><td>HTTP で受けたコマンドを、同じユーザーのまま<strong>新しい窓で起動する</strong>（「HTTP で受けたコマンドを新しい窓で起動する（spawn-server）」）</td></tr>
 			<tr><td class="nowrap"><code>transcribe</code></td><td>音声を whisper.cpp で<strong>書き起こす</strong>。複数の音声を 1 回の起動でまとめて処理する（「音声を書き起こす（transcribe）」）</td></tr>
 			<tr><td class="nowrap"><code>convert-audio</code></td><td>音声の形式を ffmpeg で<strong>変える</strong>（WAV を mp3 にする等）（「音声の形式を変える（convert-audio）」）</td></tr>
@@ -1307,6 +1309,33 @@ prepare-test fm.exe --json      # 結果を JSON で出す ({"ok":…,"results":
 
 	<div class="callout callout-warning">
 		<p><strong>許可リストは、この道具が信頼する設定。</strong>子のセッションが <code>etc/prepare-test.ini</code> を書き換えれば、許可を広げて、好きな exe を止められる (利用者の決定で、書き換えを防ぐ仕組みは作っていない)。止めると、その exe で作業中の内容は失われる。</p>
+	</div>
+</section>
+
+<section class="ch18" id="ch18">
+	<h1>Office 文書と PDF を読む（office）</h1>
+
+	<p><strong>Word ・ Excel ・ PowerPoint ・ PDF の文字を、UTF-8 で標準出力へ出す。</strong>AI が文書を読むための道具で、<code>text</code> と同じく、読むだけ。実装は Rust だけ (TypeScript 版は無い)。exe は <code>tools/20_build/build-office-rs.cmd</code> で作る (git には含めない)。課題は i261218-01。</p>
+
+<pre><code class="language-shell">office 資料.docx                      # 文字を出す
+office a.xls b.pptx --timeout 30      # 2 つ以上のときは、各ファイルの前に「=== パス ===」の行を出す</code></pre>
+
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>形式</th><th>読み方</th></tr></thead>
+		<tbody>
+			<tr><td class="nowrap">doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか</td><td>Windows の <strong>IFilter</strong> (<code>LoadIFilter</code>)。Office が入っていなくても、旧形式は Windows 標準の部品で読める。窓は出ない。IFilter が応えないときのために、読みは別のスレッドで行い、<code>--timeout</code> (既定 60 秒) を過ぎたら、その理由を返す</td></tr>
+			<tr><td class="nowrap">pdf</td><td><code>pdftotext -enc UTF-8</code> を呼ぶ。<strong>PATH に pdftotext が要る</strong>。無ければ、その理由を返す (<code>-enc UTF-8</code> を付けないと日本語が落ちる)</td></tr>
+		</tbody>
+	</table>
+	</div>
+
+	<p><strong>終了コードは 0 ・ 1 ・ 2</strong>。0 は全部読めた。1 は読めないものがあった (ほかのファイルは読み、理由は標準エラー出力へ出す)。2 は使い方の誤り。</p>
+
+	<p>出てくる文字は、IFilter が返す順の平文で、Excel のセルの番地 ・ 表の形 ・ 書式は含まない (xls は数値が <code>12345.00</code> のように書式付きで出る)。パスワード付き ・ 壊れたファイルは、落ちずに理由を返す。</p>
+
+	<div class="callout callout-warning">
+		<p><strong>旧形式 (xls ・ ppt) は、IFilter の初期化の旗に正規化の旗 (CANON_PARAGRAPHS ・ CANON_HYPHENS ・ CANON_SPACES) を 1 つでも付けると、何も取れない</strong> (実測。この道具は旗を 0 にしている)。IFilter を自分で呼ぶ道具は、この点に注意する。</p>
 	</div>
 </section>
 

@@ -151,6 +151,8 @@ $Suites = @(
 	@{ Name = 'psls'; Script = 'run-psls-tests.ts' },
 	# 画面を使う作業のロック。試験用の名前と置き場で、本物のロックに触らない
 	@{ Name = 'ui-lock'; Script = 'run-ui-lock-tests.ts'; ExeTarget = 'src\ui-lock-rs\target\release\ui-lock.exe'; ExeEnv = 'UI_LOCK_TEST_TARGET' },
+	# office (Rust 版だけ。課題 i261218-01)。IFilter と pdftotext で文字を取る。試料は fixtures/office
+	@{ Name = 'office'; Script = 'run-office-tests.ts'; ExeTarget = 'src\office-rs\target\release\office.exe'; ExeEnv = 'OFFICE_TEST_TARGET' },
 	# HTTP で受けたコマンドを新しい窓で起動する。テスト中に窓が一瞬開いて閉じる
 	@{ Name = 'spawn-server'; Script = 'run-spawn-server-tests.ts' },
 	# 試験の前に、許可リスト (etc/prepare-test.ini) にある exe を止める。止める部分は差し替えて試験し、
