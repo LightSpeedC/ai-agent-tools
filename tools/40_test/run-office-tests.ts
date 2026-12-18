@@ -46,6 +46,11 @@ for (const f of ['sample.xls', 'sample.xlsx', 'sample.ppt', 'sample.pptx', 'samp
 	has(f + ': 日本語が出る', r.out, 'テスト本文 こんにちは世界');
 	has(f + ': 英数字が出る', r.out, 'ABC123');
 }
+// doc: 試料は file-manager の試験用の doc (英字だけの本文 2 段落。Word の COM が保存で止まるため、自分では作れなかった)。日本語の doc は未実測
+const doc = run([fx('sample.doc')]);
+eq('sample.doc: 終了コード 0', 0, doc.code);
+has('sample.doc: 1 段落目が出る', doc.out, 'doc paragraph');
+has('sample.doc: 2 段落目が出る', doc.out, 'second paragraph');
 has('xls: シート名と数値が出る', run([fx('sample.xls')]).out, '12345');
 has('ppt: 見出しの語が出る', run([fx('sample.ppt')]).out, 'PowerPoint');
 

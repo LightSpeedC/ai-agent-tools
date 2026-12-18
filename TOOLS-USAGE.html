@@ -1324,7 +1324,7 @@ office a.xls b.pptx --timeout 30      # 2 つ以上のときは、各ファイ�
 	<table>
 		<thead><tr><th>形式</th><th>読み方</th></tr></thead>
 		<tbody>
-			<tr><td class="nowrap">doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか</td><td>Windows の <strong>IFilter</strong> (<code>LoadIFilter</code>)。Office が入っていなくても、旧形式は Windows 標準の部品で読める。窓は出ない。IFilter は固まる ・ 落ちることがあるため、<strong>1 ファイルごとに自分自身を子プロセスとして起こして読み</strong>、<code>--timeout</code> (既定 60 秒) を過ぎたら子ごと止めて理由を返す。子が落ちても、次のファイルは読む。<strong>doc は未実測</strong> (xls ・ ppt と同じ部品で読む見込み)</td></tr>
+			<tr><td class="nowrap">doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか</td><td>Windows の <strong>IFilter</strong> (<code>LoadIFilter</code>)。Office が入っていなくても、旧形式は Windows 標準の部品で読める。窓は出ない。IFilter は固まる ・ 落ちることがあるため、<strong>1 ファイルごとに自分自身を子プロセスとして起こして読み</strong>、<code>--timeout</code> (既定 60 秒) を過ぎたら子ごと止めて理由を返す。子が落ちても、次のファイルは読む。doc は、英字だけの文書で実測した (日本語の doc は未実測)</td></tr>
 			<tr><td class="nowrap">pdf</td><td><code>pdftotext -enc UTF-8</code> を呼ぶ。<strong>PATH に pdftotext が要る</strong>。無ければ、その理由を返す (<code>-enc UTF-8</code> を付けないと日本語が落ちる)</td></tr>
 		</tbody>
 	</table>
