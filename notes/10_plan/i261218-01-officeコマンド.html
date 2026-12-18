@@ -170,7 +170,7 @@
 			<tr><td class="nowrap">4</td><td>新しい形式の読み方</td><td>docx ・ xlsx ・ pptx も IFilter。file-manager の zip + XML の読み方は流用しなかった (セルの番地 ・ 表の形が要るときの後続)。file-manager は読むだけで、書き換えていない</td></tr>
 			<tr><td class="nowrap">5</td><td>pdf の読み方</td><td><code>pdftotext -enc UTF-8</code> を呼ぶ。<code>Windows.Data.Pdf</code> は IFilter ではなく (LoadIFilter が <code>E_NOINTERFACE</code>)、文字取りに使えない。pdftotext が無い PC では理由を返す</td></tr>
 			<tr><td class="nowrap">6</td><td><code>text</code> との関係</td><td>別コマンド <code>office</code>。<code>text</code> は SJIS ・ UTF-16 のテキスト用で、実装言語 (TypeScript) も依存も違う</td></tr>
-			<tr><td class="nowrap">7</td><td>IFilter の初期化の旗</td><td>0。旧形式は、正規化の旗 (CANON_PARAGRAPHS=1 ・ CANON_HYPHENS=2 ・ CANON_SPACES=4) を 1 つでも付けると、チャンクが 0 で何も取れない (実測)</td></tr>
+			<tr><td class="nowrap">7</td><td>IFilter の初期化の旗</td><td>0。旧形式は、旗が 0 か、APPLY_INDEX_ATTRIBUTES (16) を含むときだけ取れる。16 を含まない非 0 の旗 (1 ・ 2 ・ 4 ・ 8 の単独、15) では、チャンクが 0 で何も取れない (実測。当初は「正規化の旗が原因」と書いたが、file-manager の確認 (m261218-05) で、16 の有無が条件と分かった)</td></tr>
 			<tr><td class="nowrap">8</td><td>固まる ・ 落ちる IFilter への備え</td><td>1 ファイルごとに、自分自身を <code>--one</code> の子プロセスとして起こして読み、時間の上限 (<code>--timeout</code>、既定 60 秒) で子ごと止める (ソースレビューの ⚠️2 ・ ⚠️3 を受けて、スレッドから子プロセスに替えた)</td></tr>
 			<tr><td class="nowrap">9</td><td>計画書を先に立てるか</td><td>立てなかった。利用者が「止まらずに推奨案で最後まで」と指示した (12/18) ため。この計画書は、その後に利用者の「計画を作って」で作った</td></tr>
 		</tbody>
@@ -246,7 +246,7 @@
 		<li><strong>日本語の doc の実測</strong>: 英字だけの doc は読めた (12/18)。日本語の本文の doc で確かめ、試験に足す。</li>
 		<li><strong>COM に落とす道</strong>: IFilter が応えない形式が出たとき。Word の COM が止まる原因の調査を含む。</li>
 		<li><strong>OOXML の構造 (セルの番地 ・ 表の形)</strong>: file-manager の <code>office.rs</code> (zip + XML) の流用を、利用者に確かめてから検討する。</li>
-		<li><strong>file-manager への連絡</strong>: <code>src/fs/ifilter.rs</code> の初期化の旗が、この PC の実測で xls ・ ppt を取れなくする旗を含む。中身の検索で xls ・ ppt が読めているかの確認を、chat で頼んだ (12/18 22:04、m261218-04)。返信を待つ。</li>
+		<li><strong>file-manager への連絡 (済・誤報)</strong>: 返信 (m261218-05) で、file-manager の旗 31 は 16 を含み、全形式で取れると分かった。誤報で、こちらの測定の不足 (16 を含む組み合わせを試していなかった) だった。以下は、頼んだときの記述。<code>src/fs/ifilter.rs</code> の初期化の旗が、この PC の実測で xls ・ ppt を取れなくする旗を含む。中身の検索で xls ・ ppt が読めているかの確認を、chat で頼んだ (12/18 22:04、m261218-04)。返信を待つ。</li>
 		<li><strong>未知の拡張子の扱い</strong>: 許可リストか、警告か。</li>
 	</ol>
 </section>

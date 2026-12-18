@@ -26,8 +26,9 @@ const FILTER_E_EMBEDDING_UNAVAILABLE: i32 = 0x8004_1707u32 as i32;
 const FILTER_E_LINK_UNAVAILABLE: i32 = 0x8004_1708u32 as i32;
 const FILTER_S_LAST_TEXT: i32 = 0x0004_1709;
 const CHUNK_TEXT: i32 = 1;
-/// 初期化の旗は 0 にする。旧形式 (xls・ppt) は、正規化の旗 (CANON_PARAGRAPHS=1・CANON_HYPHENS=2・CANON_SPACES=4) を
-/// 1 つでも付けると、チャンクが 0 で何も取れない (実測。課題 i261218-01)
+/// 初期化の旗は 0 にする。旧形式 (xls・ppt・doc) は、旗が 0 か、APPLY_INDEX_ATTRIBUTES (16) を含むときだけ文字が取れ、
+/// 16 を含まない非 0 の旗 (1・2・4・8 の単独や 15) では、チャンクが 0 で何も取れない (実測。課題 i261218-01。
+/// file-manager は旗 31 = 1|2|4|8|16 で全形式が取れた = m261218-05)
 const INIT_FLAGS: u32 = 0;
 /// 1 ファイルから取る文字数の上限 (UTF-16 の単位)。細工した文書で、メモリを使い切らないため
 const MAX_UNITS: usize = 32 * 1024 * 1024;
