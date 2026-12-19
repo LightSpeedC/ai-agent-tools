@@ -104,6 +104,8 @@ export function isPostReviewHead(text: string): boolean {
 export const TodoHeadRe =/^## やること(?:$|[\s(])/;
 /** 状態の語の二重書き: 文の先頭に、さらに [未] [着手] [済] がある */
 const DoubleStateRe = /^\[(?:未|着手|済)\]/;
+/** 経過の記録の目印: yyyy-mm-dd か hh:mm (i261219-02) */
+const LogTimeRe = /(?<![\w.:/-])(?:\d{4}-\d{2}-\d{2}|(?:[01]?\d|2[0-3]):[0-5]\d)(?![\w:/-]|\.\d)/;
 
 type Add = (level: Level, code: string, file: string, message: string) => void;
 type Entry = { rel: string; abs: string; folder: Folder };
@@ -373,7 +375,12 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add, opts
 		const at = (index: number): number => parts.bodyFirstLine + index;
 		const fenced = fenceLines(bodyLines, 0);
 		const todoMax = opts.todoMax ?? TodoMaxDefault;
-		const longs = scanned.items.filter((t) => [...t.text].length > todoMax).map((t) => at(t.index));
+		const overMax = scanned.items.filter((t) => [...t.text].length > todoMax);
+		// 経過の記録 (i261219-02): 未 ・ 着手のまま残る、日時入りの長い行。todo-long とは重ねない
+		const logItems = overMax.filter((t) => t.state !== '済' && LogTimeRe.test(t.text));
+		const logs = logItems.map((t) => at(t.index));
+		if (logs.length > 0) add('warning', 'todo-log', rel, `やることの行に、日時の入った経過の記録が ${todoMax} 字超で、未 ・ 着手のまま残っている (${logs.join(', ')} 行目)。本題が済んでも課題を済にできない。経過は本文か別の資料に書き、やることは短い 1 行にする`);
+		const longs = overMax.filter((t) => !logItems.includes(t)).map((t) => at(t.index));
 		if (longs.length > 0) add('warning', 'todo-long', rel, `やることの行が ${todoMax} 字を超えている (${longs.join(', ')} 行目)。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く`);
 		const doubles = scanned.items.filter((t) => DoubleStateRe.test(t.text)).map((t) => at(t.index));
 		if (doubles.length > 0) add('warning', 'todo-double', rel, `やることの行で、状態の語が二重になっている (${doubles.join(', ')} 行目)。[未] [着手] [済] のどれか 1 つにする`);

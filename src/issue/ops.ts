@@ -569,15 +569,20 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 	const isDone = located.folder === 'done' || located.folder === 'archived';
 
 	if (edit.kind === 'add') {
-		const text = edit.text.trim();
-		if (text === '') throw new UsageError('--add の文が空');
-		if (/[\r\n]/.test(text)) throw new UsageError('--add の文に改行は書けない');
+		const given = edit.text.trim();
+		if (given === '') throw new UsageError('--add の文が空');
+		if (/[\r\n]/.test(given)) throw new UsageError('--add の文に改行は書けない');
+		// 文頭の状態の語 ([未] ・ [着手] ・ [済]) は、状態として使う (課題 i261219-02。語が無い文は [未])。最初の 1 語だけ
+		const lead = /^\[(未|着手|済)\]\s*/.exec(given);
+		const mark = lead === null ? '未' : lead[1];
+		const text = lead === null ? given : given.slice(lead[0].length).trim();
+		if (text === '') throw new UsageError(`--add の文が空 (状態の語 [${mark}] だけで、文が無い)`);
 		if (isDone) throw new Failure(`${id} は ${located.folder}/ にある。やること (未) を足せない (先に issue set --state 着手)`);
 		const lines = toWordForm(raw.split('\n'));   // 書くのは語の形 (決定 299-1-B)
 		const items = todoItemsOf(lines);
 		let next: string;
 		if (items.length > 0) {
-			lines.splice(items[items.length - 1].index + 1, 0, `- [未] ${text}`);
+			lines.splice(items[items.length - 1].index + 1, 0, `- [${mark}] ${text}`);
 			next = lines.join('\n');
 		} else {
 			// やることの行が無いとき。本文だけ・フェンスの外の「## 」見出しを見る (検査と同じ)
@@ -588,14 +593,14 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 			const post = lines.findIndex((l, i) => isHead(i) && isPostReviewHead(l));
 			if (empty >= 0) {
 				// 空の「## やること」が既にあれば、その下に足す (見出しを二重にしない)
-				lines.splice(empty + 1, 0, `- [未] ${text}`);
+				lines.splice(empty + 1, 0, `- [${mark}] ${text}`);
 				next = lines.join('\n');
 			} else if (post >= 0) {
 				// 事後のレビューの見出しがあれば、その直前に作る (後ろに作ると form-order の警告になる)
-				lines.splice(post, 0, ...(post > 0 && lines[post - 1] !== '' ? [''] : []), '## やること', `- [未] ${text}`, '');
+				lines.splice(post, 0, ...(post > 0 && lines[post - 1] !== '' ? [''] : []), '## やること', `- [${mark}] ${text}`, '');
 				next = lines.join('\n');
 			} else {
-				next = (raw.endsWith('\n') ? raw : raw + '\n') + `\n## やること\n- [未] ${text}\n`;
+				next = (raw.endsWith('\n') ? raw : raw + '\n') + `\n## やること\n- [${mark}] ${text}\n`;
 			}
 		}
 		writeText(abs, next);
