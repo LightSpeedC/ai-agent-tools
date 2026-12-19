@@ -20,7 +20,7 @@
 	出力に絶対パスを出さない (ファイルはプロジェクトからの相対パス)。
 	更新の操作 (new ・ set ・ todo ・ archive ・ unarchive) は、作業ツリーのファイルを変えるだけで、commit しない。
 		issue set <id> --state 未|着手|済 [--unconfirmed] [--root <dir>] [--json]   状態を変える (--unconfirmed: 報告元の確認が未のまま済にする) (隣のフォルダへ動かす。追跡中なら git mv)
-		issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n>] [--root <dir>] [--json]
+		issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n> | --skip <n> --by <誰> --reason <理由>] [--root <dir>] [--json]
 		issue search <語> [--regex] [--state … | --all] [--group <g>] [--root <dir>] [--json]
 		issue confirm <id> [--undo] [--root <dir>] [--json]         報告元の確認 (confirmed) を直す (その行だけ。フォルダは動かさない)
 		issue archive --closed-before <yyyy-mm-dd> [--dry-run] [--root <dir>] [--json]

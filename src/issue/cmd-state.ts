@@ -86,10 +86,11 @@ export function runSet(rest: string[]): number {
 }
 
 export function runTodo(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root', '--add', '--done', '--doing', '--undone'], flags: ['--json'], positionals: 1 });
-	const id = requireId(o, 'issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n>]');
-	const actions = ['--add', '--done', '--doing', '--undone'].filter((k) => o.values.has(k));
+	const o = parseOptions(rest, { valued: ['--root', '--add', '--done', '--doing', '--undone', '--skip', '--by', '--reason'], flags: ['--json'], positionals: 1 });
+	const id = requireId(o, 'issue todo <id> [--add <文> | --done <n> | --doing <n> | --undone <n> | --skip <n> --by <誰> --reason <理由>]');
+	const actions = ['--add', '--done', '--doing', '--undone', '--skip'].filter((k) => o.values.has(k));
 	if (actions.length > 1) throw new UsageError(`操作は 1 つだけ: ${actions.join(' ・ ')}`);
+	if (actions[0] !== '--skip' && (o.values.has('--by') || o.values.has('--reason'))) throw new UsageError('--by ・ --reason は --skip と一緒に使う');
 	const root = existingRoot(o);
 	const json = o.flags.has('--json');
 	if (actions.length === 0) {
@@ -110,6 +111,13 @@ export function runTodo(rest: string[]): number {
 	}
 	const n = /^\d+$/.test(value) ? Number(value) : NaN;
 	if (Number.isNaN(n)) throw new UsageError(`${action} には、やることの番号 (整数) を渡す: ${value}`);
+	if (action === '--skip') {
+		const rs = editTodo(root, id, { kind: 'skip', n, by: o.values.get('--by') ?? '', reason: o.values.get('--reason') ?? '' });
+		if (json) console.log(JSON.stringify({ id, todos: rs.todos, changed: rs.changed }));
+		else console.log(`[OK] ${id} のやること ${rs.changed.n} を見送りにした: ${rs.changed.text}`);
+		autoRender(root);
+		return ExitOk;
+	}
 	const state = action === '--done' ? '済' : action === '--doing' ? '着手' : '未';
 	const r = editTodo(root, id, { kind: 'set', n, state });
 	if (json) console.log(JSON.stringify({ id, todos: r.todos, changed: r.changed }));

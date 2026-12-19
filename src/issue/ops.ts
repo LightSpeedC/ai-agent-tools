@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { Folders, ItemsRel, NamePattern, SlugMax, TodoHeadRe, isPostReviewHead, isRefForm, SlugPattern, listMdNames, type Folder } from './check.ts';
-import { bodyStart, fenceLines, scanTodos, toWordForm, withMark } from './todo.ts';
+import { bodyStart, fenceLines, scanTodos, skipPrefix, startsWithSkip, toWordForm, withMark } from './todo.ts';
 import { FieldKeys, KeyOrder, StampKeys, fieldLines, isRealClosed, isRealDateTime, splitIssue } from './meta.ts';
 import { writeAtomic } from '../lib/write-atomic.ts';
 import { OldIdFileName, UuidFileName, mainFolderName, copyUuid, maxReserved, numbersBaseOf, prune, readProjectFile, reserve, uuidFileText } from './numbers.ts';
@@ -546,7 +546,18 @@ export function listTodos(root: string, id: string): TodoItem[] {
 	return todoItemsOf(loadFile(root, located.folder, located.name).text.split('\n')).map((t) => t.item);
 }
 
-export type TodoEdit = { kind: 'add'; text: string } | { kind: 'set'; n: number; state: string };
+export type TodoEdit = { kind: 'add'; text: string } | { kind: 'set'; n: number; state: string } | { kind: 'skip'; n: number; by: string; reason: string };
+
+/** 見送りの括弧に書く 誰 ・ 理由の形を確かめる (決定 319-A。誰は ・ と括弧と空白を含まない。理由は空でなく、改行を含まない) */
+function checkSkipArgs(by: string, reason: string): { by: string; reason: string } {
+	const b = by.trim();
+	const r = reason.trim();
+	if (b === '') throw new UsageError('--skip には --by <誰> が要る (空にしない)');
+	if (/[・()（）\s]/.test(b)) throw new UsageError(`--by に ・ ・ 括弧 ・ 空白は書けない (括弧の区切りと衝突する): ${by}`);
+	if (r === '') throw new UsageError('--skip には --reason <理由> が要る (空にしない)');
+	if (/[\r\n]/.test(r)) throw new UsageError('--reason に改行は書けない');
+	return { by: b, reason: r };
+}
 
 /** やることを足す・状態を変える。BOM や CR のあるファイルは、書き換えない */
 export function editTodo(root: string, id: string, edit: TodoEdit): { todos: TodoItem[]; changed: TodoItem } {
@@ -595,6 +606,20 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 	const lines = toWordForm(raw.split('\n'));   // 書くのは語の形 (決定 299-1-B)
 	const items = todoItemsOf(lines);
 	if (!Number.isInteger(edit.n) || edit.n < 1 || edit.n > items.length) throw new UsageError(`やることの番号が範囲外: ${edit.n} (1 〜 ${items.length})`);
+	if (edit.kind === 'skip') {
+		// 見送り (課題 i261219-01。決定 318-A ・ 319-A): 未 ・ 着手の行を「- [済] [見送り] (誰・日付・理由: …) 元の文」にする
+		const { by, reason } = checkSkipArgs(edit.by, edit.reason);
+		const at = items[edit.n - 1];
+		if (at.item.state === '済') throw new Failure(`やること ${edit.n} は済 (見送りにできるのは、未 ・ 着手の行だけ)`);
+		if (startsWithSkip(at.item.text)) throw new Failure(`やること ${edit.n} は、すでに [見送り] が付いている (状態だけ直すなら --done ${edit.n})`);
+		// 字下げは保ち、印と文の間は 1 空白にする (括弧の後ろに空白が無い行 ・ 文が空の行も、正の形に揃える)
+		const indent = /^\s*/.exec(lines[at.index])?.[0] ?? '';
+		lines[at.index] = `${indent}- [済] ${skipPrefix(by, todayJst(), reason)}${at.item.text}`.trimEnd();
+		const nextSkip = lines.join('\n');
+		if (nextSkip !== raw) writeText(abs, nextSkip);
+		const todosSkip = todoItemsOf(nextSkip.split('\n')).map((t) => t.item);
+		return { todos: todosSkip, changed: todosSkip[edit.n - 1] };
+	}
 	if (isDone && edit.state !== '済') throw new Failure(`${id} は ${located.folder}/ にある。やることを ${edit.state} にできない (先に issue set --state 着手)`);
 	const target = items[edit.n - 1];
 	lines[target.index] = withMark(lines[target.index], edit.state);

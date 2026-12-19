@@ -80,6 +80,37 @@ export function scanTodos(lines: readonly string[], from = 0): { items: TodoLine
 	return { items, bad };
 }
 
+/*
+	見送り (課題 i261219-01。決定 318-A ・ 319-A)。状態は 4 つ目を作らず、済の行の文の頭に [見送り] を付ける。
+	正とする形:  - [済] [見送り] (<誰>・<yyyy-mm-dd>・理由: <理由>) <元の文>
+	見送りは済として数える (済の判定を通る)。
+*/
+export const SkipWord = '[見送り]';
+
+/** 文の頭が [見送り] か (済 ・ 未 ・ 着手のどの行でも、頭に付いていれば見送りの印) */
+export function startsWithSkip(text: string): boolean {
+	return text.startsWith(SkipWord);
+}
+
+/**
+ * 文の頭の [見送り] の後ろが、正しい形 (誰・日付・理由: 理由) の括弧か。誰は ・ と括弧を含まない。日付は実在する日。
+ * 理由は、先頭が空白でも ) でもなく、閉じの ) の直後は空白か行末 (理由に ) を含んでよい。閉じは、文の中の ) と区別できないので、
+ * 行の最後の ") " か末尾の ")" を閉じと見る。閉じ忘れても、文の後ろに ") " があれば通る (見分けられない)
+ */
+const SkipFormRe = /^\[見送り\] \([^・()\s][^・()]*・(\d{4})-(\d{2})-(\d{2})・理由: [^\s)].*\)(?: |$)/;
+export function isSkipFormOk(text: string): boolean {
+	const m = SkipFormRe.exec(text);
+	if (m === null) return false;
+	// 実在する日付か (2026-02-30 ・ 2026-99-99 を通さない)
+	const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+	return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
+}
+
+/** 見送りの括弧を作る。誰 ・ 理由は、呼ぶ側が形を確かめてから渡す */
+export function skipPrefix(by: string, day: string, reason: string): string {
+	return `${SkipWord} (${by}・${day}・理由: ${reason}) `;
+}
+
 /** 1 行の括弧の中を、指定の字に置き換える (字下げ ・ 括弧の後ろの空白 ・ 文は、そのまま) */
 export function withMark(line: string, mark: string): string {
 	return line.replace(TodoLineRe, (_m, head: string, _old: string, space: string, text: string) => `${head}${mark}]${space}${text}`);

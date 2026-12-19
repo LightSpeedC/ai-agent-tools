@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KeyOrder, isRealClosed, isRealDateTime, parsePairs, splitIssue } from './meta.ts';
 import { OldIdFileName, UuidFileName, mainFolderName } from './numbers.ts';
-import { fenceLines, scanTodos } from './todo.ts';
+import { fenceLines, isSkipFormOk, scanTodos, startsWithSkip } from './todo.ts';
 
 export type Level = 'error' | 'warning';
 export type Finding = { level: Level; code: string; file: string; message: string };
@@ -377,6 +377,9 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add, opts
 		if (longs.length > 0) add('warning', 'todo-long', rel, `やることの行が ${todoMax} 字を超えている (${longs.join(', ')} 行目)。調査の経過 ・ 原因 ・ レビューの結果は、本文か別の資料に書く`);
 		const doubles = scanned.items.filter((t) => DoubleStateRe.test(t.text)).map((t) => at(t.index));
 		if (doubles.length > 0) add('warning', 'todo-double', rel, `やることの行で、状態の語が二重になっている (${doubles.join(', ')} 行目)。[未] [着手] [済] のどれか 1 つにする`);
+		// 見送り (i261219-01。決定 318-A ・ 319-A): 行頭の [見送り] は、済の行で、括弧が 誰・日付・理由 の形でなければ警告にする
+		const skips = scanned.items.filter((t) => startsWithSkip(t.text) && (t.state !== '済' || !isSkipFormOk(t.text))).map((t) => at(t.index));
+		if (skips.length > 0) add('warning', 'todo-skip', rel, `見送りの行が、正しい形でない (${skips.join(', ')} 行目)。- [済] [見送り] (<誰>・yyyy-mm-dd・理由: <理由>) 文 の形にする (issue todo <id> --skip <n> --by <誰> --reason <理由> で書ける)`);
 		const heads: { index: number; text: string }[] = [];
 		bodyLines.forEach((line, index) => {
 			if (!fenced.has(index) && line.startsWith('## ')) heads.push({ index, text: line });
