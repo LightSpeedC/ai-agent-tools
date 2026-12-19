@@ -105,7 +105,7 @@ export function runTodo(rest: string[]): number {
 	if (action === '--add') {
 		const r = editTodo(root, id, { kind: 'add', text: value });
 		if (json) console.log(JSON.stringify({ id, todos: r.todos, changed: r.changed }));
-		else console.log(`[OK] ${id} にやることを足した (${r.changed.n}): ${r.changed.text}`);
+		else console.log(`[OK] ${id} にやることを足した (${r.changed.n})`);   // 足した文は写さない (出力が次の --add の文になる事故を防ぐ。課題 i261219-03)
 		autoRender(root);
 		return ExitOk;
 	}

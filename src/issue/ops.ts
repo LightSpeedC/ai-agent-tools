@@ -577,6 +577,8 @@ export function editTodo(root: string, id: string, edit: TodoEdit): { todos: Tod
 		const mark = lead === null ? '未' : lead[1];
 		const text = lead === null ? given : given.slice(lead[0].length).trim();
 		if (text === '') throw new UsageError(`--add の文が空 (状態の語 [${mark}] だけで、文が無い)`);
+		// ツールの出力 ([OK] ・ [NG] 始まり) をそのまま文にしようとしていたら、足さない (課題 i261219-03)
+		if (/^\[(?:OK|NG)\](?:\s|$)/.test(text)) throw new UsageError(`--add の文が [OK] ・ [NG] で始まる。ツールの出力をそのまま文にしようとしていないか (足した文は課題の中にある): ${text.slice(0, 40)}`);
 		if (isDone) throw new Failure(`${id} は ${located.folder}/ にある。やること (未) を足せない (先に issue set --state 着手)`);
 		const lines = toWordForm(raw.split('\n'));   // 書くのは語の形 (決定 299-1-B)
 		const items = todoItemsOf(lines);

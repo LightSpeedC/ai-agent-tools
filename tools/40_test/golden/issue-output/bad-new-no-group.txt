@@ -4,7 +4,7 @@ exit: 5
 --- stderr ---
 [NG] --group (グループ) が要る
 使い方:
-  issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]   課題ファイルと project-uuid.txt を検査する (書き方の警告 6 種 todo-long ・ todo-log ・ todo-double ・ todo-skip ・ form-todo-missing ・ form-order は、1 ファイル 1 件で行番号を並べる。--todo-max は既定 200 字。--since i261208 は、この番号以上の課題だけを書き方の検査にかける。既定は全件)
+  issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]   課題ファイルと project-uuid.txt を検査する (書き方の警告 7 種 todo-long ・ todo-log ・ todo-echo ・ todo-double ・ todo-skip ・ form-todo-missing ・ form-order は、1 ファイル 1 件で行番号を並べる。--todo-max は既定 200 字。--since i261208 は、この番号以上の課題だけを書き方の検査にかける。既定は全件)
   issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す。--root のフォルダが無ければ失敗で、何も作らない)
   issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文>] [--root <dir>] [--json]   (--refs には chat の発言 #1923 ・ m261117-0c も並べられる。--root のフォルダが無ければ失敗で、何も作らない)
   issue show <id> [--root <dir>] [--json]               課題を 1 件読む
