@@ -5,8 +5,9 @@ title: issue todo --add の文頭の状態の語の扱いと、検査 todo-log (
 group: issue
 created: 2026-12-19
 started: 2026-12-19 22:10
+closed: 2026-12-19 22:14
 from: file-manager
-confirmed: false
+confirmed: true
 refs: m261219-06
 ---
 
@@ -20,4 +21,4 @@ file-manager からの依頼 (m261219-06)。1. issue todo --add で、文頭の 
 - [済] 試験 run-issue-addlog-tests.ts (23 件) を先に書いて Red を見てから実装
 - [済] ソースのレビューの指摘 (日時の誤検出・[済]文・弱い判定) を直す
 - [済] 資料 (TOOLS-USAGE ・ 課題ファイルの形と検査) と usage ・ golden を直す
-- [未] 報告元 (file-manager) の確認を取る (済にするのはその後)
+- [済] 報告元 (file-manager) の確認を取る (済にするのはその後)
