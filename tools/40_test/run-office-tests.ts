@@ -46,11 +46,26 @@ for (const f of ['sample.xls', 'sample.xlsx', 'sample.ppt', 'sample.pptx', 'samp
 	has(f + ': 日本語が出る', r.out, 'テスト本文 こんにちは世界');
 	has(f + ': 英数字が出る', r.out, 'ABC123');
 }
-// doc: 試料は file-manager の試験用の doc (英字だけの本文 2 段落。Word の COM が保存で止まるため、自分では作れなかった)。日本語の doc は未実測
+// doc: 試料は file-manager の試験用の doc (英字だけの本文 2 段落。この試料は Word の COM を使わずに手に入れた)。日本語の doc は、下の sample-jp.doc
 const doc = run([fx('sample.doc')]);
 eq('sample.doc: 終了コード 0', 0, doc.code);
 has('sample.doc: 1 段落目が出る', doc.out, 'doc paragraph');
 has('sample.doc: 2 段落目が出る', doc.out, 'second paragraph');
+// 日本語の doc: IFilter が段落の先頭の日本語を空で返す (実測 12/19)。.doc で空のチャンクがあれば Word COM で読み直す
+const jp = run([fx('sample-jp.doc')]);
+eq('日本語 doc: 終了コード 0 (Word で補う)', 0, jp.code);
+has('日本語 doc: 2 段落目の先頭が出る', jp.out, '本文です。こんにちは世界。漢字とひらがなとカタカナ、');
+has('日本語 doc: 3 段落目の先頭が出る', jp.out, '二つ目の段落');
+has('日本語 doc: 英数字が出る', jp.out, 'ABC123');
+eq('日本語 doc: Word を使ったことは、標準エラーに出さない', '', jp.err);
+// Word が使えないとき (OFFICE_TEST_NO_WORD は試験用の切り替え): IFilter の分だけ出し、欠けた疑いを理由に書いて 1 で終える
+const jpNoWord = run([fx('sample-jp.doc')], { env: { ...process.env, OFFICE_TEST_NO_WORD: '1' } });
+eq('日本語 doc: Word が使えないと終了コード 1', 1, jpNoWord.code);
+has('日本語 doc: Word が使えないと、IFilter の分は出る', jpNoWord.out, '吾輩は猫である');
+has('日本語 doc: Word が使えない理由と欠けた疑いが出る', jpNoWord.err, '本文が欠けている');
+// 英字だけの doc は、空のチャンクが無く、Word を使わない (Word が使えなくても 0 で読める)
+const docNoWord = run([fx('sample.doc')], { env: { ...process.env, OFFICE_TEST_NO_WORD: '1' } });
+eq('英字の doc: Word が使えなくても終了コード 0', 0, docNoWord.code);
 has('xls: シート名と数値が出る', run([fx('sample.xls')]).out, '12345');
 has('ppt: 見出しの語が出る', run([fx('sample.ppt')]).out, 'PowerPoint');
 

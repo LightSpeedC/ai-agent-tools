@@ -39,6 +39,8 @@ const MAX_EMPTY_READS: u32 = 1000;
 const DEFAULT_TIMEOUT_SEC: u64 = 60;
 /// 子の読みが途中までだったときの終了コード (子 → 親の約束)
 const EXIT_PARTIAL: i32 = 4;
+/// .doc で、IFilter が本文のチャンクを空で返したときの終了コード (子 → 親の約束)。日本語の doc で、段落の先頭の文字が欠ける (実測 12/19)
+const EXIT_LOSSY: i32 = 5;
 
 const USAGE: &str = "\
 office: Word・Excel・PowerPoint・PDF の文字を UTF-8 で出す
@@ -46,6 +48,7 @@ office: Word・Excel・PowerPoint・PDF の文字を UTF-8 で出す
 使い方: office [--timeout 秒] [--] <ファイル>...
 
   doc xls ppt docx xlsx pptx など  Windows の IFilter で読む (1 ファイルごとに子プロセス)
+  doc で IFilter が本文を落としたとき  Word の COM で読み直す (Word が要る。使えなければ、IFilter の分と理由を出して終了コード 1)
   pdf                             pdftotext -enc UTF-8 で読む (PATH に pdftotext が要る)
   --timeout 秒                    1 ファイルの時間の上限 (既定 60)
   --                              これ以降は、-- で始まる名前もファイルとして扱う
@@ -236,6 +239,54 @@ fn read_pdf(path: &Path, timeout: Duration) -> Result<String, String> {
 	}
 }
 
+/// Word を PowerShell から COM で起こし、読み取り専用で開いて本文を取る。IFilter が本文を落とした .doc の補い。
+/// 起こした Word は、終わったら閉じる。時間の上限を過ぎたら、PowerShell が書いた Word の番号を指して止める
+fn read_word(path: &Path, timeout: Duration) -> Result<String, String> {
+	// 試験のときだけ効く: Word が無い環境の代わり
+	if std::env::var_os("OFFICE_TEST_NO_WORD").is_some() {
+		return Err("Word が使えない (試験用の切り替え)".to_string());
+	}
+	const SCRIPT: &str = "$ErrorActionPreference='Stop'; \
+[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false); \
+$t0=Get-Date; $w=New-Object -ComObject Word.Application; \
+try { Start-Sleep -Milliseconds 200; \
+$pw=Get-Process WINWORD -ErrorAction SilentlyContinue | Where-Object {$_.StartTime -ge $t0.AddSeconds(-1)} | Select-Object -First 1; \
+if($pw){ Set-Content -LiteralPath $env:OFFICE_WORD_PIDFILE -Value $pw.Id }; \
+$w.Visible=$false; $w.DisplayAlerts=0; \
+[object]$p=[string]$env:OFFICE_WORD_PATH; [object]$f=$false; [object]$ro=$true; \
+$d=$w.Documents.Open([ref]$p,[ref]$f,[ref]$ro); \
+[Console]::Out.Write($d.Content.Text); \
+[object]$z=0; $d.Close([ref]$z) \
+} finally { if($w.Documents.Count -eq 0){ $w.Quit() } }";
+	let pidfile = std::env::temp_dir().join(format!("office-word-{}.pid", std::process::id()));
+	let _ = std::fs::remove_file(&pidfile);
+	let mut cmd = Command::new("powershell.exe");
+	cmd.args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+		.env("OFFICE_WORD_PATH", path)
+		.env("OFFICE_WORD_PIDFILE", &pidfile);
+	let result = run_child(cmd, timeout);
+	if matches!(&result, Err(e) if e.kind() == ErrorKind::TimedOut) {
+		// 起こした Word だけを、番号を指して止める
+		if let Some(id) = std::fs::read_to_string(&pidfile).ok().and_then(|s| s.trim().parse::<u32>().ok()) {
+			let _ = Command::new("taskkill").args(["/F", "/PID", &id.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+		}
+	}
+	let _ = std::fs::remove_file(&pidfile);
+	match result {
+		Ok(r) if r.code == Some(0) => {
+			let t = String::from_utf8_lossy(&r.stdout).into_owned();
+			Ok(normalize(t.trim_start_matches('\u{feff}')))
+		}
+		Ok(r) => {
+			let why = first_line(&r.stderr);
+			Err(if why.is_empty() { "Word で開けなかった".to_string() } else { format!("Word で開けなかった: {why}") })
+		}
+		Err(e) if e.kind() == ErrorKind::NotFound => Err("powershell.exe が見つからない".to_string()),
+		Err(e) if e.kind() == ErrorKind::TimedOut => Err(format!("Word が {} 秒で応えない", timeout.as_secs())),
+		Err(e) => Err(format!("Word の読みを起動できない ({e})")),
+	}
+}
+
 /// IFilter の読みを、自分自身の子プロセス (--one) に任せる
 fn read_by_child(path: &Path, timeout: Duration) -> Result<(String, Option<String>), String> {
 	let exe = std::env::current_exe().map_err(|e| format!("自分の場所を調べられない ({e})"))?;
@@ -245,6 +296,11 @@ fn read_by_child(path: &Path, timeout: Duration) -> Result<(String, Option<Strin
 		Ok(r) => match r.code {
 			Some(0) => Ok((String::from_utf8_lossy(&r.stdout).into_owned(), None)),
 			Some(EXIT_PARTIAL) => Ok((String::from_utf8_lossy(&r.stdout).into_owned(), Some(first_line(&r.stderr)))),
+			// 本文が欠けた疑い: Word で読み直す。読めなければ、IFilter の分と、欠けた疑いを返す
+			Some(EXIT_LOSSY) => match read_word(path, timeout) {
+				Ok(t) => Ok((t, None)),
+				Err(why) => Ok((String::from_utf8_lossy(&r.stdout).into_owned(), Some(format!("{} (Word でも読めなかった: {why})", first_line(&r.stderr))))),
+			},
 			Some(1) => Err(first_line(&r.stderr)),
 			other => Err(format!("IFilter の読みが落ちた (終了コード {})", other.map_or("なし".to_string(), |c| format!("{:#X}", c as u32)))),
 		},
@@ -261,7 +317,7 @@ fn run_one(path: &str) -> ! {
 			std::thread::sleep(Duration::from_secs(3600));
 		}
 	}
-	let (text, warn) = match filter_text(&PathBuf::from(path)) {
+	let (text, mut warn, empty_chunks) = match filter_text(&PathBuf::from(path)) {
 		Ok(r) => r,
 		Err(reason) => {
 			eprintln!("{reason}");
@@ -272,7 +328,12 @@ fn run_one(path: &str) -> ! {
 	let mut out = stdout.lock();
 	write_out(&mut out, text.as_bytes());
 	write_out_flush(&mut out);
-	match warn {
+	let is_doc = path.to_ascii_lowercase().ends_with(".doc");
+	if warn.is_none() && is_doc && empty_chunks > 0 {
+		eprintln!("本文が欠けている疑いがある (IFilter が空のチャンクを {empty_chunks} 個返した)");
+		std::process::exit(EXIT_LOSSY);
+	}
+	match warn.take() {
 		Some(w) => {
 			eprintln!("{w}");
 			std::process::exit(EXIT_PARTIAL);
@@ -286,7 +347,8 @@ fn hex(hr: i32) -> String {
 }
 
 /// IFilter で文字を取る。Ok は (文字, 途中まで等の理由)
-fn filter_text(path: &Path) -> Result<(String, Option<String>), String> {
+/// 戻りは (文字, 途中まで等の理由, 0 文字だった本文のチャンクの数)
+fn filter_text(path: &Path) -> Result<(String, Option<String>, u32), String> {
 	unsafe {
 		let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
 	}
@@ -310,6 +372,7 @@ fn filter_text(path: &Path) -> Result<(String, Option<String>), String> {
 	let mut buf = vec![0u16; 8192];
 	let mut warn: Option<String> = None;
 	let mut empty_reads = 0u32;
+	let mut empty_chunks = 0u32;
 	'chunks: loop {
 		let mut stat = STAT_CHUNK::default();
 		let hr = unsafe { filter.GetChunk(&mut stat) };
@@ -329,6 +392,7 @@ fn filter_text(path: &Path) -> Result<(String, Option<String>), String> {
 		if stat.flags.0 & CHUNK_TEXT == 0 {
 			continue;
 		}
+		let chunk_start = text.len();
 		loop {
 			let mut n = buf.len() as u32;
 			let hr = unsafe { filter.GetText(&mut n, PWSTR(buf.as_mut_ptr())) };
@@ -364,11 +428,14 @@ fn filter_text(path: &Path) -> Result<(String, Option<String>), String> {
 			}
 		}
 		// チャンクの区切り (段落・セル・スライドの項目) は改行にする
+		if text.len() == chunk_start {
+			empty_chunks += 1;
+		}
 		text.push('\n' as u16);
 	}
 	let s = normalize(&String::from_utf16_lossy(&text));
 	if warn.is_none() && s.trim().is_empty() {
 		warn = Some("文字が 1 つも取れなかった (空の文書・パスワード付きなど)".to_string());
 	}
-	Ok((s, warn))
+	Ok((s, warn, empty_chunks))
 }

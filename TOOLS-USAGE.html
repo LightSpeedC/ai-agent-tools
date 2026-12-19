@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-18</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-19</p>
 	</div>
 </div>
 
@@ -1324,7 +1324,7 @@ office a.xls b.pptx --timeout 30      # 2 つ以上のときは、各ファイ�
 	<table>
 		<thead><tr><th>形式</th><th>読み方</th></tr></thead>
 		<tbody>
-			<tr><td class="nowrap">doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか</td><td>Windows の <strong>IFilter</strong> (<code>LoadIFilter</code>)。Office が入っていなくても、旧形式は Windows 標準の部品で読める。窓は出ない。IFilter は固まる ・ 落ちることがあるため、<strong>1 ファイルごとに自分自身を子プロセスとして起こして読み</strong>、<code>--timeout</code> (既定 60 秒) を過ぎたら子ごと止めて理由を返す。子が落ちても、次のファイルは読む。doc は、英字だけの文書で実測した (日本語の doc は未実測)</td></tr>
+			<tr><td class="nowrap">doc ・ xls ・ ppt ・ docx ・ xlsx ・ pptx ほか</td><td>Windows の <strong>IFilter</strong> (<code>LoadIFilter</code>)。Office が入っていなくても、旧形式は Windows 標準の部品で読める。窓は出ない。IFilter は固まる ・ 落ちることがあるため、<strong>1 ファイルごとに自分自身を子プロセスとして起こして読み</strong>、<code>--timeout</code> (既定 60 秒) を過ぎたら子ごと止めて理由を返す。子が落ちても、次のファイルは読む。<strong>日本語の doc は、IFilter が段落の先頭の文字を空で返して欠けることがある</strong> (実測 12/19)。.doc で空のチャンクが出たときだけ、<strong>Word の COM (PowerShell 経由) で開き直して読む</strong> (Word が要る。窓は出ず、数秒かかる)。Word が使えないときは、IFilter の分を出し、「本文が欠けている疑い」を理由に書いて終了コード 1</td></tr>
 			<tr><td class="nowrap">pdf</td><td><code>pdftotext -enc UTF-8</code> を呼ぶ。<strong>PATH に pdftotext が要る</strong>。無ければ、その理由を返す (<code>-enc UTF-8</code> を付けないと日本語が落ちる)</td></tr>
 		</tbody>
 	</table>

@@ -137,7 +137,7 @@
 	<div class="inner">
 		<h1>office コマンド計画 (ai-agent-tools)</h1>
 		<p class="lead">Word ・ Excel ・ PowerPoint ・ PDF の文字を UTF-8 で標準出力へ出す、Rust 製の共有 CLI <code>office</code>。課題 i261218-01。実装は済んでおり、この計画は決めたこと ・ 仕様 ・ 試験 ・ 弱点 ・ 後続をまとめる。</p>
-		<p class="date">📅 作成: 2026-12-18 / 更新: 2026-12-18</p>
+		<p class="date">📅 作成: 2026-12-18 / 更新: 2026-12-19</p>
 	</div>
 </div>
 
@@ -164,9 +164,10 @@
 	<table>
 		<thead><tr><th>番号</th><th>問い</th><th>選んだ案</th></tr></thead>
 		<tbody>
-			<tr><td class="nowrap">1</td><td>対応する形式</td><td>docx ・ xlsx ・ pptx ・ pdf と、旧形式の doc ・ xls ・ ppt (利用者 12/18)。OpenDocument は対象外。doc は、file-manager の試験用の doc (英字だけ) で実測した。<strong>日本語の doc は未実測</strong> (「レビューと弱点」)</td></tr>
+			<tr><td class="nowrap">1</td><td>対応する形式</td><td>docx ・ xlsx ・ pptx ・ pdf と、旧形式の doc ・ xls ・ ppt (利用者 12/18)。OpenDocument は対象外。doc は、英字だけは IFilter で読めた。<strong>日本語の doc は IFilter が段落の先頭を空で返して欠ける</strong> (実測 12/19)。.doc で空のチャンクが出たときだけ、Word の COM で読み直す (利用者 12/19 の A 案)</td></tr>
+			<tr><td class="nowrap">1 の補足</td><td>Word で補う仕組み</td><td>子が、.doc で 0 文字の本文チャンクを見つけたら、終了コード 5 で IFilter の分を返す。親が PowerShell で Word を読み取り専用で開き、本文を取る。時間の上限を過ぎたら、PowerShell が書いた Word の番号を指して止める。ほかの文書を開いている Word は閉じない。Word が使えないときは、IFilter の分と「本文が欠けている疑い」を出して終了コード 1 (試験用の切り替え <code>OFFICE_TEST_NO_WORD</code>)</td></tr>
 			<tr><td class="nowrap">2</td><td>実装言語</td><td>Rust (利用者 12/18)。置き場は、既存の Rust 版 (<code>src/psh-rs</code> ・ <code>src/ui-lock-rs</code>) に倣って <code>src/office-rs</code> (利用者 12/18「進めて (office-rs で)」。名前の末尾の <code>-rs</code> は、TypeScript 版を持たない道具でも付ける)。TypeScript 版は作らない</td></tr>
-			<tr><td class="nowrap">3</td><td>旧形式の読み方</td><td>A 案 (利用者 12/18): IFilter を先に試し、読めなければ COM に落とす。実測で IFilter だけで足りたため、COM に落とす道は作っていない</td></tr>
+			<tr><td class="nowrap">3</td><td>旧形式の読み方</td><td>A 案 (利用者 12/18): IFilter を先に試し、読めなければ COM に落とす。xls ・ ppt は IFilter だけで足りた。doc は日本語で欠けたため、12/19 に Word の COM に落とす道を足した (1 の補足)</td></tr>
 			<tr><td class="nowrap">4</td><td>新しい形式の読み方</td><td>docx ・ xlsx ・ pptx も IFilter。file-manager の zip + XML の読み方は流用しなかった (セルの番地 ・ 表の形が要るときの後続)。file-manager は読むだけで、書き換えていない</td></tr>
 			<tr><td class="nowrap">5</td><td>pdf の読み方</td><td><code>pdftotext -enc UTF-8</code> を呼ぶ。<code>Windows.Data.Pdf</code> は IFilter ではなく (LoadIFilter が <code>E_NOINTERFACE</code>)、文字取りに使えない。pdftotext が無い PC では理由を返す</td></tr>
 			<tr><td class="nowrap">6</td><td><code>text</code> との関係</td><td>別コマンド <code>office</code>。<code>text</code> は SJIS ・ UTF-16 のテキスト用で、実装言語 (TypeScript) も依存も違う</td></tr>
@@ -228,7 +229,7 @@
 	<table>
 		<thead><tr><th>弱点</th><th>扱い</th></tr></thead>
 		<tbody>
-			<tr><td><strong>日本語の doc は実測していない</strong>。Word の COM が <code>SaveAs2</code> で止まり、自分では試料を作れなかった (原因不明。Excel と PowerPoint は保存できた)。英字だけの doc は、file-manager の試験用の試料で読めた</td><td>xls ・ ppt と同じ <code>OffFilt.dll</code> で読む。日本語の doc の試料を手に入れたら、試験に足す (後続)</td></tr>
+			<tr><td><strong>日本語の doc は IFilter が段落の先頭を空で返して欠ける</strong> (12/19 実測。Word で開くと本文は全部ある。原因は IFilter 側とみるが、1 つの試料だけの結果で、実際の文書は未確認)。Word の COM の <code>SaveAs2</code> が止まったのは、引数を <code>[ref]</code> の型付きの変数にしないと起きた (型付きにしたら止まらなくなった)</td><td>.doc で空のチャンクが出たときだけ、Word の COM で読み直す。欠けても空のチャンクが出ない形があれば、検知できない</td></tr>
 			<tr><td>pdf は pdftotext が PATH に要る。日本語の縦書き ・ 画像だけの pdf は取れない</td><td>無い PC では理由を返す。OCR は対象外</td></tr>
 			<tr><td>IFilter の平文は、Excel のセルの番地 ・ 表の形 ・ 書式を含まない (xls の数値は <code>12345.00</code> と書式付きで出る)</td><td>構造が要る場面が出たら、OOXML を自前で読む道 (後続)</td></tr>
 			<tr><td>拡張子が未知のファイルも IFilter に回す。バイナリが出る可能性がある</td><td>許可リストか警告かを後続で決める (ソースレビューの ❔G)</td></tr>
@@ -243,7 +244,7 @@
 <section class="ch05" id="ch05">
 	<h1>後続</h1>
 	<ol>
-		<li><strong>日本語の doc の実測</strong>: 英字だけの doc は読めた (12/18)。日本語の本文の doc で確かめ、試験に足す。</li>
+		<li><strong>実際の日本語の doc での確認</strong>: 作った試料 1 つだけで確かめた (12/19)。実際の文書で、欠けの検知 (空のチャンク) が当たるかを確かめる。</li>
 		<li><strong>COM に落とす道</strong>: IFilter が応えない形式が出たとき。Word の COM が止まる原因の調査を含む。</li>
 		<li><strong>OOXML の構造 (セルの番地 ・ 表の形)</strong>: file-manager の <code>office.rs</code> (zip + XML) の流用を、利用者に確かめてから検討する。</li>
 		<li><strong>file-manager への連絡 (済・誤報)</strong>: 返信 (m261218-05) で、file-manager の旗 31 は 16 を含み、全形式で取れると分かった。誤報で、こちらの測定の不足 (16 を含む組み合わせを試していなかった) だった。以下は、頼んだときの記述。<code>src/fs/ifilter.rs</code> の初期化の旗が、この PC の実測で xls ・ ppt を取れなくする旗を含む。中身の検索で xls ・ ppt が読めているかの確認を、chat で頼んだ (12/18 22:04、m261218-04)。返信を待つ。</li>
