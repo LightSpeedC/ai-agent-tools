@@ -46,8 +46,12 @@ function Get-ChildRoots([int]$parentId, [datetime]$since) {
 }
 
 function Stop-Tree([int]$processId) {
-	# 止める相手がすでに居ないときの失敗は、無視する
+	# 止められないとき（相手がすでに居ない・終了できない）の失敗は、無視する。
+	# Stop のままだと、taskkill の標準エラーが例外になり、呼び出し元の一括実行ごと止まる（i261221-01）
+	$ErrorActionPreference = 'Continue'
 	& taskkill /PID $processId /T /F 2>&1 | Out-Null
+	# 0 以外は、子孫のどれかを止められなかった可能性がある
+	return ($LASTEXITCODE -eq 0)
 }
 
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -62,17 +66,33 @@ $started = $p.StartTime
 $finished = $p.WaitForExit($TimeoutSec * 1000)
 
 if (-not $finished) {
-	Stop-Tree $p.Id
+	$stopped = Stop-Tree $p.Id
 	$null = $p.WaitForExit(5000)
-	Write-Host ('⏱️ ' + $label + ': ' + $TimeoutSec + ' 秒で時間切れ。子孫ごと止めました') -ForegroundColor Yellow
+	if ($p.HasExited -and -not $stopped) {
+		Write-Host ('⏱️ ' + $label + ': ' + $TimeoutSec + ' 秒で時間切れ') -ForegroundColor Yellow
+		Write-Host ('⚠️ ' + $label + ': 子孫を止められなかった可能性があります') -ForegroundColor Yellow
+	}
+	elseif ($p.HasExited) {
+		Write-Host ('⏱️ ' + $label + ': ' + $TimeoutSec + ' 秒で時間切れ。子孫ごと止めました') -ForegroundColor Yellow
+	}
+	else {
+		Write-Host ('⏱️ ' + $label + ': ' + $TimeoutSec + ' 秒で時間切れ') -ForegroundColor Yellow
+		Write-Host ('⚠️ ' + $label + ': プロセス ' + $p.Id + ' を止められませんでした（残っています）') -ForegroundColor Yellow
+	}
 	exit 124
 }
 
 $code = $p.ExitCode
 $left = Get-ChildRoots $p.Id $started
 if ($left.Count -gt 0) {
-	foreach ($c in $left) { Stop-Tree ([int]$c.ProcessId) }
-	Write-Host ('⚠️ ' + $label + ': 試験が残したプロセス ' + $left.Count + ' 本を止めました') -ForegroundColor Yellow
+	foreach ($c in $left) { $null = Stop-Tree ([int]$c.ProcessId) }
+	# 止まったかは、実際に残っているかで数える
+	Start-Sleep -Milliseconds 200
+	$alive = @($left | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+	Write-Host ('⚠️ ' + $label + ': 試験が残したプロセス ' + $left.Count + ' 本のうち ' + ($left.Count - $alive.Count) + ' 本を止めました') -ForegroundColor Yellow
+	if ($alive.Count -gt 0) {
+		Write-Host ('⚠️ ' + $label + ': ' + $alive.Count + ' 本は止められませんでした（残っています）') -ForegroundColor Yellow
+	}
 }
 Write-Host ('  （' + $label + ' ' + [math]::Round($sw.Elapsed.TotalSeconds, 1) + ' 秒）') -ForegroundColor DarkGray
 exit $code

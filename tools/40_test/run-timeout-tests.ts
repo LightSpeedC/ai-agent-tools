@@ -41,16 +41,21 @@ function waitFor(cond: () => boolean, ms: number): boolean {
 
 type Run = { code: number; out: string; ms: number };
 
-/** 試験の代わりの node のスクリプトを、上限付きで走らせる */
-function invoke(script: string, timeoutSec: number): Run {
+/** 試験の代わりの node のスクリプトを、上限付きで走らせる。pathFirst は PATH の先頭に足すフォルダ */
+function invoke(script: string, timeoutSec: number, pathFirst: string = ''): Run {
 	const t0 = Date.now();
+	const env = { ...process.env };
+	if (pathFirst) {
+		const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
+		env[key] = pathFirst + path.delimiter + (env[key] ?? '');
+	}
 	const r = spawnSync('powershell', [
 		'-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper,
 		'-FilePath', process.execPath,
 		'-ArgumentLine', script,
 		'-TimeoutSec', String(timeoutSec),
 		'-Name', 'テスト用',
-	], { encoding: 'utf8', timeout: 120000 });
+	], { encoding: 'utf8', timeout: 120000, env });
 	return { code: r.status ?? -1, out: (r.stdout ?? '') + (r.stderr ?? ''), ms: Date.now() - t0 };
 }
 
@@ -124,6 +129,32 @@ console.log('\n[4 正常終了のあとに残ったプロセス]');
 	check('残したことを ⚠️ で知らせる', r.out.includes('⚠️') && r.out.includes('残した'), r.out);
 	check('残ったプロセスが止まっている', pid > 0 && waitFor(() => !alive(pid), 5000), 'pid ' + pid + ' が残っている');
 	if (pid > 0 && alive(pid)) { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F']); }
+}
+
+// ---- 6. 止める道具（taskkill）が失敗しても、ランチャは止まらない（i261221-01） ----
+// 失敗の標準エラーが例外になると、run-all-tests.ps1 ごと止まり、残りの試験が流れない
+console.log('\n[6 taskkill が失敗する]');
+{
+	// PATH の先頭に、必ず失敗する taskkill を置く。止まらない子は、自分で 20 秒後に終わる
+	// （ランチャが待つのは約 7 秒。子が先に終わると検査が揺れるので、余裕を持たせる）
+	const fake = path.join(work, 'fake');
+	fs.mkdirSync(fake, { recursive: true });
+	write('fake/taskkill.cmd', '@echo ERROR: could not be terminated. 1>&2\r\n@exit /b 1\r\n');
+	const r = invoke(write('slow20.mjs', 'setTimeout(() => {}, 20000);\n'), 2, fake);
+	check('時間切れは、終了コード 124 のまま', r.code === 124, JSON.stringify(r));
+	check('止められなかったことを ⚠️ で知らせる', r.out.includes('⚠️') && r.out.includes('止められ'), r.out);
+	check('例外を出さない', !r.out.includes('NativeCommandError'), r.out);
+
+	const sleeper = write('sleeper3.mjs', 'setTimeout(() => {}, 20000);\n').split('\\').join('/');
+	const leaver = write('leaver3.mjs', [
+		"import { spawn } from 'node:child_process';",
+		`spawn(process.execPath, ['${sleeper}'], { stdio: 'ignore', detached: true }).unref();`,
+	].join('\n') + '\n');
+	const l = invoke(leaver, 20, fake);
+	check('残ったプロセスを止められなくても、試験の 0 を返す', l.code === 0, JSON.stringify(l));
+	check('残ったプロセスを止められなかったことを ⚠️ で知らせる', l.out.includes('止められませんでした'), l.out);
+	// 残した子が自分で終わるのを待つ（作業フォルダを消す前に）
+	spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},20500)']);
 }
 
 // ---- 5. 一括実行のランチャが、これを使い、-Wait を使っていない ----
