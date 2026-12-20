@@ -25,6 +25,7 @@
 		issue confirm <id> [--undo] [--root <dir>] [--json]         報告元の確認 (confirmed) を直す (その行だけ。フォルダは動かさない)
 		issue archive --closed-before <yyyy-mm-dd> [--dry-run] [--root <dir>] [--json]
 		issue archive <group|番号> ・ issue unarchive <group> [--root <dir>] [--json]
+		issue regroup <旧> <新> [--dry-run] [--root <dir>] [--json]   グループ名を一括で付け替える
 		issue render [<id>…] [--state … | --all] [--group <g>] [--out <ファイル>] [--standalone] [--root <dir>] [--json]
 		                                                            HTML を作る (開かない。既定は _issues.html。渡す用は --standalone --out)
 		issue view [--state … | --all] [--group <g>] [--root <dir>] [--json]
@@ -40,7 +41,7 @@ import { Flow, Usage, FileFormat } from './usage.ts';
 import { runCheck, runInit, runNew, runShow, runChoice } from './cmd-basic.ts';
 import { runSearch, runSet, runTodo, runList } from './cmd-state.ts';
 import { runView, runRender } from './cmd-view.ts';
-import { runConfirm, runStats, runBackfillClosed, runGroupMove } from './cmd-group.ts';
+import { runConfirm, runStats, runBackfillClosed, runGroupMove, runRegroup } from './cmd-group.ts';
 import { runMigrate } from './cmd-migrate.ts';
 import { runDecide } from './cmd-decide.ts';
 
@@ -62,6 +63,7 @@ const commands: Record<string, (rest: string[]) => number> = {
 	'backfill-closed': runBackfillClosed,
 	archive: (rest) => runGroupMove(rest, 'archive'),
 	unarchive: (rest) => runGroupMove(rest, 'unarchive'),
+	regroup: runRegroup,
 	migrate: runMigrate,
 	decide: runDecide,
 	choice: runChoice,

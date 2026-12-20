@@ -1,5 +1,5 @@
-/** 報告元の確認・片付け・統計・完了日の補完: confirm・archive・unarchive・stats・backfill-closed */
-import { UsageError, archiveClosedBefore, archiveGroup, archiveOne, setConfirmed, unarchiveGroup } from './ops.ts';
+/** 報告元の確認・片付け・統計・完了日の補完: confirm・archive・unarchive・regroup・stats・backfill-closed */
+import { UsageError, archiveClosedBefore, archiveGroup, archiveOne, regroup, setConfirmed, unarchiveGroup } from './ops.ts';
 import { computeStats, isRealDay } from './stats.ts';
 import { applyBackfill, planBackfill } from './backfill.ts';
 import { ExitOk } from './exit.ts';
@@ -42,6 +42,25 @@ export function runArchiveBefore(rest: string[]): number {
 		for (const s of r.skipped) console.log(`[飛ばした] ${s.id}: ${s.reason}`);
 	}
 	if (!dryRun && r.moved.length > 0) autoRender(root, true);
+	return ExitOk;
+}
+
+/** regroup <旧> <新> [--dry-run] (課題 i261220-01) */
+export function runRegroup(rest: string[]): number {
+	const o = parseOptions(rest, { valued: ['--root'], flags: ['--json', '--dry-run'], positionals: 2 });
+	const [from, to] = o.positionals;
+	if (from === undefined || to === undefined) throw new UsageError('旧と新のグループが要る (issue regroup <旧> <新> [--dry-run])');
+	const root = existingRoot(o);
+	const r = regroup(root, from, to, o.flags.has('--dry-run'));
+	if (o.flags.has('--json')) {
+		console.log(JSON.stringify({ from: r.from, to: r.to, dryRun: r.dryRun, ids: r.ids, count: r.ids.length, groupsTxt: r.groupsTxt }));
+	} else {
+		const tail = r.ids.length > 0 ? ': ' + r.ids.join(' ・ ') : '';
+		console.log(r.dryRun
+			? `[OK] 付け替える (--dry-run。まだ書いていない) ${r.ids.length} 件${tail}`
+			: `[OK] グループ ${r.from} の ${r.ids.length} 件を ${r.to} に付け替えた${tail}`);
+	}
+	if (!r.dryRun) autoRender(root, true);
 	return ExitOk;
 }
 

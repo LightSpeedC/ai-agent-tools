@@ -23,6 +23,7 @@ exit: 5
   issue archive <group|番号> [--root <dir>] [--json]             グループの全件が済なら、archived/ へ動かす。番号なら済の課題 1 件だけを動かす
   issue archive --closed-before <yyyy-mm-dd> [--dry-run] [--root <dir>] [--json]   済にした日 (closed。無ければ立てた日) がその日より前の済の課題を、グループを問わずまとめて動かす
   issue unarchive <group> [--root <dir>] [--json]                archived/ のグループを、done/ へ戻す
+  issue regroup <旧> <新> [--dry-run] [--root <dir>] [--json]    グループ名を一括で付け替える (全部のフォルダの課題の group の行と groups.txt。ファイルは動かさず、decisions は変えない。--dry-run は件数と番号だけ)
   issue decide new --parent <番号> --title <問い> --option <文> [--option <文> …] --chosen <A|B|…|A,C>
                   [--status 決めた|仮に決めた|答え待ち] [--slug <件名>] [--refs <番号,…>] [--replaces <id,…>] [--legacy <:名前:旧番号,…>] [--body <本文>] [--root <dir>] [--json]
                                                                  決定を decisions/ に記録する (id は <親>-d<連番>)

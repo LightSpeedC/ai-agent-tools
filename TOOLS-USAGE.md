@@ -2,7 +2,7 @@
 
 HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。
 
-> 📅 作成: 2026-09-04 / 更新: 2026-12-19
+> 📅 作成: 2026-09-04 / 更新: 2026-12-20
 
 [^^](README.md) ／ [タグ対応仕様](notes/10_plan/html2md-tag-spec.md) ／ [クラス名の取り決め](notes/90_rules/html-class-rules.md)
 
@@ -941,6 +941,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 | `issue set <id> --state 済 --unconfirmed` | 報告元の確認 (`confirmed`) が未のまま済にする (確認が取れていないが、利用者が済にしてよいと決めたとき)。`confirmed: false` は残る。`--unconfirmed` を付けない `--state 済` は、今までどおり、確認が true でないと断る。やることの未・着手が残っているときも断る。`--state 済` 以外には付けられない。確認が未の済の課題は、`issue archive` で動かせない (確認してから) |
 | `issue list --unconfirmed` | 報告元の確認が false の課題の一覧。済 ・ archived も含む (`--state` ・ `--all` を付ければ、その範囲で絞る)。「済だが確認が未」を、あとでまとめて確かめるために使う |
 | `issue archive <グループ>` | 全件が済のグループを `archived/` へ動かす。`issue archive <番号>` なら、済の課題 1 件だけを動かす。`issue archive --closed-before <yyyy-mm-dd>` なら、済にした日 (`closed`。無ければ立てた日) がその日より前の済の課題をまとめて動かす (`--dry-run` で先に一覧を見る。旧名の `--done-before` も受ける。両方を渡すと終了コード 5)。保管したグループにも、`issue new` で立てられる |
+| `issue regroup <旧> <新>` | グループ名を一括で付け替える (済 ・ 保管も含む全部の課題の `group:` の行と、`groups.txt`)。`<新>` が既にあれば、まとまる (元には戻せない)。`--dry-run` は件数と番号だけを出し、書かない。決定の記録は変えない。commit しない |
 | `issue check` | 課題ファイルを検査する。commit の前に流す。`--todo-max` ・ `--since` で書き方の警告 7 種を調整する (上の「やってはいけない書き方」)。済でない課題が `closed` を持つ警告の code は `closed-folder` (`--json` の `findings[].code` を読む側は、この名前を見る) |
 | `issue render` ・ `issue view` | 一覧の HTML を作る (`view` は作って開く)。`--out` ・ id ・ `--group` を渡さない `render` は、`_issues.html` と保管の `_issues-archive.html` の両方を作り直す (中身が同じなら書かない。240-A)。`--all` は `_issues.html` に保管も含める指定。決定は、親の課題の下と、最後の「課題の外の決定」の章に出る |
 | `issue choice next` | 選択肢の通し番号 (`202-A` の `202`) を 1 つ予約して出す。案を出す前に呼び、出た番号を使う (子セッションでも重ならない)。予約のほか、決定の `legacy_ids` と、決定の題の頭の番号 (`243: …`) も、使った番号として数える |

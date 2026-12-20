@@ -144,7 +144,7 @@
 	<div class="inner">
 		<h1>課題ファイルの形と検査の仕様 (ai-agent-tools)</h1>
 		<p class="lead">課題管理ツール <code>issue</code> が読み ・ 検査する、課題ファイルと <code>project-uuid.txt</code> の形と、番号の予約。いまは、読み込み ・ <code>issue check</code> ・ <code>init</code> ・ <code>new</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>set</code> ・ <code>todo</code> ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> ・ <code>render</code> ・ <code>decide</code> ・ <code>choice</code> まで。</p>
-		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-19</p>
+		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-20</p>
 	</div>
 </div>
 
@@ -546,6 +546,15 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	</ul>
 	<ul>
 		<li>この小節の操作は、すべて<strong>作業ツリーのファイルを変えるだけで、commit しない</strong></li>
+	</ul>
+	<h2><code>issue regroup &lt;旧&gt; &lt;新&gt; [--dry-run] [--root &lt;dir&gt;] [--json]</code> (グループ名の付け替え)</h2>
+	<ul>
+		<li>課題 i261220-01。<code>todo/</code> ・ <code>doing/</code> ・ <code>done/</code> ・ <code>archived/</code> のうち、<code>group:</code> が <code>&lt;旧&gt;</code> の課題の、その行だけを書き換える。ファイルは動かさない。決定 (<code>decisions/</code>) は変えない。commit しない。書き換えたら <code>_issues.html</code> と保管の一覧を作り直す</li>
+		<li><code>&lt;新&gt;</code> は、既にあるグループでもよい (まとめる)。まとめたあとは、逆の <code>regroup</code> では元に分けられない</li>
+		<li><code>items/groups.txt</code> があれば直す: 旧の行だけあれば同じ位置で新にする ・ 新もあれば旧の行を消す ・ どちらも無ければ新を末尾に足す ・ 新だけなら変えない</li>
+		<li>書く前に全件を確かめ、次のときは 1 件も書き換えない。終了コード 1: メタ情報を読めない課題がある ・ 対象の課題か <code>groups.txt</code> に BOM・CR があるか、UTF-8 でない ・ 旧の課題が 0 件で <code>groups.txt</code> にも旧の行が無い。終了コード 5: <code>&lt;旧&gt;</code> と <code>&lt;新&gt;</code> が同じ ・ 空 ・ 改行あり ・ <code>&lt;新&gt;</code> が <code>|</code> だけか課題番号の形</li>
+		<li>途中で書き込みに失敗したら、同じコマンドを流し直す (課題が 0 件でも、<code>groups.txt</code> に旧の行が残っていれば直して終了コード 0)</li>
+		<li><code>--dry-run</code> は、同じ検査をして、件数と番号だけを出し、何も書かない。<code>--json</code> は <code>{ from, to, dryRun, ids, count, groupsTxt }</code> (<code>groupsTxt</code> は <code>replaced</code> ・ <code>removed</code> ・ <code>added</code> ・ <code>unchanged</code> ・ <code>none</code>)</li>
 	</ul>
 	<h2><code>issue stats [--since &lt;yyyy-mm-dd&gt;] [--until &lt;yyyy-mm-dd&gt;] [--root &lt;dir&gt;] [--json]</code> (日別の集計)</h2>
 	<ul>

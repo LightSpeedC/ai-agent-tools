@@ -533,6 +533,89 @@ export function unarchiveGroup(root: string, group: string): GroupMoveResult {
 	return { group, moved: sorted.map((m) => m.id), already: 0 };
 }
 
+// ---- グループ名の付け替え (regroup。課題 i261220-01) ----
+
+export type GroupsTxtChange = 'replaced' | 'removed' | 'added' | 'unchanged' | 'none';
+export type RegroupResult = { from: string; to: string; dryRun: boolean; ids: string[]; groupsTxt: GroupsTxtChange };
+
+/** 書き戻して壊れるファイル (BOM ・ CR ・ UTF-8 でないバイト) は書き換えないので、生の内容を読み直して確かめる */
+function readClean(abs: string, rel: string): string {
+	const bytes = fs.readFileSync(abs);
+	const raw = bytes.toString('utf8');
+	if (!Buffer.from(raw, 'utf8').equals(bytes)) throw new Failure(`${rel} が UTF-8 でない。直してから (何も書き換えない)`);
+	if (raw.startsWith('﻿') || raw.includes('\r')) throw new Failure(`${rel} に BOM か CR (CRLF) がある。issue check で確かめて直してから (何も書き換えない)`);
+	return raw;
+}
+
+/** groups.txt の直し方。旧の行だけなら同じ位置で置換、新もあれば旧を消す、どちらも無ければ新を足す */
+function planGroupsTxt(raw: string, from: string, to: string): { change: GroupsTxtChange; text: string } {
+	const lines = raw.split('\n');
+	const names = lines.map((l) => l.trim());
+	const at = names.indexOf(from);
+	const hasTo = names.includes(to);
+	if (at >= 0) {
+		if (hasTo) return { change: 'removed', text: lines.filter((_, i) => names[i] !== from).join('\n') };
+		return { change: 'replaced', text: lines.map((l, i) => names[i] === from ? to : l).join('\n') };
+	}
+	if (hasTo) return { change: 'unchanged', text: raw };
+	return { change: 'added', text: (raw === '' || raw.endsWith('\n') ? raw : raw + '\n') + to + '\n' };
+}
+
+/**
+ * グループ <from> の課題の group の行を <to> にする。全部のフォルダが対象で、ファイルは動かさない。decisions は触らない。
+ * 書く前に全件を確かめ、1 件でも書けないものがあれば何も書き換えない
+ */
+export function regroup(root: string, from: string, to: string, dryRun: boolean): RegroupResult {
+	const a = singleLine(from, '<旧>');
+	const b = singleLine(to, '<新>');
+	if (a === b) throw new UsageError('<旧> と <新> が同じ');
+	// | だけは meta が塊の始まりと読み、番号の形は issue archive が課題番号と読む
+	if (b === '|' || /^i\d{6}-[0-9a-zA-Z]{2}$/.test(b)) throw new UsageError(`<新> に使えない名前: ${b}`);
+	const { members, unreadable } = loadAll(root, [...Folders]);
+	if (unreadable.length > 0) throw new Failure(`メタ情報を読めない課題があり、付け替えられない: ${unreadable.join(' ・ ')} (issue check で確かめる)`);
+	const mine = members.filter((m) => m.group === a).sort((x, y) => compareId(x.id, y.id));
+
+	const writes: { abs: string; text: string }[] = [];
+	for (const m of mine) {
+		const rel = `${ItemsRel}/${m.folder}/${m.name}`;
+		const abs = path.join(itemsDirOf(root), m.folder, m.name);
+		const raw = readClean(abs, rel);
+		const lines = raw.split('\n');
+		// 行番号と値は、いま読んだ内容から取る (読み直す間に変わっていたら書かない)
+		const pair = splitIssue(raw).parsed.pairs.find((p) => p.key === 'group');
+		const at = (pair?.line ?? 0) - 1;
+		if (at < 0 || pair?.value !== a ||!/^group:\s*(?!\|\s*$)\S/.test(lines[at])) throw new Failure(`${rel} の group の行を書き換えられない形 (何も書き換えない)`);
+		lines[at] = `group: ${b}`;
+		writes.push({ abs, text: lines.join('\n') });
+	}
+
+	const groupsFile = path.join(itemsDirOf(root), 'groups.txt');
+	let groupsTxt: GroupsTxtChange = 'none';
+	let groupsNext: string | null = null;
+	let listed = false;
+	if (fs.existsSync(groupsFile)) {
+		const raw = readClean(groupsFile, `${ItemsRel}/groups.txt`);
+		listed = raw.split('\n').some((l) => l.trim() === a);
+		const plan = planGroupsTxt(raw, a, b);
+		groupsTxt = plan.change;
+		if (plan.text !== raw) groupsNext = plan.text;
+	}
+	// 旧の行だけが残っている (途中で失敗したあとの流し直し ・ 課題の無いグループ名) なら、groups.txt を直す
+	if (mine.length === 0 && !listed) throw new Failure(`グループ ${a} の課題が無い`);
+
+	if (!dryRun) {
+		// groups.txt を先に書く (課題が残っていれば、流し直しで拾える。逆順だと、足すはずの新が抜ける)
+		if (groupsNext !== null) writeText(groupsFile, groupsNext);
+		let done = 0;
+		try {
+			for (const w of writes) { writeText(w.abs, w.text); done++; }
+		} catch (e) {
+			throw new Failure(`${writes.length} 件のうち ${done} 件を書いたところで失敗した (${(e as NodeJS.ErrnoException).code ?? '書けない'})。原因を除いて、同じコマンドを流し直す`);
+		}
+	}
+	return { from: a, to: b, dryRun, ids: mine.map((m) => m.id), groupsTxt };
+}
+
 // ---- やること (todo) ----
 
 export type TodoItem = { n: number; state: string; text: string };

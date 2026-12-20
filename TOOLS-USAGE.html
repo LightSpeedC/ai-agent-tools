@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-19</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-20</p>
 	</div>
 </div>
 
@@ -1194,6 +1194,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 			<tr><td class="nowrap"><code>issue set &lt;id&gt; --state 済 --unconfirmed</code></td><td>報告元の確認 (<code>confirmed</code>) が未のまま済にする (確認が取れていないが、利用者が済にしてよいと決めたとき)。<code>confirmed: false</code> は残る。<code>--unconfirmed</code> を付けない <code>--state 済</code> は、今までどおり、確認が true でないと断る。やることの未・着手が残っているときも断る。<code>--state 済</code> 以外には付けられない。確認が未の済の課題は、<code>issue archive</code> で動かせない (確認してから)</td></tr>
 			<tr><td class="nowrap"><code>issue list --unconfirmed</code></td><td>報告元の確認が false の課題の一覧。済 ・ archived も含む (<code>--state</code> ・ <code>--all</code> を付ければ、その範囲で絞る)。「済だが確認が未」を、あとでまとめて確かめるために使う</td></tr>
 			<tr><td class="nowrap"><code>issue archive &lt;グループ&gt;</code></td><td>全件が済のグループを <code>archived/</code> へ動かす。<code>issue archive &lt;番号&gt;</code> なら、済の課題 1 件だけを動かす。<code>issue archive --closed-before &lt;yyyy-mm-dd&gt;</code> なら、済にした日 (<code>closed</code>。無ければ立てた日) がその日より前の済の課題をまとめて動かす (<code>--dry-run</code> で先に一覧を見る。旧名の <code>--done-before</code> も受ける。両方を渡すと終了コード 5)。保管したグループにも、<code>issue new</code> で立てられる</td></tr>
+			<tr><td class="nowrap"><code>issue regroup &lt;旧&gt; &lt;新&gt;</code></td><td>グループ名を一括で付け替える (済 ・ 保管も含む全部の課題の <code>group:</code> の行と、<code>groups.txt</code>)。<code>&lt;新&gt;</code> が既にあれば、まとまる (元には戻せない)。<code>--dry-run</code> は件数と番号だけを出し、書かない。決定の記録は変えない。commit しない</td></tr>
 			<tr><td class="nowrap"><code>issue check</code></td><td>課題ファイルを検査する。commit の前に流す。<code>--todo-max</code> ・ <code>--since</code> で書き方の警告 7 種を調整する (上の「やってはいけない書き方」)。済でない課題が <code>closed</code> を持つ警告の code は <code>closed-folder</code> (<code>--json</code> の <code>findings[].code</code> を読む側は、この名前を見る)</td></tr>
 			<tr><td class="nowrap"><code>issue render</code> ・ <code>issue view</code></td><td>一覧の HTML を作る (<code>view</code> は作って開く)。<code>--out</code> ・ id ・ <code>--group</code> を渡さない <code>render</code> は、<code>_issues.html</code> と保管の <code>_issues-archive.html</code> の両方を作り直す (中身が同じなら書かない。240-A)。<code>--all</code> は <code>_issues.html</code> に保管も含める指定。決定は、親の課題の下と、最後の「課題の外の決定」の章に出る</td></tr>
 			<tr><td class="nowrap"><code>issue choice next</code></td><td>選択肢の通し番号 (<code>202-A</code> の <code>202</code>) を 1 つ予約して出す。案を出す前に呼び、出た番号を使う (子セッションでも重ならない)。予約のほか、決定の <code>legacy_ids</code> と、決定の題の頭の番号 (<code>243: …</code>) も、使った番号として数える</td></tr>
