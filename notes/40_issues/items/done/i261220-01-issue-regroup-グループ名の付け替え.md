@@ -5,8 +5,9 @@ title: issue: グループ名を一括で付け替える regroup を足す
 group: issue ツール
 created: 2026-12-20
 started: 2026-12-20 18:15
+closed: 2026-12-20 18:21
 from: file-manager
-confirmed: false
+confirmed: true
 refs: m261220-0a
 ---
 
@@ -33,4 +34,4 @@ file-manager の依頼 (m261220-0a)。issue regroup <旧> <新> [--dry-run]。do
 ## やること
 - [済] regroup を実装し、試験 (run-issue-regroup-tests.ts。28 件) ・ ヘルプ ・ 仕様 ・ TOOLS-USAGE を直す
 - [済] 事前レビューとソースレビュー (サブエージェント) の指摘を直す。直さない: 名前の形が違う .md は飛ばす (archive と同じ) ・ groups.txt の旧の行が 2 本 (check がエラーにする状態)
-- [未] file-manager の確認を受ける
+- [済] file-manager の確認を受ける
