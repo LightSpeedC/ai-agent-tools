@@ -12,6 +12,7 @@
 
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -85,6 +86,10 @@ try {
 	const logs = fs.readdirSync(logDir).filter((n) => n.startsWith('failing-child_') && n.endsWith('.log'));
 	check('ログのファイルが 1 本できる (名前は 子の名前_日時.log)', logs.length === 1, JSON.stringify(logs));
 	const logText = logs.length === 1 ? fs.readFileSync(path.join(logDir, logs[0]), 'utf8') : '';
+	// PC を移すと、どの PC で流れた回かが後から分からなくなる。1 行目の 開始 と並べて残す
+	const hostLine = /^# ホスト名: (.+)$/m.exec(logText.replace(/\r\n/g, '\n'));
+	check('ログに、実行した PC のホスト名が残る', hostLine !== null && hostLine[1].toLowerCase() === os.hostname().toLowerCase(), 'ホスト名の行=' + (hostLine === null ? '無し' : '有り (値が違う)'));
+	check('ログのファイル名には、ホスト名を入れない', logs.length === 1 && !logs[0].toLowerCase().includes(os.hostname().toLowerCase()), 'ファイル名にホスト名がある');
 	check('ログに、子の日本語の行が、化けずに入る', logText.includes('日本語の行 ・ ①'), logText);
 	check('ログに、UTF-8 で直接書かれた行も、化けずに入る (1 本の流れに 2 つの文字コードが混ざる)', logText.includes('UTF-8 の行 ・ ②'), logText);
 	check('画面にも、UTF-8 で直接書かれた行を出す', r.out.includes('UTF-8 の行 ・ ②'), r.out);
