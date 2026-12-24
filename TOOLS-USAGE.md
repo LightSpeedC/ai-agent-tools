@@ -2,7 +2,7 @@
 
 HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。
 
-> 📅 作成: 2026-09-04 / 更新: 2026-12-20
+> 📅 作成: 2026-09-04 / 更新: 2026-12-24
 
 [^^](README.md) ／ [タグ対応仕様](notes/10_plan/html2md-tag-spec.md) ／ [クラス名の取り決め](notes/90_rules/html-class-rules.md)
 
@@ -825,15 +825,16 @@ safe-push "<リポジトリ>" common-rules.md rules  # 名指しのパスだけ�
 | 場面 | 打つコマンド | 起きること |
 |---|---|---|
 | 1. 使い始める | `issue init` | `notes/40_issues/items/` と `project-uuid.txt` を作る。プロジェクトで 1 回だけ。作ったら commit する |
-| 2. 課題を立てる | `issue new --title <題> --group <グループ> [--body <本文>] [--from <報告元>] [--refs <番号,…>]` | `todo/` にファイルができ、番号 (`i261205-01`) が出る。`--from` を付けると `confirmed: false` も付く。報告元がある課題は、済にする前に確認が要る (場面 7) |
+| 2. 課題を立てる | `issue new --title <題> --group <グループ> [--body <本文>] [--from <報告元>] [--refs <番号,…>]` | `todo/` にファイルができ、番号 (`i261205-01`) が出る。`--from` を付けると `confirmed: false` も付く (報告元の確認がまだ、の印。場面 8) |
 | 3. やることを足す | `issue todo <id> --add <文>` | `- [未] 文` の行が、最後のやることの次に入る (無ければ末尾に `## やること` を作る)。番号は字下げした行も含め上から通し |
 | 4. 今の状態を見る | `issue list` ・ `issue todo <id>` ・ `issue show <id>` ・ `issue view` | `list` は未・着手の一覧、`todo` はやることを番号付きで、`show` は 1 件の中身。`view` は `_issues.html` を作り直して、既定のアプリで開く |
 | 5. 課題に着手するとき | `issue set <id> --state 着手` | やることに取りかかる前に打つ。ファイルが `doing/` へ動き、`started` に JST の日時が入る |
 | 6. やることが済んだとき | `issue todo <id> --done <n>` | n 番目が `[済]` になる。取りかかったときは `--doing <n>` (`[着手]`)、戻すときは `--undone <n>`。見送るときは `--skip <n> --by <誰> --reason <理由>` (`- [済] [見送り] (誰・日付・理由: …) 元の文` にする。見送りは済として数える) |
-| 7. 課題が済んだとき | `issue confirm <id>` (報告元があるときだけ。報告元が確かめて OK と返したら) → `issue set <id> --state 済` | ファイルが `done/` へ動き、`closed` に JST の日時が入る |
-| 8. 片付ける | `issue archive <グループ\|番号>` | グループの全件が済で、確認待ち (`confirmed` が false) が無ければ `archived/` へ動かす。`--unconfirmed` で済にした 1 件があると、グループ全体が止まる。番号なら済の 1 件だけを動かす (確認待ちなら動かせない) |
+| 7. 課題が済んだとき | `issue set <id> --state 済` | ファイルが `done/` へ動き、`closed` に JST の日時が入る。報告元の確認が未 (`confirmed: false`) でも済にでき、`[注意]` が出る |
+| 8. 報告元が確かめたとき | `issue confirm <id>` | 報告元があるときだけ。報告元が確かめて OK と返したら打つ。`confirmed` が `true` になる。済にする前でも後でもよい |
+| 9. 片付ける | `issue archive <グループ\|番号>` | グループの全件が済で、確認待ち (`confirmed` が false) が無ければ `archived/` へ動かす。確認待ちのまま済にした 1 件があると、グループ全体が止まる。番号なら済の 1 件だけを動かす (確認待ちなら動かせない) |
 
-**済にできない条件** (どちらも終了コード 1。何も動かない): **やること (`[未]` ・ `[着手]`) が残っている** ・ **報告元の確認 (`confirmed`) が `true` でない**。両方に当たると、1 つのメッセージに両方が出る。直し方は、やることを `--done` にする ・ 報告元に確かめて `issue confirm` を打つ。確認が取れていないが利用者が済にしてよいと決めたときだけ、`--unconfirmed` を付ける (「主なコマンド」)。
+**済にできない条件** (終了コード 1。何も動かない): **やること (`[未]` ・ `[着手]`) が残っている**。直し方は、やることを `--done` にする。**報告元の確認 (`confirmed`) が `false` でも、済にできる** (決定 322-B)。確認待ちの課題は `issue list --unconfirmed` で探す。
 
 #### やってはいけない書き方
 
@@ -921,7 +922,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 
 **グループと決定。**`items/groups.txt` (1 行 1 グループ) があれば、それに無いグループは `issue new` が断り、`issue check` が警告する。決定は `decisions/` に 1 件 1 ファイルで、`issue decide new` が書く。frontmatter の鍵の順は `schema` ・ `id` ・ `title` ・ `parent` ・ `decided` ・ `chosen` (ここまでが必須) ・ `status` ・ `refs` ・ `replaces` ・ `legacy_ids`。
 
-ファイル名は `<番号>-<件名>.md`。番号の規則は、共通ルール「課題の管理」のとおり。**ほかのプロジェクトからの報告による課題**は、`issue new --from <報告元>` で立てる。報告元の確認が取れたら `issue confirm` を打ってから済にする。
+ファイル名は `<番号>-<件名>.md`。番号の規則は、共通ルール「課題の管理」のとおり。**ほかのプロジェクトからの報告による課題**は、`issue new --from <報告元>` で立てる。報告元の確認が取れたら `issue confirm` を打つ (済にする前でも後でもよい)。
 
 ### 主なコマンド
 
@@ -938,7 +939,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 | `issue backfill-closed [--dry-run \| --apply]` | 既存の済の `closed` を、git の履歴 (済のフォルダに最後に入った commit の author の日時) から埋める。既定は `--dry-run`。一度に 10 件以上が現れた commit (移行) の分は飛ばす |
 | `issue set <id> --version <版> --released "2026-11-17 11:30" --kind fix --note "説明"` | version ・ released ・ kind ・ note を書く (その行だけ。知らない鍵は残る。値が空ならその鍵を消す)。`--note` は複数行にでき、`note: \|` の塊で書く。`released` はハイフン区切りの `yyyy-mm-dd hh:mm` だけ |
 | `issue confirm <id>` | 報告元の確認が取れたことを記録する。`--undo` で未に戻す。**済 (done/ ・ archived/) の課題にも効く** (確認が取れるのは済にしたあとのことが多い。フォルダは動かさない) |
-| `issue set <id> --state 済 --unconfirmed` | 報告元の確認 (`confirmed`) が未のまま済にする (確認が取れていないが、利用者が済にしてよいと決めたとき)。`confirmed: false` は残る。`--unconfirmed` を付けない `--state 済` は、今までどおり、確認が true でないと断る。やることの未・着手が残っているときも断る。`--state 済` 以外には付けられない。確認が未の済の課題は、`issue archive` で動かせない (確認してから) |
+| `issue set <id> --state 済 --unconfirmed` | `--unconfirmed` は、付けなくても同じ動き (今までの呼び出しを壊さないために残してある。決定 322-B)。報告元の確認 (`confirmed`) が未のまま済にすると、`confirmed: false` は残り、`[注意]` が出る (`--json` では `unconfirmed: true`)。やることの未・着手が残っているときは断る。`--state 済` 以外には付けられない。確認が未の済の課題は、`issue archive` で動かせない (確認してから) |
 | `issue list --unconfirmed` | 報告元の確認が false の課題の一覧。済 ・ archived も含む (`--state` ・ `--all` を付ければ、その範囲で絞る)。「済だが確認が未」を、あとでまとめて確かめるために使う |
 | `issue archive <グループ>` | 全件が済のグループを `archived/` へ動かす。`issue archive <番号>` なら、済の課題 1 件だけを動かす。`issue archive --closed-before <yyyy-mm-dd>` なら、済にした日 (`closed`。無ければ立てた日) がその日より前の済の課題をまとめて動かす (`--dry-run` で先に一覧を見る。旧名の `--done-before` も受ける。両方を渡すと終了コード 5)。保管したグループにも、`issue new` で立てられる |
 | `issue regroup <旧> <新>` | グループ名を一括で付け替える (済 ・ 保管も含む全部の課題の `group:` の行と、`groups.txt`)。`<新>` が既にあれば、まとまる (元には戻せない)。`--dry-run` は件数と番号だけを出し、書かない。決定の記録は変えない。commit しない |

@@ -134,13 +134,31 @@ console.log('--- set');
 {
 	const dir = std('set-closed-confirmed', { [Doing + A]: issueText({ from: 'project-a #1', confirmed: 'false' }) });
 	const r = run(['set', 'i261103-01', '--state', '済'], dir);
-	check('報告元の確認 (confirmed) が true でなければ、済にできない (理由に confirmed が出る)', r.code === 1 && exists(dir, Doing + A) && (r.out + r.err).includes('confirmed'), r.out + r.err);
+	const text = exists(dir, Done + A) ? read(dir, Done + A) : '';
+	// 決定 322-B (296-A を改めた): 確認を待たずに済にできる。確認待ちであることは [注意] と confirmed: false で分かる
+	check('報告元の確認が false のままでも、--unconfirmed なしで済にできる', r.code === 0 && exists(dir, Done + A) && !exists(dir, Doing + A), r.out + r.err);
+	check('--unconfirmed なしで済にしても、confirmed: false が残り、[注意] が出る', /^confirmed: false$/m.test(text) && r.out.includes('[注意]') && r.out.includes('issue confirm i261103-01'), r.out + r.err + text);
+	check('--unconfirmed なしで済にした課題があっても、issue check は問題なし', exists(dir, Done + A) && run(['check'], dir).code === 0, run(['check'], dir).out);
+	const again = run(['set', 'i261103-01', '--state', '済'], dir);
+	check('すでに済なら、もう一度流しても [注意] を出さない', again.code === 0 && !(again.out + again.err).includes('[注意]'), again.out + again.err);
+}
+{
+	const dir = std('set-closed-confirmed-json', { [Doing + A]: issueText({ from: 'project-a #1', confirmed: 'false' }) });
+	const r = run(['set', 'i261103-01', '--state', '済', '--json'], dir);
+	let p: { unconfirmed?: boolean } = {};
+	try { p = JSON.parse(r.out); } catch { /* 下で落ちる */ }
+	check('--unconfirmed なしの --json にも、unconfirmed: true が出る', r.code === 0 && p.unconfirmed === true, r.out + r.err);
+}
+{
+	const dir = std('set-closed-confirmed-open-todo', { [Doing + A]: issueText({ from: 'project-a #1', confirmed: 'false' }, '\n## やること\n- [未] a\n') });
+	const r = run(['set', 'i261103-01', '--state', '済'], dir);
+	check('確認が未でも、断る理由はやることだけ (confirmed を理由にしない)', r.code === 1 && exists(dir, Doing + A) && (r.out + r.err).includes('やること') && !(r.out + r.err).includes('confirmed'), r.out + r.err);
 }
 {
 	const dir = std('set-closed-confirmed-ok', { [Doing + A]: issueText({ from: 'project-a #1', confirmed: 'true' }, '\n## やること\n- [済] a\n') });
 	check('報告元の確認が true で、やることが全部済なら、済にできる', run(['set', 'i261103-01', '--state', '済'], dir).code === 0 && exists(dir, Done + A));
 }
-// ---- --unconfirmed (i261203-03。決定 296-A) ----
+// ---- --unconfirmed (i261203-03。決定 322-B で、付けなくても同じ動きになった) ----
 {
 	const dir = std('set-unconfirmed', { [Doing + A]: issueText({ from: 'project-a #1', confirmed: 'false' }) });
 	const r = run(['set', 'i261103-01', '--state', '済', '--unconfirmed'], dir);
@@ -537,9 +555,28 @@ const fromTrue = issueText({ from: 'project-a #1', confirmed: 'true' });
 }
 {
 	const dir = std('confirm-then-set', { [Doing + A]: fromFalse });
-	check('確認が false のあいだは、済にできない', run(['set', 'i261103-01', '--state', '済'], dir).code === 1);
 	run(['confirm', 'i261103-01'], dir);
-	check('confirm したあとは、済にできる (やることが無ければ)', run(['set', 'i261103-01', '--state', '済'], dir).code === 0 && exists(dir, Done + A));
+	const r = run(['set', 'i261103-01', '--state', '済'], dir);
+	check('先に confirm してから済にすると、[注意] は出ない', r.code === 0 && exists(dir, Done + A) && !(r.out + r.err).includes('[注意]'), r.out + r.err);
+}
+{
+	const dir = std('set-no-from-json', { [Doing + A]: issueText({}) });
+	const r = run(['set', 'i261103-01', '--state', '済', '--json'], dir);
+	check('from の無い課題を済にしても、--json に unconfirmed は出ない', r.code === 0 && exists(dir, Done + A) && !r.out.includes('unconfirmed'), r.out + r.err);
+}
+{
+	// confirmed の鍵が無い (手で書いた誤り) ときは、false と言い切らない。鍵が無いことは issue check がエラーで知らせる
+	const dir = std('set-from-without-confirmed', { [Doing + A]: issueText({ from: 'project-a #1' }) });
+	const r = run(['set', 'i261103-01', '--state', '済'], dir);
+	check('from があり confirmed の鍵が無い課題も済にでき、[注意] は (false) と言い切らない', r.code === 0 && exists(dir, Done + A) && r.out.includes('[注意]') && !r.out.includes('(false)'), r.out + r.err);
+}
+{
+	const dir = std('set-archive-confirm-archive', { [Doing + A]: fromFalse });
+	run(['set', 'i261103-01', '--state', '済'], dir);
+	const stopped = run(['archive', 'i261103-01'], dir);
+	check('確認が未のまま済にした課題は、archive では止まる', stopped.code === 1 && exists(dir, Done + A), stopped.out + stopped.err);
+	run(['confirm', 'i261103-01'], dir);
+	check('そのあと confirm すれば、archive できる', run(['archive', 'i261103-01'], dir).code === 0 && exists(dir, Archived + A));
 }
 {
 	const dir = std('confirm-args', { [Todo + A]: fromFalse });

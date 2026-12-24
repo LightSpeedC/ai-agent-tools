@@ -50,7 +50,7 @@ export function runSet(rest: string[]): number {
 		if (v !== undefined) fields[k] = v;
 	}
 	const hasFields = Object.keys(fields).length > 0;
-	if (o.flags.has('--unconfirmed') && state === undefined) throw new UsageError('--unconfirmed は --state 済 と一緒に使う (報告元の確認が未のまま済にする)');
+	if (o.flags.has('--unconfirmed') && state === undefined) throw new UsageError('--unconfirmed は --state 済 と一緒に使う (付けなくても、報告元の確認が未のまま済にできる)');
 	if (state === undefined && !hasFields) throw new UsageError('--state (未 ・ 着手 ・ 済) か、--version ・ --released ・ --kind ・ --note ・ --started ・ --closed が要る');
 	const root = existingRoot(o);
 	// --state と一緒のときは、先に鍵の検査だけをする (値の誤り・読めないファイル)。そのあと状態を動かし、動いたら鍵を書く。
@@ -79,7 +79,7 @@ export function runSet(rest: string[]): number {
 		console.log(`[OK] ${id} は既に ${r.state} (${r.folder}/)。動かさない`);
 	} else {
 		console.log(`[OK] ${id} を ${r.from.state} から ${r.state} へ動かした (${r.from.folder}/ → ${r.folder}/)`);
-		if (r.unconfirmed) console.log(`[注意] 報告元の確認 (confirmed) は未 (false) のまま。確かめたら issue confirm ${id} (まとめて探すのは issue list --unconfirmed)`);
+		if (r.unconfirmed) console.log(`[注意] 報告元の確認 (confirmed) は未 (true でない) のまま。確かめたら issue confirm ${id} (まとめて探すのは issue list --unconfirmed)`);
 	}
 	autoRender(root);
 	return ExitOk;

@@ -317,7 +317,10 @@ export function listIssues(root: string, folders: Folder[], group: string | null
 
 // ---- 動かす (set ・ archive ・ unarchive) ----
 
-/** 済 (done/ ・ archived/) に置ける条件を満たさない理由。満たしていれば空 */
+/**
+ * 済 (done/ ・ archived/) へ動かせない理由。動かせるなら空。
+ * 報告元の確認が未でも済にできる (決定 322-B) ので、set は allowUnconfirmed で見る。archive は確認待ちを止める
+ */
 function doneBlockers(text: string, allowUnconfirmed: boolean = false): string[] {
 	const parts = splitIssue(text);
 	if (parts.broken) return ['メタ情報を読めない'];
@@ -351,7 +354,7 @@ export type SetResult = {
 	id: string; state: string; folder: Folder; from: { state: string; folder: Folder }; file: string; moved: boolean;
 	/** 動かしたときに書いた・消した日時の鍵 (started ・ closed) */
 	stamps: string[];
-	/** --unconfirmed で、報告元の確認が未 (true でない) のまま済にした (i261203-03) */
+	/** 報告元の確認が未 (true でない) のまま済にした (i261203-03。--unconfirmed の有無によらない。決定 322-B) */
 	unconfirmed?: boolean;
 	/** 日時を書けなかった理由 (状態は動かした)。読み書きできないファイル (BOM ・ CR など) のとき */
 	warning?: string;
@@ -373,14 +376,15 @@ function stampsFor(text: string, from: Folder, target: Folder): FieldValues {
 }
 
 /**
- * 課題の状態を変える (ファイルを隣のフォルダへ動かす)。済にするときは、条件を満たさなければ拒否する。
+ * 課題の状態を変える (ファイルを隣のフォルダへ動かす)。済にするときは、やることが残っていれば拒否する。
+ * 報告元の確認は問わない (決定 322-B)。unconfirmed (--unconfirmed) は、今までの呼び出しのために受けるだけで、動きは変えない。
  * 動かしたあとに、started ・ closed を書く (動かしてから書く: 失敗しても状態は動いたまま。git mv は名前の変更だけを
  * stage するので、日時の書き込みは stage 前の変更として残る)
  */
 export function setState(root: string, id: string, state: string, unconfirmed: boolean = false): SetResult {
 	const target = SetTargets[state];
 	if (target === undefined) throw new UsageError(`--state に使えない語: ${state} (未 ・ 着手 ・ 済。archived は issue archive で動かす)`);
-	if (unconfirmed && target !== 'done') throw new UsageError('--unconfirmed は、--state 済 のときだけ使える (報告元の確認が未のまま済にする)');
+	if (unconfirmed && target !== 'done') throw new UsageError('--unconfirmed は、--state 済 のときだけ使える (付けなくても、報告元の確認が未のまま済にできる)');
 	const cur = locateIssue(root, id);
 	const from = { state: StateOf[cur.folder], folder: cur.folder };
 	if (cur.folder === 'archived') throw new Failure(`${id} は archived/ にある。グループを戻す issue unarchive <group> のあとで動かす`);
@@ -394,12 +398,12 @@ export function setState(root: string, id: string, state: string, unconfirmed: b
 		if (target === 'done') throw e;
 	}
 	if (target === 'done') {
-		const reasons = doneBlockers(text, unconfirmed);
+		const reasons = doneBlockers(text, true);
 		if (reasons.length > 0) throw new Failure(`${id} を済にできない: ${reasons.join(' ・ ')}`);
 	}
 	const plan = stampsFor(text, cur.folder, target);
-	// --unconfirmed で、確認が未のまま済にしたか (報告元があり、confirmed が true でない)
-	const skipped = unconfirmed && doneBlockers(text).length > 0 && doneBlockers(text, true).length === 0;
+	// 確認が未のまま済にしたか (報告元があり、confirmed が true でない)。ここまで来た済は、ほかの理由では止まらない
+	const skipped = target === 'done' && doneBlockers(text).length > 0;
 	moveIssueFile(root, `${ItemsRel}/${cur.folder}/${cur.name}`, toRel);
 	const result: SetResult = { id, state, folder: target, from, file: toRel, moved: true, stamps: [], ...(skipped ? { unconfirmed: true } : {}) };
 	if (Object.keys(plan).length > 0) {

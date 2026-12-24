@@ -317,7 +317,7 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add, opts
 	if (get('state') !== undefined || parts.parsed.brokenKeys.has('state')) {
 		add('error', 'state-key', rel, 'state キーは持たない (状態は todo/ ・ doing/ ・ done/ ・ archived/ のフォルダで持つ)');
 	}
-	/** 済 (done/ と、退避した archived/)。やることが残っていない・報告元の確認が済んでいることを要る */
+	/** 済 (done/ と、退避した archived/)。やることが残っていないことを要る (報告元の確認は問わない。決定 322-B) */
 	const isDone = entry.folder === 'done' || entry.folder === 'archived';
 
 	const created = get('created');

@@ -144,7 +144,7 @@
 	<div class="inner">
 		<h1>課題ファイルの形と検査の仕様 (ai-agent-tools)</h1>
 		<p class="lead">課題管理ツール <code>issue</code> が読み ・ 検査する、課題ファイルと <code>project-uuid.txt</code> の形と、番号の予約。いまは、読み込み ・ <code>issue check</code> ・ <code>init</code> ・ <code>new</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>set</code> ・ <code>todo</code> ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> ・ <code>render</code> ・ <code>decide</code> ・ <code>choice</code> まで。</p>
-		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-20</p>
+		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-24</p>
 	</div>
 </div>
 
@@ -222,8 +222,8 @@ refs: p261103-01
 			<tr><td class="nowrap"><code>created</code></td><td>必須</td><td><code>yyyy-mm-dd</code> (実在する日付)</td><td>立てた日。変えない</td></tr>
 			<tr><td class="nowrap"><code>started</code></td><td>任意</td><td><code>yyyy-mm-dd hh:mm</code> (JST。実在する日時)</td><td>最初に着手にした日時 (課題 i261120-01。決定 279-A)。<code>issue set --state 着手</code> が、無ければ書く。<strong>再び着手にしても上書きしない</strong>。済や未へ戻しても消さない</td></tr>
 			<tr><td class="nowrap"><code>closed</code></td><td>任意</td><td><code>yyyy-mm-dd hh:mm</code> (JST。実在する日時)。<code>yyyy-mm-dd</code> (日付だけ。今までの値) も受ける</td><td>済にした日時 (決定 278-A。キー名は決定 287-D で <code>closed</code> に一本化。日付は、どちらの形でも頭 10 文字で比べる)。<code>issue set --state 済</code> が書く (<code>set</code> を流した時刻。作業が終わった時刻ではない)。済から未・着手へ戻すと消える (決定 282-A)。<code>archive</code> ・ <code>unarchive</code> は書かず、変えない。既存の済は <code>issue backfill-closed</code> が履歴から埋める (近似)。<code>--closed</code> ・ <code>--started</code> で手で直せる (決定 285-A)</td></tr>
-			<tr><td class="nowrap"><code>from</code></td><td>任意</td><td>文字列 (<code>プロジェクト名 #発言番号</code>)</td><td>他プロジェクトからの報告のときだけ書く</td></tr>
-			<tr><td class="nowrap"><code>confirmed</code></td><td><code>from</code> があるとき必須</td><td><code>true</code> / <code>false</code></td><td>報告元の確認。<code>true</code> になるまで、<code>done/</code> ・ <code>archived/</code> に置けない (済にできない)</td></tr>
+			<tr><td class="nowrap"><code>from</code></td><td>任意</td><td>1 行の文字列 (<code>プロジェクト名 m261204-03</code>。発言の番号は任意)</td><td>他プロジェクトからの報告のときだけ書く。形は検査しない</td></tr>
+			<tr><td class="nowrap"><code>confirmed</code></td><td><code>from</code> があるとき必須</td><td><code>true</code> / <code>false</code></td><td>報告元の確認。<code>false</code> のままでも済にできる (決定 322-B。296-A を改めた)。<code>issue archive</code> は、<code>true</code> になるまで動かさない</td></tr>
 			<tr><td class="nowrap"><code>refs</code></td><td>任意</td><td>カンマ区切りの番号 (<code>p261103-01, r261025-01</code>)</td><td>計画 ・ 調査 ・ 課題の番号。ほかのプロジェクトの番号は <code>プロジェクト名:番号</code>。chat の発言の番号は <code>#1923</code> (<code>#</code> と 1 以上の数字だけ) か <code>m261117-0c</code> (<code>m</code> + 日付 6 桁 + <code>-</code> + 連番。連番の字は数字と <code>l</code> を除く小文字で、桁は 2 桁から 2 桁ずつ伸びる。<code>m261117-z001</code>)。ルーム付きは受けない</td></tr>
 			<tr><td class="nowrap"><code>version</code></td><td>任意</td><td>文字列 (<code>0.0.1347</code>)</td><td>入った版。リリースの組み立てが書く (課題 i261117-03。決定 270-A)。数字とドットだけ (<code>^\d+(\.\d+)*$</code>) でなければ警告 (決定 275-A)</td></tr>
 			<tr><td class="nowrap"><code>released</code></td><td>任意</td><td><code>yyyy-mm-dd hh:mm</code> (実在する日時。<code>2026-11-17 11:30</code>)</td><td>入った日時 (決定 272-B)。<code>created</code> と同じハイフン区切りに統一。スラッシュ区切りはエラー</td></tr>
@@ -241,8 +241,8 @@ refs: p261103-01
 		<tbody>
 			<tr><td class="nowrap"><code>todo/</code></td><td>未</td><td>すべて</td></tr>
 			<tr><td class="nowrap"><code>doing/</code></td><td>着手</td><td>すべて</td></tr>
-			<tr><td class="nowrap"><code>done/</code></td><td>済</td><td>やることが残っていない (<code>未</code> ・ <code>着手</code> が 0 件) 課題。<code>from</code> があれば <code>confirmed</code> が <code>true</code></td></tr>
-			<tr><td class="nowrap"><code>archived/</code></td><td>済 (退避)</td><td><code>done/</code> と同じ条件。グループの全件が済になって退避したもの</td></tr>
+			<tr><td class="nowrap"><code>done/</code></td><td>済</td><td>やることが残っていない (<code>未</code> ・ <code>着手</code> が 0 件) 課題。<code>confirmed</code> は問わない</td></tr>
+			<tr><td class="nowrap"><code>archived/</code></td><td>済 (退避)</td><td><code>done/</code> と同じ条件。グループの全件が済になって退避したもの。<code>issue archive</code> で動かすときだけ、<code>from</code> があれば <code>confirmed</code> が <code>true</code> であることも見る</td></tr>
 		</tbody>
 	</table>
 	</div>
@@ -378,7 +378,7 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 			<tr><td class="nowrap"><code>value</code></td><td>エラー</td><td>値の形が違う (<code>schema</code> ・ <code>id</code> ・ <code>created</code> ・ <code>started</code> ・ <code>closed</code> ・ <code>released</code> ・ <code>confirmed</code> ・ <code>refs</code>)。<code>version</code> ・ <code>kind</code> の形が違うのは、エラーではなく警告 (<code>value</code>。決定 275-A)。<code>id</code> がファイル名の先頭と違う</td></tr>
 			<tr><td class="nowrap"><code>duplicate</code></td><td>エラー</td><td>同じ <code>id</code> のファイルが複数ある (4 つのフォルダをまたぐ場合も)。別の PC やクラウドで、件名違いで同じ番号が立つと、git は競合を出さないので、ここで止める</td></tr>
 			<tr><td class="nowrap"><code>todo</code></td><td>エラー</td><td>やることの状態が 3 つ以外 ・ <code>done/</code> か <code>archived/</code> にあるのに、<code>未</code> か <code>着手</code> のやることが残っている</td></tr>
-			<tr><td class="nowrap"><code>confirmed</code></td><td>エラー / 警告</td><td><code>from</code> があるのに <code>confirmed</code> が無い (エラー) ・ <code>done/</code> か <code>archived/</code> にあるのに <code>confirmed</code> が <code>true</code> でない (エラー) ・ <code>from</code> が無いのに <code>confirmed</code> がある (警告)</td></tr>
+			<tr><td class="nowrap"><code>confirmed</code></td><td>エラー / 警告</td><td><code>from</code> があるのに <code>confirmed</code> が無い (エラー) ・ <code>from</code> が無いのに <code>confirmed</code> がある (警告)。<code>done/</code> ・ <code>archived/</code> にあって <code>confirmed: false</code> なのは、誤りにしない</td></tr>
 			<tr><td class="nowrap"><code>closed-folder</code></td><td>警告</td><td><code>done/</code> ・ <code>archived/</code> 以外にある課題が <code>closed</code> を持つ (決定 284-A)。<strong>code は <code>closed-folder</code></strong> (決定 287-D)。develop の i261123-01 が先に出した警告 <code>closed</code> は、この <code>closed-folder</code> に置き換わった。<code>--json</code> の <code>findings[].code</code> を読む側は、<code>closed</code> でなく <code>closed-folder</code> を見る</td></tr>
 			<tr><td class="nowrap"><code>before-created</code></td><td>警告</td><td><code>started</code> ・ <code>closed</code> の日付が <code>created</code> より前 (同じ日は警告しない)</td></tr>
 			<tr><td class="nowrap"><code>key-order</code></td><td>警告</td><td>キーの順が、表の順と違う</td></tr>
@@ -465,7 +465,8 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	<h2><code>issue set &lt;id&gt; --state 未|着手|済 [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
 		<li><strong>状態を変える = ファイルを、隣のフォルダへ動かすこと</strong> (<code>todo/</code> ・ <code>doing/</code> ・ <code>done/</code>)。<strong>git の管理下 (追跡中) なら <code>git mv</code></strong> で動かし、ステージされた rename になる。そうでなければ名前を変えるだけ。commit はしない。<strong>動かしたあとに、日時を書く</strong> (課題 i261120-01。決定 278-A ・ 279-A ・ 282-A。JST の <code>yyyy-mm-dd hh:mm</code>): 着手へ動かすと、<code>started</code> が無ければ書く (最初の着手日。再着手で上書きしない)。済へ動かすと <code>closed</code> を書く。済から未・着手へ戻すと <code>closed</code> を消す (<code>started</code> は残す)。<strong>すでにその状態なら動かさず、<code>closed</code> も上書きしない</strong>。<code>git mv</code> は名前の変更だけを stage するので、日時の書き込みは stage 前の変更として残る (<code>git status</code> では <code>RM</code>)。日時を書けなければ (BOM ・ CR ・ メタ情報が読めない)、状態は動かしたまま、標準エラーに <code>[警告]</code> を出す (終了コードは 0)</li>
-		<li><strong>済にするときは、条件を満たさなければ、動かさずに終了コード 1</strong> (理由を出す): やること (未 ・ 着手) が残っている ・ <code>from</code> があるのに <code>confirmed</code> が <code>true</code> でない</li>
+		<li><strong>済にするときは、条件を満たさなければ、動かさずに終了コード 1</strong> (理由を出す): やること (未 ・ 着手) が残っている</li>
+		<li><strong>報告元の確認が未 (<code>from</code> があり <code>confirmed</code> が <code>true</code> でない) でも、済にできる</strong> (課題 i261224-01。決定 322-B)。<code>confirmed: false</code> は残し、動かしたときに <code>[注意]</code> を出す。<code>--json</code> には <code>unconfirmed: true</code> を足す。<code>--unconfirmed</code> は、付けても付けなくても同じ動き (今までの呼び出しのために残す)。<code>--state 済</code> 以外に付けると終了コード 5</li>
 		<li>既にその状態なら、何もせず終了コード 0 (「既に」と出す)。<code>archived/</code> の課題は動かさない (終了コード 1。<code>issue unarchive</code> を促す)。<code>--state</code> に <code>archived</code> や知らない語は終了コード 5。<code>--state</code> が無い ・ id の形が違うときも 5、見つからなければ 1</li>
 		<li>出力: <code>[OK] &lt;id&gt; を &lt;旧&gt; から &lt;新&gt; へ動かした (todo/ → doing/)</code>。<code>--json</code> は <code>{ id, state, folder, from: { state, folder }, file, stamps }</code> (<code>stamps</code> は、書いた・消した日時の鍵)</li>
 	</ul>
@@ -481,7 +482,7 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	<ul>
 		<li>報告元の確認 (<code>confirmed</code>) を <code>true</code> に直す。<code>--undo</code> は <code>false</code> に戻す。<strong>フォルダは動かさず、その行だけを書き換える</strong> (キーの順は変えない)。<code>confirmed</code> のキーが無ければ、<code>from</code> の次に足す</li>
 		<li><code>from</code> (報告元) が無い課題は、終了コード 5 (<code>confirmed</code> は、他プロジェクトからの報告の課題だけに要る。ファイルは変えない)</li>
-		<li>既に同じ値なら、何もせず終了コード 0 (「既に」と出す)。<code>done/</code> ・ <code>archived/</code> の課題は、<code>false</code> に戻せない (終了コード 1。先に <code>issue set --state 着手</code>)。<code>true</code> にする操作は通る (直接動かした誤りを直せる)</li>
+		<li>既に同じ値なら、何もせず終了コード 0 (「既に」と出す)。<code>done/</code> ・ <code>archived/</code> の課題でも、<code>true</code> にする ・ <code>false</code> に戻す、のどちらも通る</li>
 		<li>BOM や CR のあるファイルは、書き換えずに終了コード 1。見つからなければ 1、id の形が違う ・ id が無い ・ 知らないオプションは 5</li>
 		<li>出力: <code>[OK] &lt;id&gt; の報告元の確認 (confirmed) を true にした (報告元: &lt;from&gt;)</code>。<code>--json</code> は <code>{ id, confirmed, from, changed, file }</code></li>
 	</ul>
