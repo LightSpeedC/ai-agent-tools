@@ -1,0 +1,374 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<meta name="md-skip" content="true">
+<title>ai-agent-tools の説明動画</title>
+<style>
+:root{--navy1:#12224d;--navy2:#2f5fbf;--ink:#1c2330;--ink-soft:#4a5568;--line:#d9dfe8;--accent:#12224d;--accent2:#2f5fbf;--soft:#f2f5fb;}
+*{box-sizing:border-box;min-width:0;}
+body{margin:0;background:#fff;color:#1c2330;font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans",Meiryo,sans-serif;font-size:15.5px;line-height:1.85;}
+.titlebar{background:#12224d;background:linear-gradient(135deg,var(--navy1,#12224d),var(--navy2,#2f5fbf));color:#fff;padding:22px 30px 18px;}
+.titlebar .inner,.wrap,footer .inner{max-width:1600px;margin:0 auto;}
+.titlebar h1{font-size:1.7em;line-height:1.3;margin:0;color:#fff;background:transparent;}
+.titlebar p{margin:4px 0 0;}
+.titlebar .date{font-size:.85em;}
+.wrap{padding:0 30px;}
+.wrap > .back-home{margin-top:18px;}
+a.home{display:inline-flex;align-items:center;justify-content:center;width:44px;height:36px;background:#12224d;background:linear-gradient(100deg,var(--navy1,#12224d),var(--navy2,#2f5fbf));color:#fff;border-radius:6px;}
+a.home svg{width:20px;height:20px;}
+footer{padding:18px 30px 30px;background:#fff;color:#1c2330;}
+
+.player{max-width:clamp(560px,calc((100vh - 330px) * 1.78),1120px);margin:16px auto 30px;border:1px solid #d9dfe8;border-radius:10px;overflow:hidden;background:#fff;color:#1c2330;box-shadow:0 6px 22px rgba(18,34,77,.12);}
+.stage{position:relative;background:#f7f9fd;color:#1c2330;}
+.stage > svg{display:block;width:100%;height:auto;}
+.stage text{font-family:inherit;}
+.big{position:absolute;inset:0;width:100%;border:0;cursor:pointer;background:transparent;color:#12224d;display:flex;align-items:center;justify-content:center;}
+.big span{display:flex;align-items:center;justify-content:center;width:96px;height:96px;border-radius:50%;background:#12224d;color:#fff;box-shadow:0 6px 18px rgba(18,34,77,.35);}
+.big svg{width:44px;height:44px;margin-left:6px;}
+.playing .big span,.mid .big span{display:none;}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:7% 5% 0;text-align:center;background:#e9effa;color:#12224d;}
+.cover strong{font-size:clamp(1.5em,4.6vw,2.7em);line-height:1.2;}
+.cover span{margin-top:.5em;}
+.playing .cover,.mid .cover{display:none;}
+.asking .big{display:none;}
+.cap{min-height:4.9em;margin:0;padding:12px 22px;font-size:1.12em;line-height:1.7;background:#fff;color:#1c2330;border-top:1px solid #d9dfe8;}
+.panel{padding:0 22px 14px;min-height:64px;background:#fff;color:#1c2330;}
+.panel p{margin:0 0 8px;font-weight:700;}
+.panel .desc{font-weight:400;min-height:3.7em;margin:10px 0;}
+.opts{display:flex;flex-wrap:wrap;gap:8px;}
+button,select{font:inherit;}
+.opts button,.ctl button,.ctl select{min-height:44px;padding:6px 14px;border:1px solid #9fb0d0;border-radius:6px;background:#fff;color:#12224d;cursor:pointer;}
+.opts button[aria-pressed=true],.ctl button[aria-pressed=true]{background:#12224d;color:#fff;border-color:#12224d;}
+.opts .go{background:#1d7a3c;color:#fff;border-color:#1d7a3c;}
+.asking .opts button:not([aria-pressed=true]):not(.go){border-width:2px;border-color:#2f5fbf;}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #f0a548;outline-offset:2px;}
+.bar{padding:6px 22px 0;background:#f2f5fb;color:#1c2330;border-top:1px solid #d9dfe8;}
+.bar input{display:block;width:100%;height:32px;margin:0;accent-color:#2f5fbf;cursor:pointer;}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 22px 14px;background:#f2f5fb;color:#1c2330;}
+.ctl #play{min-width:92px;background:#12224d;color:#fff;border-color:#12224d;}
+.time{font-variant-numeric:tabular-nums;margin-right:auto;}
+.scenes{list-style:none;margin:0;padding:14px 22px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px;}
+.scenes button{width:100%;min-height:44px;text-align:left;padding:6px 12px;border:2px solid transparent;border-radius:6px;cursor:pointer;font-weight:700;color:#fff;background:#12224d;}
+.scenes button[aria-current=true]{border-color:#1c2330;box-shadow:0 0 0 2px #fff inset;}
+.note{max-width:1120px;margin:0 auto 26px;color:#4a5568;background:#fff;}
+[data-tool]{cursor:pointer;}
+.player:fullscreen{overflow:auto;max-width:none;margin:0;border-radius:0;}
+.player:fullscreen .stage > svg{max-height:62vh;}
+@media(max-width:640px){
+	.wrap,.titlebar,footer{padding-left:16px;padding-right:16px;}
+	.cap,.panel,.bar,.ctl,.scenes{padding-left:14px;padding-right:14px;}
+	.cap{font-size:1em;min-height:6.4em;}
+	.big span{width:68px;height:68px;}
+}
+</style>
+</head>
+<body>
+<header class="titlebar"><div class="inner">
+	<h1>ai-agent-tools の説明動画</h1>
+	<p class="lead">再生すると進み、途中で選ぶと、選んだ側の結果が流れます。</p>
+	<p class="date">📅 作成: 2026-12-24 / 更新: 2026-12-24</p>
+</div></header>
+<div class="wrap">
+	<a class="home back-home" href="../../README.html" aria-label="README へ戻る"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
+
+	<div class="player" id="player">
+		<div class="stage">
+			<svg id="svg" viewBox="0 0 960 540" role="img" aria-label="説明の映像。内容は下の字幕と同じ"></svg>
+			<div class="cover"><strong>共通の道具を、1 か所に</strong><span>9 場面・約 2 分半。途中で 3 回、選ぶ所があります</span></div>
+			<button class="big" id="big" type="button" aria-label="再生と一時停止"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3v18l15-9z"/></svg></span></button>
+		</div>
+		<p class="cap" id="cap" aria-live="polite"></p>
+		<div class="panel" id="panel"></div>
+		<div class="bar"><input id="seek" type="range" min="0" step="0.1" value="0" aria-label="再生位置"></div>
+		<div class="ctl">
+			<button type="button" id="play">再生</button>
+			<button type="button" id="back" aria-label="5 秒戻る">−5 秒</button>
+			<button type="button" id="fwd" aria-label="5 秒進む">+5 秒</button>
+			<span class="time" id="time"></span>
+			<select id="rate" aria-label="再生の速さ"><option value="0.75">0.75 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select>
+			<button type="button" id="voice" aria-pressed="false">読み上げ</button>
+			<button type="button" id="full">全画面</button>
+		</div>
+		<ol class="scenes" id="scenes"></ol>
+	</div>
+	<p class="note">キー操作: スペースで再生と一時停止、左右の矢印で 5 秒ずつ移動。読み上げは、ブラウザに日本語の音声があるときだけ使えます。道具の詳しい使い方は <a href="../../TOOLS-USAGE.html">TOOLS-USAGE</a> にあります。</p>
+</div>
+<footer><div class="inner"><a class="home back-home" href="../../README.html" aria-label="README へ戻る"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a></div></footer>
+
+<script>
+{
+	const $ = (id) => document.getElementById(id);
+	const HUES = [280, 245, 210, 175, 140, 105, 70, 35, 0];
+	const GOOD = 140, BAD = 0;
+	const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+	/* ---- 部品。どれも「場面の中の時刻」だけで見え方が決まるので、つまみを戻しても同じ絵になる ---- */
+	const at = (o) => ` data-in="${o.in ?? 0}"` + (o.out ? ` data-out="${o.out}"` : '') + (o.if ? ` data-if="${o.if}"` : '');
+	let hue = 0;
+	const used = new Set();
+	const fill = (h) => { used.add(h); return `url(#gv-${h})`; };
+	// 箱: 中央の座標で置く
+	const box = (x, y, w, h, label, o = {}) => `<g${at(o)}${o.tool ? ` data-tool="${esc(o.tool)}"` : ''}><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="10" fill="${fill(o.hue ?? hue)}"/>`
+		+ `<text x="${x}" y="${y + (o.sub ? -4 : 9)}" text-anchor="middle" font-size="${o.size ?? 26}" font-weight="700" fill="#fff">${esc(label)}</text>`
+		+ (o.sub ? `<text x="${x}" y="${y + 27}" text-anchor="middle" font-size="21" fill="#fff">${esc(o.sub)}</text>` : '') + '</g>';
+	const txt = (x, y, s, o = {}) => `<text${at(o)} x="${x}" y="${y}" text-anchor="${o.anchor ?? 'middle'}" font-size="${o.size ?? 25}" font-weight="${o.bold ? 700 : 400}" fill="${o.fill ?? '#1c2330'}">${esc(s)}</text>`;
+	const pane = (x, y, w, h, o = {}) => `<rect${at(o)} x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fff" stroke="hsl(${o.hue ?? hue} 45% 62%)" stroke-width="2"/>`;
+	const arrow = (x1, y1, x2, y2, o = {}) => `<g${at(o)}><line data-draw x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1" stroke-dasharray="1" stroke="hsl(${o.hue ?? hue} 45% 45%)" stroke-width="4"/>`
+		+ `<path d="M0 0 -14 -8 -14 8z" fill="hsl(${o.hue ?? hue} 45% 45%)" transform="translate(${x2} ${y2}) rotate(${Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI})"/></g>`;
+	// 動く札: [[時刻, x, y], …] の間をなめらかに進む
+	const tok = (label, way, o = {}) => { const w = o.w ?? label.length * 16 + 44; return `<g${at({ in: way[0][0], ...o })} data-way='${JSON.stringify(way)}'><rect x="${-w / 2}" y="-23" width="${w}" height="46" rx="${o.card ? 8 : 23}" fill="#fff" stroke="hsl(${o.hue ?? hue} 78% 25%)" stroke-width="3"/><text y="8" text-anchor="middle" font-size="22" font-weight="700" fill="hsl(${o.hue ?? hue} 78% 25%)">${esc(label)}</text></g>`; };
+
+	const TOOLS = {
+		'psh': 'PowerShell を呼び、出力を UTF-8 に直して流します。Rust 版の exe があればそれを使い、無ければ TypeScript 版で動きます。',
+		'less': 'UTF-8 の出力を、文字化けせずにページごとに読みます。DOS の more の代わりです。',
+		'psls': 'プロセスを親子のツリーで一覧し、キーワードで絞り込みます。止め忘れたプロセスを探すときに使います。',
+		'office': 'Word・Excel・PowerPoint・PDF の文字を、UTF-8 で取り出します。',
+		'ui-lock': '画面・マウス・キーを使う作業を、全プロジェクトで 1 つずつに並べます。',
+		'prepare-test': '試験の前に、許可リストにあるアプリだけを止め、0 個になったことを確かめます。',
+		'transcribe': '音声を whisper.cpp で書き起こします。複数の音声をまとめて処理できます。',
+		'convert-audio': '音声の形式を ffmpeg で変えます。WAV を mp3 にする、などです。',
+		'history2html': 'AI との会話のログに伏せ字を掛け、公開用のページにします。',
+		'safe-push': 'commit、pull --rebase、push を一続きで行い、複数の場所から書き換えるリポジトリを壊さずに同期します。',
+		'spawn-server': '同じ PC から HTTP で受けたコマンドを、新しい窓で起動します。',
+		'cloud-session-start': 'クラウドのセッションで、共通ルールと共有ツールを隣に置き、PATH などを整えます。'
+	};
+
+	const DEFS = [
+		{ title: 'なぜあるのか', dur: 16, draw: () =>
+			[['A', 180], ['B', 480], ['C', 780]].map(([n, x], i) => box(x, 110, 230, 76, 'プロジェクト ' + n, { in: .3 + i * .4 })
+				+ arrow(x, 152, x, 226, { in: 3 + i * .5, out: 10.6 })
+				+ box(x, 268, 230, 76, ['自作の変換', '別の変換', 'また別の変換'][i], { in: 3.3 + i * .5, out: 10.6, hue: 210 })
+				+ txt(x, 362, ['文字が化ける', '検査が無い', '手順が違う'][i], { in: 6 + i * .5, out: 10.6, fill: '#a51f22', bold: 1, size: 28 })
+				+ arrow(x, 152, 480 + (x - 480) * .45, 326, { in: 12 })).join('')
+			+ box(480, 390, 520, 120, 'ai-agent-tools', { in: 11, size: 42, sub: '共通の道具を 1 か所に' }),
+			caps: [[0, 'どのプロジェクトでも、文字コードの変換や、公開前の確認が必要になります。'], [5, 'その場で作ると、プロジェクトごとに手順がばらつきます。直した不具合も、ほかへは伝わりません。'], [10.8, 'そこで、共通の道具を 1 か所に集めました。それが ai-agent-tools です。']] },
+
+		{ title: '名前だけで呼べる', dur: 15, draw: () =>
+			[['A', 110], ['B', 270], ['C', 430]].map(([n, y]) => box(160, y, 240, 80, 'プロジェクト ' + n)).join('')
+			+ pane(610, 60, 300, 420) + txt(760, 108, 'bin/ (PATH に入る)', { bold: 1 })
+			+ ['html2md', 'text', 'issue', 'check-public'].map((s, i) => box(760, 170 + i * 80, 240, 60, s, { in: .4 + i * .2, size: 24 })).join('')
+			+ tok('html2md', [[4.5, 300, 110], [6, 560, 170]], { out: 6.1 }) + tok('結果', [[6.4, 560, 170], [7.8, 330, 110]], { hue: GOOD })
+			+ tok('text', [[5.5, 300, 270], [7, 580, 250]], { out: 7.1 }) + tok('結果', [[7.4, 580, 250], [8.8, 330, 270]], { hue: GOOD })
+			+ tok('issue', [[6.5, 300, 430], [8, 580, 330]], { out: 8.1 }) + tok('結果', [[8.4, 580, 330], [9.8, 330, 430]], { hue: GOOD }),
+			caps: [[0, '道具の入口は、bin というフォルダにまとまっています。ここだけが PATH に入っています。'], [4.4, 'だから、どのプロジェクトからでも、AI も人も、名前を打つだけで使えます。'], [10, 'プロジェクトごとにインストールする必要はありません。']] },
+
+		{ title: '呼んだあとに起きること', dur: 19, ask: { t: 6, q: 'この PC に bun はありますか。', opts: [['a', 'bun がある'], ['b', 'bun が無い (node だけ)']] }, draw: () =>
+			box(130, 270, 190, 84, 'issue list', { sub: '打った名前', size: 24 }) + arrow(230, 270, 290, 270, { in: 1.5 })
+			+ box(390, 270, 190, 84, 'bin/issue', { sub: '入口', in: 2, size: 24 })
+			+ arrow(490, 250, 560, 160, { in: 7, if: 'a' }) + arrow(490, 290, 560, 380, { in: 9.4, if: 'b' })
+			+ box(650, 140, 170, 84, 'bun', { sub: '優先', in: 3.4 }) + box(650, 400, 170, 84, 'node', { sub: '無いときの代わり', in: 3.4, hue: 280 })
+			+ txt(650, 78, '見つからない', { in: 7, if: 'b', fill: '#a51f22', bold: 1 })
+			+ arrow(740, 160, 806, 225, { in: 10, if: 'a' }) + arrow(740, 380, 806, 315, { in: 11.5, if: 'b' })
+			+ box(858, 270, 176, 84, 'src/issue', { sub: '本体', in: 3.8, size: 24 })
+			+ tok('課題の一覧 (UTF-8)', [[13.2, 858, 350], [14.6, 480, 490]], { hue: GOOD, w: 260 }),
+			caps: [[0, '名前を打つと、bin の入口が、本体を動かす相手を探します。'], [3.3, '本体の多くは TypeScript で、bun か node が走らせます。'], [6.1, { a: 'bun が見つかったので、bun で本体を動かします。', b: 'bun が無いので、node に切り替えて、同じ本体を動かします。' }], [13, 'どちらでも結果は同じです。出力はいつも UTF-8 なので、AI が読んでも化けません。']] },
+
+		{ title: '文字コードを守る', dur: 20, ask: { t: 6.5, q: '「こんにちは」を「こんばんは」に変えます。どちらで直しますか。', opts: [['a', 'AI の標準の Edit で直す'], ['b', 'text で直す']] }, draw: () =>
+			pane(60, 70, 330, 190) + txt(225, 112, '起動.bat (SJIS)', { bold: 1 }) + txt(225, 172, 'echo こんにちは', { size: 28 }) + txt(225, 224, '日本語 Windows の文字コード', { size: 21, fill: '#4a5568' })
+			+ arrow(400, 165, 540, 165, { in: 7 })
+			+ box(470, 330, 340, 84, 'Edit', { in: 7, if: 'a', hue: 210, sub: 'UTF-8 だと思って読む' }) + box(470, 330, 340, 84, 'text', { in: 7, if: 'b', sub: '文字コードを見分けて読む' })
+			+ pane(560, 70, 340, 190, { in: 9, if: 'a', hue: BAD }) + txt(730, 112, '保存したあと', { in: 9, bold: 1 }) + txt(730, 172, 'echo \uFFFD\uFFFD\uFFFD\uFFFD\uFFFD', { in: 9.6, if: 'a', size: 28, fill: '#a51f22' }) + txt(730, 224, '元の文字は戻らない', { in: 11, if: 'a', size: 23, fill: '#a51f22', bold: 1 })
+			+ pane(560, 70, 340, 190, { in: 9, if: 'b', hue: GOOD }) + txt(730, 112, '保存したあと', { in: 9, bold: 1 }) + txt(730, 172, 'echo こんばんは', { in: 9.6, if: 'b', size: 28, fill: '#1d7a3c' }) + txt(730, 224, 'SJIS のまま直った', { in: 11, if: 'b', size: 23, fill: '#1d7a3c', bold: 1 })
+			+ box(480, 456, 680, 80, 'convert-encoding', { in: 15.2, sub: '種類ごとに決まった文字コードと改行へ変える' }),
+			caps: [[0, 'Windows の bat ファイルは、SJIS という文字コードで書きます。AI の標準の道具は、これが苦手です。'], [6.6, { a: 'Edit は UTF-8 だと思って読み書きします。エラーは出ず、成功と返るのに、日本語が壊れます。', b: 'text は文字コードを見分け、同じ文字コードのまま書き戻します。日本語は壊れません。' }], [15, 'ファイルを決まった形に揃えたいときは、convert-encoding を使います。判定できないファイルは書き換えません。']] },
+
+		{ title: '資料は HTML から作る', dur: 17, draw: () =>
+			box(140, 150, 220, 90, 'README.html', { sub: '人が書く元', size: 25 }) + arrow(256, 150, 350, 150, { in: 3 })
+			+ box(480, 150, 250, 90, 'html2md', { in: 3.4, sub: '変換して検査', hue: 245 }) + arrow(610, 150, 704, 150, { in: 5 })
+			+ box(820, 150, 220, 90, 'README.md', { in: 5.4, sub: '生成されたもの', size: 25 })
+			+ txt(480, 236, 'リンク切れ・アンカーの食い違いを報告', { in: 6.4, size: 23 })
+			+ arrow(820, 200, 820, 330, { in: 9 }) + box(820, 380, 250, 90, 'GitHub', { in: 9.4, sub: '実際の表示の結果', hue: 280 })
+			+ arrow(690, 380, 600, 380, { in: 11 }) + box(460, 380, 270, 90, 'check-markdown', { in: 11.4, sub: '崩れていないか見る', hue: 245, size: 25 })
+			+ arrow(320, 370, 180, 202, { in: 13.4, hue: GOOD }) + txt(150, 330, '崩れたら元を直す', { in: 13.6, fill: '#1d7a3c', bold: 1, size: 23 }),
+			caps: [[0, '資料は HTML で書きます。GitHub で読むための Markdown は、手で書かずに生成します。'], [4.8, 'html2md が変換し、続けてリンクやアンカーの食い違いを検査します。'], [9, 'check-markdown は、GitHub に実際に描かせた結果を見て、崩れていないかを確かめます。'], [13.3, '崩れていたら、直すのは元の HTML です。Markdown は作り直します。']] },
+
+		{ title: '公開の前で止める', dur: 18, ask: { t: 6, q: 'どちらのファイルを公開しますか。', opts: [['a', '個人名が混ざったファイル'], ['b', '問題のないファイル']] }, draw: () =>
+			box(130, 270, 190, 100, '手元', { sub: '公開したいもの' })
+			+ pane(400, 90, 160, 360, { in: 1.6 }) + box(480, 130, 230, 64, 'check-public', { in: 1.6 })
+			+ ['個人名', '実体パス', '認証情報', '社内の名前'].map((s, i) => txt(480, 216 + i * 44, s, { in: 2.4 + i * .4, size: 23 })).join('')
+			+ box(830, 270, 190, 100, 'GitHub', { sub: '誰でも見える', in: 3, hue: 280 })
+			+ tok('個人名あり', [[6.4, 130, 370], [8, 312, 420]], { if: 'a', hue: BAD }) + tok('問題なし', [[6.4, 130, 370], [8, 312, 420], [9, 312, 420], [11.5, 820, 370]], { if: 'b', hue: GOOD })
+			+ txt(480, 500, '止まる。場所と理由を表示', { in: 8.4, if: 'a', fill: '#a51f22', bold: 1, size: 29 }) + txt(480, 500, '通る', { in: 8.6, if: 'b', fill: '#1d7a3c', bold: 1, size: 29 })
+			+ tok('直して、もう一度', [[11.4, 312, 420], [13, 150, 470]], { if: 'a', hue: 210, w: 230 }),
+			caps: [[0, '一度公開したものは、消しても履歴に残ります。そこで、公開する前に check-public を流します。'], [6.1, { a: '個人名が見つかりました。公開する前に止め、どのファイルの何行目かを知らせます。', b: '出してはいけないものは見つかりませんでした。公開へ進めます。' }], [13, '目で見る確認だけに頼らず、機械でも確かめます。']] },
+
+		{ title: '課題を管理する', dur: 22, draw: () =>
+			[['todo', '未'], ['doing', '着手'], ['done', '済'], ['archived', '保管']].map(([f, s], i) => { const x = 132 + i * 232; return pane(x - 104, 60, 208, 270, { in: .3 + i * .3 }) + box(x, 98, 180, 66, s, { in: .3 + i * .3, sub: f, size: 24 }); }).join('')
+			+ tok('課題 1', [[4, 132, 200], [7, 132, 200], [8, 364, 200], [11, 364, 200], [12, 596, 200], [15, 596, 200], [16, 828, 200]], { card: 1, w: 150 })
+			+ tok('課題 2', [[5, 132, 270], [9.5, 132, 270], [10.5, 364, 270]], { card: 1, w: 150, hue: 210 })
+			+ pane(130, 380, 700, 74, { in: 4 })
+			+ txt(480, 426, 'issue new --title 課題 1 --group 例', { in: 4, out: 6.8, size: 24 }) + txt(480, 426, 'issue set 番号 --state 着手', { in: 7.2, out: 10.8, size: 24 }) + txt(480, 426, 'issue set 番号 --state 済', { in: 11.2, out: 14.8, size: 24 }) + txt(480, 426, 'issue archive 番号', { in: 15.2, out: 17.8, size: 24 }) + txt(480, 426, 'issue decide new … 選んだ案を残す', { in: 18.2, size: 24 }),
+			caps: [[0, '課題は issue で管理します。1 件が 1 つの Markdown ファイルで、置いてあるフォルダが、そのまま状態になります。'], [6.8, '着手すると doing へ、済むと done へ、ファイルが動きます。Git の履歴で、経緯もたどれます。'], [14.8, '片付いた課題は、消さずに保管へ移します。'], [18, '選択肢から何を選んだかは、issue decide で、決定として残します。']] },
+
+		{ title: 'ほかの道具', dur: 9, explore: 3.5, draw: () =>
+			Object.keys(TOOLS).map((n, i) => box(170 + (i % 3) * 310, 88 + Math.floor(i / 3) * 122, 286, 90, n, { in: i * .15, tool: n, size: 25, hue: HUES[i % 9] })).join(''),
+			caps: [[0, 'ほかにも、音声、会話のログ、プロセスなどを扱う道具があります。'], [3.4, '気になる道具を押すと、説明が出ます。見終わったら「続きを見る」を押してください。']] },
+
+		{ title: '直すと全員に届く', dur: 20, draw: () =>
+			box(150, 130, 230, 86, 'プロジェクト', { sub: '困った・欲しい' }) + arrow(270, 130, 358, 130, { in: 2.4 })
+			+ box(480, 130, 230, 86, 'chat で報告', { in: 2.8, sub: 'ai-chat-lite', hue: 280 }) + arrow(600, 130, 688, 130, { in: 4.6 })
+			+ box(810, 130, 230, 86, '課題にする', { in: 5, sub: 'issue', hue: 245 }) + arrow(810, 178, 810, 282, { in: 7 })
+			+ box(810, 330, 230, 86, '試験を先に書く', { in: 7.4, sub: '落ちるのを見る', hue: 175, size: 25 }) + arrow(690, 330, 602, 330, { in: 9 })
+			+ box(480, 330, 230, 86, '直す', { in: 9.4, sub: 'bun と node で試験', hue: 140 }) + arrow(360, 330, 272, 330, { in: 11.4 })
+			+ box(150, 330, 230, 86, 'bin/ に反映', { in: 11.8, hue: 210, sub: '次の呼び出しから' }) + arrow(150, 282, 150, 178, { in: 13.6 })
+			+ txt(480, 455, '1 か所を直せば、どのプロジェクトにも届く', { in: 15, size: 34, bold: 1, fill: '#12224d' }),
+			caps: [[0, '使っていて困ったことは、各プロジェクトからチャットで届きます。'], [4.6, '届いた報告は課題にして、まず、落ちる試験を書きます。それから直します。'], [11.3, '直した道具は、次に呼んだときから、すべてのプロジェクトで使われます。'], [15, '1 か所を直せば、全員に届く。これが ai-agent-tools の仕組みです。']] }
+	];
+
+	/* ---- 場面を並べる ---- */
+	let sum = 0;
+	const S = DEFS.map((d, i) => { hue = HUES[i]; const s = { ...d, i, hue, start: sum, body: d.draw() }; sum += d.dur; return s; });
+	const TOTAL = sum;
+	$('svg').innerHTML = '<defs>' + [...used].map((h) => `<linearGradient id="gv-${h}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="hsl(${h} 78% 25%)"/><stop offset="1" stop-color="hsl(${h} 58% 42%)"/></linearGradient>`).join('') + '</defs>'
+		+ S.map((s) => `<g data-scene="${s.i}"><rect width="960" height="540" fill="hsl(${s.hue} 45% 97%)"/>${s.body}</g>`).join('');
+	$('scenes').innerHTML = S.map((s) => `<li><button type="button" data-go="${s.i}" style="background:hsl(${s.hue} 70% 28%);color:#fff">${s.i + 1}. ${esc(s.title)}</button></li>`).join('');
+	$('seek').max = TOTAL;
+	const groups = [...document.querySelectorAll('[data-scene]')].map((g) => ({ g, els: [...g.querySelectorAll('[data-in]')].map((e) => ({
+		e, a: +e.dataset.in, z: e.dataset.out ? +e.dataset.out : Infinity, only: e.dataset.if, way: e.dataset.way ? JSON.parse(e.dataset.way) : null, line: e.querySelector('[data-draw]') })) }));
+
+	/* ---- 状態 ---- */
+	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	let t = 0, playing = false, asking = false, last = 0, voice = false, spoken = '', waited = 0, panelKey = '', tool = '';
+	const choice = {}, seen = {};
+	const clamp = (v) => Math.max(0, Math.min(1, v));
+	const sceneAt = (x) => S.findLast((s) => x >= s.start) ?? S[0];
+	const mmss = (x) => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+	const capAt = (s, p) => { const c = s.caps.findLast((x) => p >= x[0])[1]; return typeof c === 'string' ? c : c[choice[s.i] ?? 'a']; };
+
+	function paint() {
+		const s = sceneAt(t), p = t - s.start, pick = choice[s.i] ?? 'a';
+		groups.forEach((x, i) => { x.g.style.display = i === s.i ? '' : 'none'; });
+		for (const x of groups[s.i].els) {
+			const show = x.only && x.only !== pick ? 0 : (x.a === 0 ? 1 : clamp((p - x.a) / .4)) * (1 - clamp((p - x.z) / .3));
+			x.e.style.opacity = show;
+			x.e.style.visibility = show ? '' : 'hidden';
+			if (x.line) x.line.style.strokeDashoffset = still ? 0 : 1 - clamp((p - x.a) / .6);
+			if (x.way) {
+				let k = x.way.findLastIndex((w) => p >= w[0]);
+				if (k < 0) k = 0;
+				const a = x.way[k], b = x.way[k + 1] ?? a;
+				let f = b === a ? 0 : clamp((p - a[0]) / (b[0] - a[0]));
+				f = still ? Math.round(f) : f * f * (3 - 2 * f);
+				x.e.setAttribute('transform', `translate(${a[1] + (b[1] - a[1]) * f} ${a[2] + (b[2] - a[2]) * f})`);
+			}
+		}
+		const cap = capAt(s, p);
+		if ($('cap').textContent !== cap) $('cap').textContent = cap;
+		$('seek').value = t;
+		$('seek').setAttribute('aria-valuetext', mmss(t) + ' ' + s.title);
+		$('time').textContent = mmss(t) + ' / ' + mmss(TOTAL);
+		$('play').textContent = playing ? '一時停止' : t >= TOTAL - .01 ? '最初から' : '再生';
+		$('player').classList.toggle('playing', playing);
+		$('player').classList.toggle('mid', t > 0);
+		// 道具の場面は、箱を押せるように、大きな再生ボタンを外す
+		$('player').classList.toggle('asking', asking || (s.explore !== undefined && t > s.start));
+		for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-current', +b.dataset.go === s.i);
+		panel(s, p);
+	}
+	function panel(s, p) {
+		const key = [s.i, asking, choice[s.i], tool, s.ask && p >= s.ask.t].join();
+		if (key === panelKey) return;
+		panelKey = key;
+		if (s.ask && (asking || p >= s.ask.t)) {
+			$('panel').innerHTML = `<p>${asking ? esc(s.ask.q) : 'もう一方も見られます。'}</p><div class="opts">` + s.ask.opts.map(([k, l]) => `<button type="button" data-pick="${k}" aria-pressed="${!asking && choice[s.i] === k}">${esc(l)}</button>`).join('') + '</div>';
+		} else if (s.explore !== undefined) {
+			$('panel').innerHTML = `<p class="desc">${tool ? `<strong>${esc(tool)}</strong>: ${esc(TOOLS[tool])}` : '道具の名前を押してください。'}</p><div class="opts">${Object.keys(TOOLS).map((n) => `<button type="button" data-tool="${n}" aria-pressed="${n === tool}">${n}</button>`).join('')}<button type="button" class="go" data-cont>続きを見る</button></div>`;
+		} else $('panel').innerHTML = '';
+	}
+	function speak(s, p) {
+		if (!voice) return;
+		const cap = capAt(s, p);
+		if (cap === spoken) return;
+		spoken = cap;
+		speechSynthesis.cancel();
+		const u = new SpeechSynthesisUtterance(cap);
+		u.lang = 'ja-JP';
+		u.rate = Math.min(2, 1.1 * +$('rate').value);
+		speechSynthesis.speak(u);
+	}
+	function setPlay(on) {
+		if (on && t >= TOTAL - .01) seek(0);
+		playing = on;
+		last = 0;
+		if (!on) { window.speechSynthesis?.cancel(); spoken = ''; }
+		paint();
+		if (on) requestAnimationFrame(tick);
+	}
+	// 移動。止まる場所を飛び越えたら、選んでいないものは 1 つ目を選んだことにする
+	function seek(x) {
+		t = Math.max(0, Math.min(TOTAL, x));
+		asking = false;
+		for (const s of S) {
+			if (s.ask && t > s.start + s.ask.t) choice[s.i] ??= 'a';
+			seen[s.i] = s.explore !== undefined && t > s.start + s.explore;
+		}
+		window.speechSynthesis?.cancel();
+		spoken = '';
+		paint();
+	}
+	function tick(now) {
+		if (!playing) return;
+		const dt = last ? Math.min(.25, (now - last) / 1000) * +$('rate').value : 0;
+		last = now;
+		const s = sceneAt(t);
+		let next = t + dt;
+		// 読み上げが終わるまで、次の字幕へ進まない (音声が止まったままでも 15 秒で進む)
+		if (voice && speechSynthesis.speaking && waited < 15) {
+			const n = sceneAt(next);
+			if (capAt(n, next - n.start) !== spoken || (s.ask && !choice[s.i] && next >= s.start + s.ask.t)) { waited += dt; next = t; }
+		} else waited = 0;
+		const stop = s.ask && !choice[s.i] ? s.ask.t : s.explore !== undefined && !seen[s.i] ? s.explore : null;
+		if (stop !== null && next >= s.start + stop) {
+			t = s.start + stop;
+			asking = true;
+			playing = false;
+			if (s.explore !== undefined) speak(s, stop);
+			paint();
+			return;
+		}
+		t = Math.min(TOTAL, next);
+		if (t >= TOTAL) { playing = false; paint(); return; }
+		const c = sceneAt(t);
+		speak(c, t - c.start);
+		paint();
+		requestAnimationFrame(tick);
+	}
+	const toggle = () => {
+		const s = sceneAt(t);
+		if (asking && s.ask) { $('panel').querySelector('button').focus(); return; }
+		if (asking) { cont(); return; }
+		setPlay(!playing);
+	};
+	const cont = () => { const s = sceneAt(t); seen[s.i] = true; asking = false; if (!playing) setPlay(true); };
+
+	/* ---- 操作 ---- */
+	$('play').onclick = toggle;
+	$('big').onclick = toggle;
+	$('back').onclick = () => seek(t - 5);
+	$('fwd').onclick = () => seek(t + 5);
+	$('seek').oninput = (e) => seek(+e.target.value);
+	$('rate').onchange = () => { spoken = ''; };
+	$('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else $('player').requestFullscreen?.(); };
+	$('voice').onclick = () => { voice = !voice; $('voice').setAttribute('aria-pressed', voice); spoken = ''; if (!voice) speechSynthesis.cancel(); };
+	if (!('speechSynthesis' in window)) $('voice').hidden = true;
+	if (!document.fullscreenEnabled) $('full').hidden = true;
+	document.addEventListener('click', (e) => {
+		const go = e.target.closest('[data-go]'), pick = e.target.closest('[data-pick]'), tl = e.target.closest('[data-tool]');
+		if (go) { seek(S[+go.dataset.go].start); if (!playing) setPlay(true); }
+		else if (pick) { const s = sceneAt(t); choice[s.i] = pick.dataset.pick; seek(s.start + s.ask.t + .01); if (!playing) setPlay(true); }
+		else if (tl) { const s = sceneAt(t); tool = tl.dataset.tool; if (playing) setPlay(false); if (!seen[s.i]) { asking = true; t = Math.max(t, s.start + s.explore); } paint(); }
+		else if (e.target.closest('[data-cont]')) cont();
+	});
+	document.addEventListener('keydown', (e) => {
+		if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest('button,select,a')) return;
+		if (e.key === ' ') { e.preventDefault(); toggle(); }
+		else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(t + (e.key === 'ArrowLeft' ? -5 : 5)); }
+	});
+	paint();
+}
+</script>
+</body>
+</html>
