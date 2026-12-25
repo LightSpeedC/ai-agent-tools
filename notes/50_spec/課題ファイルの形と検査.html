@@ -144,7 +144,7 @@
 	<div class="inner">
 		<h1>課題ファイルの形と検査の仕様 (ai-agent-tools)</h1>
 		<p class="lead">課題管理ツール <code>issue</code> が読み ・ 検査する、課題ファイルと <code>project-uuid.txt</code> の形と、番号の予約。いまは、読み込み ・ <code>issue check</code> ・ <code>init</code> ・ <code>new</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>set</code> ・ <code>todo</code> ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> ・ <code>render</code> ・ <code>decide</code> ・ <code>choice</code> まで。</p>
-		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-24</p>
+		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-25</p>
 	</div>
 </div>
 
@@ -411,14 +411,15 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 		<li><strong>古い <code>project-id.txt</code> があれば</strong>、乱数を変えずに <code>project-uuid.txt</code> へ移し、古いほうを消して「移した」と出す。<code>issue new</code> は移さない (同時に動いた new が移し合わないため)</li>
 		<li>プロジェクトは、<code>--root</code>、無ければ作業フォルダから親をたどって見つけたもの、それも無ければ作業フォルダ</li>
 	</ul>
-	<h2><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--slug &lt;件名&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;] [--body &lt;本文&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
+	<h2><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--slug &lt;件名&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;] [--body &lt;本文&gt; | --body-file &lt;ファイル&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
 		<li><code>todo/</code> に <code>&lt;id&gt;-&lt;件名&gt;.md</code> を作る。<strong>引数はすべて、何かを作る前に確かめる</strong>。誤りなら、何も作らず終了コード 5</li>
 		<li><strong>id</strong> は、<code>i</code> ＋ 今日の日付 (JST の <code>yymmdd</code>) ＋ 連番。連番は、<strong>その日の既存の最大 (4 つのフォルダすべて) の次</strong>で、35 字 2 桁 (<code>09</code> の次は <code>0a</code>、<code>0k</code> の次は <code>0m</code>、<code>0z</code> の次は <code>10</code>)。その日の最初は <code>01</code></li>
 		<li><strong>件名</strong>は、<code>--slug</code> があればそれ、無ければ題から作る (使えない文字 ・ 空白は <code>-</code> に直し、30 文字までに切る)。<code>--slug</code> が使えない文字を含む ・ 30 文字を超える ・ 題からも作れない (記号だけ等) ときは終了コード 5</li>
 		<li><strong><code>groups.txt</code> があれば</strong>、<code>--group</code> がそこに並んでいる名前であること (誤字を防ぐため)。無ければ何でもよい</li>
 		<li><code>--from</code> があれば、<code>from</code> と <code>confirmed: false</code> を書く。<code>--refs</code> は番号をカンマで区切り、カンマのあとに空白 1 つで書く。chat の発言の番号 (<code>#1923</code> ・ <code>m261117-0c</code>) も並べて書ける。形が違えば終了コード 5</li>
-		<li>メタ情報は、決まりの順で書く。本文は、閉じの <code>---</code> の次の空行のあと。<code>--body</code> が無ければ空行だけ。UTF-8 (BOM 無し) ・ LF</li>
+		<li>メタ情報は、決まりの順で書く。本文は、閉じの <code>---</code> の次の空行のあと。<code>--body</code> も <code>--body-file</code> も無ければ、<code>## 概要 (目的・背景・依頼)</code> と <code>## やること</code> の見出しだけ。UTF-8 (BOM 無し) ・ LF</li>
+		<li><strong><code>--body-file</code></strong> (327-A): 本文を UTF-8 のファイルから読む (BOM は除く)。PowerShell から入口の <code>issue.cmd</code> を通すと、<code>--body</code> の 2 行目以降が消えるため、複数行の本文はこれで渡す。相対パスは作業フォルダから。<code>--body</code> と両方渡す ・ ファイルが読めない ・ UTF-8 でないときは終了コード 5</li>
 		<li><code>project-uuid.txt</code> も古い <code>project-id.txt</code> も無ければ、<code>issue init</code> と同じに作る。<code>--root</code> で指したプロジェクトに <code>items/</code> が無くても作れる。<code>--root</code> が無く、プロジェクトが見つからなければ終了コード 5 (<code>issue init</code> を促す)</li>
 		<li><strong>番号の予約</strong>: 第 2 章「番号の予約」のとおり、<code>~/.ai-agent-tools/numbers/&lt;キー&gt;/ids/&lt;id&gt;/</code> に取る</li>
 		<li>予約が効くのは<strong>同じ PC の同じユーザの中だけ</strong>。別の PC やクラウドで、件名違いに同じ番号が立つと、<code>issue check</code> の <code>duplicate</code> が後から止める</li>
@@ -575,7 +576,7 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	</ul>
 	<h2><code>issue decide new ・ list ・ show</code> (決定の記録)</h2>
 <pre><code class="language-text">issue decide new --parent &lt;番号&gt; --title &lt;問い&gt; --option &lt;文&gt; [--option &lt;文&gt; …] --chosen &lt;A|B|…&gt;
-                 [--slug &lt;件名&gt;] [--refs &lt;番号,…&gt;] [--replaces &lt;id,…&gt;] [--legacy &lt;:名前:旧番号,…&gt;] [--body &lt;本文&gt;] [--root &lt;dir&gt;] [--json]
+                 [--status 決めた|仮に決めた|答え待ち] [--slug &lt;件名&gt;] [--refs &lt;番号,…&gt;] [--replaces &lt;id,…&gt;] [--legacy &lt;:名前:旧番号,…&gt;] [--body &lt;本文&gt;] [--root &lt;dir&gt;] [--json]
 issue decide list [--parent &lt;番号&gt;] [--root &lt;dir&gt;] [--json]
 issue decide show &lt;id&gt; [--root &lt;dir&gt;] [--json]</code></pre>
 	<ul>
@@ -612,7 +613,7 @@ issue decide show &lt;id&gt; [--root &lt;dir&gt;] [--json]</code></pre>
 		<li><strong>本文の Markdown の検査はしない</strong>。やること行だけを見る。コードブロックの中の <code>- [x]</code> のような行も、やること行として読むので、誤りになる</li>
 		<li><strong><code>refs</code> の参照先は、ファイル名の先頭だけで探す</strong>。移行前の課題 (<code>issues.html</code> の中の番号) は見つけられず、警告になる</li>
 		<li>他のプロジェクトのファイルは読まない。検査するのは、見つけた 1 つのプロジェクトだけ</li>
-		<li><strong>決定</strong>: 過去の決定の移行 ・ 索引からの検索 ・ <code>issue render</code> の HTML への表示は、まだ無い (計画 p261108-01 の「後に回すもの」)。<code>issue decide</code> にも、<code>items/</code> を持つプロジェクトが要る</li>
+		<li><strong>決定</strong>: <code>issue decide</code> にも、<code>items/</code> を持つプロジェクトが要る</li>
 	</ul>
 </section>
 

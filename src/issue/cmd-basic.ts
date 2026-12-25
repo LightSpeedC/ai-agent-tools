@@ -3,7 +3,7 @@ import { SincePattern, checkProject, findProjectRoot } from './check.ts';
 import { Failure, UsageError, initProject, newIssue, showIssue, todayJst } from './ops.ts';
 import { nextChoice } from './numbers.ts';
 import { ExitOk, ExitFailed } from './exit.ts';
-import { parseOptions, resolveExistingDir, existingRoot } from './args.ts';
+import { parseOptions, resolveExistingDir, existingRoot, bodyOf } from './args.ts';
 import { label } from './output.ts';
 import { autoRender } from './render-out.ts';
 
@@ -59,7 +59,7 @@ export function runInit(rest: string[]): number {
 // ---- new ----
 
 export function runNew(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root', '--title', '--group', '--slug', '--from', '--refs', '--body'], flags: ['--json'], positionals: 0 });
+	const o = parseOptions(rest, { valued: ['--root', '--title', '--group', '--slug', '--from', '--refs', '--body', '--body-file'], flags: ['--json'], positionals: 0 });
 	const title = o.values.get('--title');
 	const group = o.values.get('--group');
 	if (title === undefined) throw new UsageError('--title (題) が要る');
@@ -73,7 +73,7 @@ export function runNew(rest: string[]): number {
 		if (found === null) throw new UsageError('作業フォルダから親をたどっても、notes/40_issues/items/ を持つプロジェクトが見つからない (先に issue init を実行するか、--root で指す)');
 		root = found;
 	}
-	const r = newIssue(root, { title, group, slug: o.values.get('--slug'), from: o.values.get('--from'), refs: o.values.get('--refs'), body: o.values.get('--body') });
+	const r = newIssue(root, { title, group, slug: o.values.get('--slug'), from: o.values.get('--from'), refs: o.values.get('--refs'), body: bodyOf(o) });
 	if (o.flags.has('--json')) console.log(JSON.stringify({ id: r.id, file: r.rel }));
 	else {
 		console.log(`[OK] ${r.rel} を作った (${r.id})`);

@@ -59,6 +59,19 @@ export function existingRoot(o: Options): string {
 	return found;
 }
 
+/**
+	本文。--body の値か、--body-file のファイルの中身 (UTF-8。BOM は除く)。どちらも無ければ undefined。
+	PowerShell から issue.cmd を通すと --body の 2 行目以降が消えるため、複数行はファイルで受ける (i261225-01 の決定 327-A)
+*/
+export function bodyOf(o: Options): string | undefined {
+	const file = o.values.get('--body-file');
+	if (file === undefined) return o.values.get('--body');
+	if (o.values.has('--body')) throw new UsageError('--body と --body-file は、どちらか片方だけ渡す');
+	let bytes: Uint8Array;
+	try { bytes = fs.readFileSync(path.resolve(file)); } catch { throw new UsageError(`--body-file のファイルを読めない: ${file}`); }
+	try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new UsageError(`--body-file のファイルが UTF-8 でない: ${file}`); }
+}
+
 export const IdPattern = /^i\d{6}-[0-9a-kLm-z]{2}$/;
 
 export function requireId(o: Options, usage: string): string {

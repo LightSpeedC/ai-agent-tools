@@ -11,6 +11,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { removeDirRetry } from './remove-dir-retry.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -223,11 +224,16 @@ try {
 		// サーバーが起動のために足した値を持ち込まない（以前は SPAWN_COMMAND 等で渡していて漏れた）。
 		// cmd は無い変数を %…% のまま残す
 		const leak = path.join(work, 'leak.txt');
-		await post({ command: 'cmd /c "echo %SPAWN_SERVER_LINE%%SPAWN_SERVER_CWD%> leak.txt"', cwd: work });
+		const since = Date.now();
+		const rl = await post({ command: 'cmd /c "echo %SPAWN_SERVER_LINE%%SPAWN_SERVER_CWD%> leak.txt"', cwd: work });
+		const posted = Date.now() - since;
 		await waitFor(() => fs.existsSync(leak), 10000);
 		await sleep(300);
-		const leaked = fs.existsSync(leak) ? fs.readFileSync(leak, 'utf8').trim() : '';
-		assertEqual('7 作業用の環境変数を持ち込まない', '%SPAWN_SERVER_LINE%%SPAWN_SERVER_CWD%', leaked);
+		// 中身が空で落ちたことがある (理由は未確認)。起動の失敗 ・ ファイルが無い ・ 書き終える前の、どれだったかを残す
+		const made = fs.existsSync(leak);
+		const leaked = made ? fs.readFileSync(leak, 'utf8').trim() : '';
+		const state = 'status=' + rl.status + ' ' + JSON.stringify(rl.json) + ' ・ 応答まで ' + posted + ' ms ・ 全体 ' + (Date.now() - since) + ' ms ・ ファイル' + (made ? 'あり' : 'なし');
+		assertTrue('7 作業用の環境変数を持ち込まない', leaked === '%SPAWN_SERVER_LINE%%SPAWN_SERVER_CWD%', '実際 ' + JSON.stringify(leaked) + ' (' + state + ')');
 	}
 
 	// 8. サーバーを止めても、起動したものは残る
@@ -273,7 +279,7 @@ try {
 	// 止めた直後は、起動した窓の持ち主がフォルダを離しきっておらず EPERM になることがある。
 	// 後始末の失敗で、集計の表示と終了コードが失われないよう、待ち直し、それでも消せなければ失敗として報告する
 	try {
-		fs.rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+		removeDirRetry(work);
 	} catch (e) {
 		ng('後始末 (作業フォルダを消せない)', e instanceof Error ? e.message : String(e));
 	}

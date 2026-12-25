@@ -277,6 +277,26 @@ console.log('--- new');
 	check('--body 省略時は ## 概要 (目的・背景・依頼) と ## やること を出す', read(dir, Todo + 'i261105-01-li-の中の表.md').endsWith('---\n\n## 概要 (目的・背景・依頼)\n\n## やること\n'), read(dir, Todo + 'i261105-01-li-の中の表.md'));
 }
 {
+	// i261225-01 (327-A)。PowerShell から issue.cmd を通すと、--body の 2 行目以降が消える。本文をファイルから読めば、引数の渡り方に左右されない
+	const rel = Todo + 'i261105-01-li-の中の表.md';
+	const dir = std('new-body-file', { 'b.md': '\ufeff1 行目\r\n2 行目\r\n\r\n4 行目 "引用" %PATH%\r\n' });
+	const r = newIssue(dir, [...Basic, '--body-file', 'b.md']);
+	check('--body-file は、ファイルの全部の行を本文にする (BOM は除き、改行は LF)', r.code === 0 && read(dir, rel).endsWith('---\n\n## 概要 (目的・背景・依頼)\n\n1 行目\n2 行目\n\n4 行目 "引用" %PATH%\n'), r.err + read(dir, rel));
+
+	const both = std('new-body-both', { 'b.md': '本文\n' });
+	const r2 = newIssue(both, [...Basic, '--body', 'x', '--body-file', 'b.md']);
+	check('--body と --body-file を両方渡せば終了コード 5 (課題を作らない)', r2.code === 5 && r2.err.includes('どちらか') && !exists(both, Todo), r2.err);
+
+	const none = std('new-body-none');
+	const r3 = newIssue(none, [...Basic, '--body-file', 'nothing.md']);
+	check('--body-file のファイルが無ければ終了コード 5 (課題を作らない)', r3.code === 5 && r3.err.includes('nothing.md') && !exists(none, Todo), r3.err);
+
+	const sjis = std('new-body-sjis');
+	fs.writeFileSync(path.join(sjis, 's.txt'), Buffer.from([0x93, 0xfa, 0x96, 0x7b]));
+	const r4 = newIssue(sjis, [...Basic, '--body-file', 's.txt']);
+	check('--body-file が UTF-8 でなければ終了コード 5 (化けた本文で作らない)', r4.code === 5 && r4.err.includes('UTF-8') && !exists(sjis, Todo), r4.err);
+}
+{
 	const dir = mkProject('new-bootstrap', { 'README.md': '# x\n' });
 	const r = newIssue(dir, Basic);
 	check('--root で指したプロジェクトに items/ が無くても、new が project-uuid.txt と課題を作る', r.code === 0 && exists(dir, Items + 'project-uuid.txt') &&exists(dir, Todo + 'i261105-01-li-の中の表.md'), r.out + r.err);

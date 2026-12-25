@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-24</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-25</p>
 	</div>
 </div>
 
@@ -1094,7 +1094,7 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		<thead><tr><th>場面</th><th>打つコマンド</th><th>起きること</th></tr></thead>
 		<tbody>
 			<tr><td class="nowrap">1. 使い始める</td><td class="nowrap"><code>issue init</code></td><td><code>notes/40_issues/items/</code> と <code>project-uuid.txt</code> を作る。プロジェクトで 1 回だけ。作ったら commit する</td></tr>
-			<tr><td class="nowrap">2. 課題を立てる</td><td><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--body &lt;本文&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;]</code></td><td><code>todo/</code> にファイルができ、番号 (<code>i261205-01</code>) が出る。<code>--from</code> を付けると <code>confirmed: false</code> も付く (報告元の確認がまだ、の印。場面 8)</td></tr>
+			<tr><td class="nowrap">2. 課題を立てる</td><td><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--body &lt;本文&gt; | --body-file &lt;ファイル&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;]</code></td><td>本文が複数行のときは、UTF-8 のファイルに書いて <code>--body-file</code> で渡す (PowerShell から <code>--body</code> に複数行を渡すと、2 行目以降が消える)。<code>todo/</code> にファイルができ、番号 (<code>i261205-01</code>) が出る。<code>--from</code> を付けると <code>confirmed: false</code> も付く (報告元の確認がまだ、の印。場面 8)</td></tr>
 			<tr><td class="nowrap">3. やることを足す</td><td><code>issue todo &lt;id&gt; --add &lt;文&gt;</code></td><td><code>- [未] 文</code> の行が、最後のやることの次に入る (無ければ末尾に <code>## やること</code> を作る)。番号は字下げした行も含め上から通し</td></tr>
 			<tr><td class="nowrap">4. 今の状態を見る</td><td><code>issue list</code> ・ <code>issue todo &lt;id&gt;</code> ・ <code>issue show &lt;id&gt;</code> ・ <code>issue view</code></td><td><code>list</code> は未・着手の一覧、<code>todo</code> はやることを番号付きで、<code>show</code> は 1 件の中身。<code>view</code> は <code>_issues.html</code> を作り直して、既定のアプリで開く</td></tr>
 			<tr><td class="nowrap">5. 課題に着手するとき</td><td><code>issue set &lt;id&gt; --state 着手</code></td><td>やることに取りかかる前に打つ。ファイルが <code>doing/</code> へ動き、<code>started</code> に JST の日時が入る</td></tr>

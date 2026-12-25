@@ -2,7 +2,7 @@
 
 HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。
 
-> 📅 作成: 2026-09-04 / 更新: 2026-12-24
+> 📅 作成: 2026-09-04 / 更新: 2026-12-25
 
 [^^](README.md) ／ [タグ対応仕様](notes/10_plan/html2md-tag-spec.md) ／ [クラス名の取り決め](notes/90_rules/html-class-rules.md)
 
@@ -825,7 +825,7 @@ safe-push "<リポジトリ>" common-rules.md rules  # 名指しのパスだけ�
 | 場面 | 打つコマンド | 起きること |
 |---|---|---|
 | 1. 使い始める | `issue init` | `notes/40_issues/items/` と `project-uuid.txt` を作る。プロジェクトで 1 回だけ。作ったら commit する |
-| 2. 課題を立てる | `issue new --title <題> --group <グループ> [--body <本文>] [--from <報告元>] [--refs <番号,…>]` | `todo/` にファイルができ、番号 (`i261205-01`) が出る。`--from` を付けると `confirmed: false` も付く (報告元の確認がまだ、の印。場面 8) |
+| 2. 課題を立てる | `issue new --title <題> --group <グループ> [--body <本文> \| --body-file <ファイル>] [--from <報告元>] [--refs <番号,…>]` | 本文が複数行のときは、UTF-8 のファイルに書いて `--body-file` で渡す (PowerShell から `--body` に複数行を渡すと、2 行目以降が消える)。`todo/` にファイルができ、番号 (`i261205-01`) が出る。`--from` を付けると `confirmed: false` も付く (報告元の確認がまだ、の印。場面 8) |
 | 3. やることを足す | `issue todo <id> --add <文>` | `- [未] 文` の行が、最後のやることの次に入る (無ければ末尾に `## やること` を作る)。番号は字下げした行も含め上から通し |
 | 4. 今の状態を見る | `issue list` ・ `issue todo <id>` ・ `issue show <id>` ・ `issue view` | `list` は未・着手の一覧、`todo` はやることを番号付きで、`show` は 1 件の中身。`view` は `_issues.html` を作り直して、既定のアプリで開く |
 | 5. 課題に着手するとき | `issue set <id> --state 着手` | やることに取りかかる前に打つ。ファイルが `doing/` へ動き、`started` に JST の日時が入る |

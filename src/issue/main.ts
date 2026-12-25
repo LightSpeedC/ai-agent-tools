@@ -6,7 +6,7 @@
 		issue choice next [--root <dir>] [--json]              選択肢の通し番号を 1 つ予約して出す (計画 p261109-01)
 	番号の予約は ~/.ai-agent-tools/numbers/<キー>/ に置き、worktree ・ 別の clone の間でも重ならない (計画 p261109-01)。
 		issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>]
-		          [--body <本文>] [--root <dir>] [--json]       todo/ に課題を立てる
+		          [--body <本文> | --body-file <ファイル>] [--root <dir>] [--json]   todo/ に課題を立てる
 		issue show <id> [--root <dir>] [--json]                課題を 1 件読む
 		issue list [--state 未,着手,済,archived | --all] [--group <g>] [--unconfirmed] [--root <dir>] [--json]
 		                                                       課題の一覧 (既定は未・着手)
