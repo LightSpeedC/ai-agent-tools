@@ -99,6 +99,8 @@ $Suites = @(
 	@{ Name = 'issue (--add の状態の語 ・ todo-log)'; Script = 'run-issue-addlog-tests.ts' },
 	@{ Name = 'issue (--add の出力 ・ todo-echo)'; Script = 'run-issue-addout-tests.ts' },
 	@{ Name = 'issue (regroup)'; Script = 'run-issue-regroup-tests.ts' },
+	# 課題を保留にする (pending/): new ・ set ・ list ・ search ・ check ・ archive ・ backfill-closed ・ migrate ・ stats ・ HTML (i261225-03)
+	@{ Name = 'issue (保留)'; Script = 'run-issue-pending-tests.ts' },
 	# 課題管理ツール issue の済にした日 (closed) ・ 着手にした日 (started): set の書き込み ・ check ・ archive --closed-before ・ stats ・ backfill-closed (i261120-01。決定 287-D)
 	@{ Name = 'issue (done)'; Script = 'run-issue-done-tests.ts' },
 	# ps1 の試験 (html2md ・ text ・ convert-encoding) を、素の Windows PowerShell 5.1 (bun ・ node の入口) と psh の両方で流して、全件が通ること (i261119-01。夜 3 時のタスクが素で流す)

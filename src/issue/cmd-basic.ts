@@ -28,6 +28,7 @@ export function runCheck(rest: string[]): number {
 			issues: result.issues,
 			todo: result.todo,
 			doing: result.doing,
+			pending: result.pending,
 			done: result.done,
 			archived: result.archived,
 			decisions: result.decisions,
@@ -35,7 +36,7 @@ export function runCheck(rest: string[]): number {
 		}));
 	} else {
 		for (const f of result.findings) console.log(label(f));
-		const count = `課題 ${result.issues} 件 (未 ${result.todo} 件 ・ 着手 ${result.doing} 件 ・ 済 ${result.done} 件 ・ archived ${result.archived} 件)`
+		const count = `課題 ${result.issues} 件 (未 ${result.todo} 件 ・ 着手 ${result.doing} 件${result.pending > 0 ? ` ・ 保留 ${result.pending} 件` : ''} ・ 済 ${result.done} 件 ・ archived ${result.archived} 件)`
 			+ (result.decisions > 0 ? ` ・ 決定 ${result.decisions} 件` : '');
 		if (errors > 0) console.log(`[NG] ${count}。エラー ${errors} 件 ・ 警告 ${warnings} 件`);
 		else if (warnings > 0) console.log(`[OK] ${count}。エラー 0 件 ・ 警告 ${warnings} 件`);
@@ -59,7 +60,7 @@ export function runInit(rest: string[]): number {
 // ---- new ----
 
 export function runNew(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root', '--title', '--group', '--slug', '--from', '--refs', '--body', '--body-file'], flags: ['--json'], positionals: 0 });
+	const o = parseOptions(rest, { valued: ['--root', '--title', '--group', '--slug', '--from', '--refs', '--body', '--body-file', '--state'], flags: ['--json'], positionals: 0 });
 	const title = o.values.get('--title');
 	const group = o.values.get('--group');
 	if (title === undefined) throw new UsageError('--title (題) が要る');
@@ -73,7 +74,7 @@ export function runNew(rest: string[]): number {
 		if (found === null) throw new UsageError('作業フォルダから親をたどっても、notes/40_issues/items/ を持つプロジェクトが見つからない (先に issue init を実行するか、--root で指す)');
 		root = found;
 	}
-	const r = newIssue(root, { title, group, slug: o.values.get('--slug'), from: o.values.get('--from'), refs: o.values.get('--refs'), body: bodyOf(o) });
+	const r = newIssue(root, { title, group, slug: o.values.get('--slug'), from: o.values.get('--from'), refs: o.values.get('--refs'), body: bodyOf(o), state: o.values.get('--state') });
 	if (o.flags.has('--json')) console.log(JSON.stringify({ id: r.id, file: r.rel }));
 	else {
 		console.log(`[OK] ${r.rel} を作った (${r.id})`);

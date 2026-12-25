@@ -2,7 +2,7 @@
 	issue の操作 (フェーズ 2 の前半): init ・ new ・ show ・ list。
 	仕様は notes/50_spec/課題ファイルの形と検査.html、決めた経緯は計画 p261103-01。
 
-	状態は、置いてあるフォルダ (todo / doing / done / archived) で持つ (126-A)。
+	状態は、置いてあるフォルダ (todo / doing / pending / done / archived) で持つ (126-A)。
 	ここの関数は、何かを表示せず、結果を返すか、UsageError (引数の誤り) ・ Failure (そのほかの失敗) を投げる。
 */
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ export class UsageError extends Error {}
 export class Failure extends Error {}
 
 /** フォルダが表す状態 (archived は、済のまま退避したもの) */
-export const StateOf: Record<Folder, string> = { todo: '未', doing: '着手', done: '済', archived: '済' };
+export const StateOf: Record<Folder, string> = { todo: '未', doing: '着手', pending: '保留', done: '済', archived: '済' };
 
 /**
  * 連番の桁 (英字は小文字)。l は欠番にした 35 字 (共通ルール、ai-agent-rules #1903)。
@@ -168,10 +168,15 @@ function maxNumber(root: string, date6: string): number {
 	return max;
 }
 
-export type NewOptions = { title: string; group: string; slug?: string; from?: string; refs?: string; body?: string };
+export type NewOptions = { title: string; group: string; slug?: string; from?: string; refs?: string; body?: string; state?: string };
 
-/** todo/ に課題を作る。何かを作る前に、引数をすべて確かめる */
+/** new で使える状態。着手は started、済は closed が要るので、立てたあとに set で変える */
+const NewTargets: Record<string, Folder> = { 未: 'todo', 保留: 'pending' };
+
+/** todo/ (state が保留なら pending/) に課題を作る。何かを作る前に、引数をすべて確かめる */
 export function newIssue(root: string, o: NewOptions): { id: string; rel: string; createdProjectId: boolean } {
+	const folder = NewTargets[o.state ?? '未'];
+	if (folder === undefined) throw new UsageError(`new の --state に使えない語: ${o.state} (未 ・ 保留。着手 ・ 済 は、立てたあとに issue set で変える)`);
 	const title = singleLine(o.title, '--title');
 	const group = singleLine(o.group, '--group');
 	const from = o.from === undefined ? undefined : singleLine(o.from, '--from');
@@ -201,7 +206,7 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 	const date6 = today.slice(2, 4) + today.slice(5, 7) + today.slice(8, 10);
 	// 予約は、ホームの下の共有の置き場に取り、書き終えても残す (p261109-01 の 202-A ・ 205-A)
 	const base = numbersBaseFor(root);
-	const todoDir = path.join(itemsDirOf(root), 'todo');
+	const targetDir = path.join(itemsDirOf(root), folder);
 	const reservedMax = maxReserved(base, 'ids', new RegExp(`^i${date6}-([0-9a-kLm-z]{2})$`), numberOf);
 
 	// 前からある L の番号は値が小数 (k + 0.5) になるので、切り捨ててから次を取る
@@ -225,9 +230,9 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 				body = '\n## 概要 (目的・背景・依頼)\n\n' + trimmedBody + '\n';
 			}
 			const name = `${id}-${slug}.md`;
-			fs.mkdirSync(todoDir, { recursive: true });
-			fs.writeFileSync(path.join(todoDir, name), '---\n' + lines.join('\n') + '\n---\n' + body, { flag: 'wx' });
-			return { id, rel: `${ItemsRel}/todo/${name}`, createdProjectId };
+			fs.mkdirSync(targetDir, { recursive: true });
+			fs.writeFileSync(path.join(targetDir, name), '---\n' + lines.join('\n') + '\n---\n' + body, { flag: 'wx' });
+			return { id, rel: `${ItemsRel}/${folder}/${name}`, createdProjectId };
 		}
 	}
 	throw new Failure(`${date6} の番号 (01 〜 ${nnOf(NumberMax)}) を使い切った`);
@@ -255,7 +260,7 @@ export type IssueView = {
 	text: string;
 };
 
-/** id のファイルを、4 つのフォルダから探す。無ければ、複数あれば Failure */
+/** id のファイルを、状態のフォルダすべてから探す。無ければ、複数あれば Failure */
 export function locateIssue(root: string, id: string): { folder: Folder; name: string } {
 	const found: { folder: Folder; name: string }[] = [];
 	for (const folder of Folders) {
@@ -268,7 +273,7 @@ export function locateIssue(root: string, id: string): { folder: Folder; name: s
 	return found[0];
 }
 
-/** id のファイルを、4 つのフォルダから探して読む */
+/** id のファイルを、状態のフォルダすべてから探して読む */
 export function showIssue(root: string, id: string): IssueView {
 	const located = locateIssue(root, id);
 	const loaded = loadFile(root, located.folder, located.name);
@@ -348,7 +353,7 @@ function moveIssueFile(root: string, fromRel: string, toRel: string): void {
 }
 
 /** set で使える状態 (archived は archive で動かす) */
-export const SetTargets: Record<string, Folder> = { 未: 'todo', 着手: 'doing', 済: 'done' };
+export const SetTargets: Record<string, Folder> = { 未: 'todo', 着手: 'doing', 保留: 'pending', 済: 'done' };
 
 export type SetResult = {
 	id: string; state: string; folder: Folder; from: { state: string; folder: Folder }; file: string; moved: boolean;
@@ -363,7 +368,8 @@ export type SetResult = {
 /**
  * 動かしたときに書く・消す日時 (課題 i261120-01。決定 278-A ・ 279-A ・ 282-A)。
  * 着手へ: started が無ければ書く (最初の着手日。再着手で上書きしない)。済から戻すなら closed を消す。
- * 済へ: closed を書く。未へ戻すとき、済からなら closed を消す。started は消さない
+ * 済へ: closed を書く。未・保留へ動かすとき、済 (archived を含む) からなら closed を消す。started は消さない。
+ * 保留にした日時は書かない
  */
 function stampsFor(text: string, from: Folder, target: Folder): FieldValues {
 	const parts = splitIssue(text);
@@ -371,7 +377,7 @@ function stampsFor(text: string, from: Folder, target: Folder): FieldValues {
 	const out: FieldValues = {};
 	if (target === 'done') out.closed = nowJst();
 	if (target === 'doing' && get('started') === undefined) out.started = nowJst();
-	if (target !== 'done' && (from === 'done') && get('closed') !== undefined) out.closed = '';
+	if (target !== 'done' && (from === 'done' || from === 'archived') && get('closed') !== undefined) out.closed = '';
 	return out;
 }
 
@@ -383,11 +389,12 @@ function stampsFor(text: string, from: Folder, target: Folder): FieldValues {
  */
 export function setState(root: string, id: string, state: string, unconfirmed: boolean = false): SetResult {
 	const target = SetTargets[state];
-	if (target === undefined) throw new UsageError(`--state に使えない語: ${state} (未 ・ 着手 ・ 済。archived は issue archive で動かす)`);
+	if (target === undefined) throw new UsageError(`--state に使えない語: ${state} (未 ・ 着手 ・ 保留 ・ 済。archived は issue archive で動かす)`);
 	if (unconfirmed && target !== 'done') throw new UsageError('--unconfirmed は、--state 済 のときだけ使える (付けなくても、報告元の確認が未のまま済にできる)');
 	const cur = locateIssue(root, id);
 	const from = { state: StateOf[cur.folder], folder: cur.folder };
-	if (cur.folder === 'archived') throw new Failure(`${id} は archived/ にある。グループを戻す issue unarchive <group> のあとで動かす`);
+	// archived から直接動かせるのは、保留だけ (課題 i261225-03)
+	if (cur.folder === 'archived' && target !== 'pending') throw new Failure(`${id} は archived/ にある。グループを戻す issue unarchive <group> のあとで動かす (保留にするなら、そのまま --state 保留)`);
 	const toRel = `${ItemsRel}/${target}/${cur.name}`;
 	if (cur.folder === target) return { id, state, folder: target, from, file: toRel, moved: false, stamps: [] };
 	// 読めなくても (済にしないなら) 動かせた今までの動きを保つ。日時は、読めたときだけ書く
@@ -427,7 +434,7 @@ function groupOf(text: string): string | null {
 
 type Member = { folder: Folder; name: string; id: string; text: string };
 
-/** 4 つのフォルダの課題を読む。メタ情報が読めない課題は、unreadable に入れる */
+/** 指定のフォルダの課題を読む。メタ情報が読めない課題は、unreadable に入れる */
 export function loadAll(root: string, folders: Folder[]): { members: (Member & { group: string })[]; unreadable: string[] } {
 	const members: (Member & { group: string })[] = [];
 	const unreadable: string[] = [];
@@ -454,13 +461,13 @@ export type GroupMoveResult = { group: string; moved: string[]; already: number 
 
 /** グループの全件が済 (done/) なら、archived/ へ動かす。1 件でも満たさなければ、1 件も動かさない */
 export function archiveGroup(root: string, group: string): GroupMoveResult {
-	const { members, unreadable } = loadAll(root, ['todo', 'doing', 'done']);
+	const { members, unreadable } = loadAll(root, Folders.filter((f) => f !== 'archived'));
 	if (unreadable.length > 0) throw new Failure(`メタ情報を読めない課題があり、グループを判定できない: ${unreadable.join(' ・ ')} (issue check で確かめる)`);
 	const mine = members.filter((m) => m.group === group);
 	const archivedCount = loadAll(root, ['archived']).members.filter((m) => m.group === group).length;
 	if (mine.length === 0 && archivedCount === 0) throw new Failure(`グループ ${group} の課題が無い`);
 	const open = mine.filter((m) => m.folder !== 'done');
-	if (open.length > 0) throw new Failure(`グループ ${group} に、未・着手の課題が残っている: ${open.map((m) => m.id).join(' ・ ')}`);
+	if (open.length > 0) throw new Failure(`グループ ${group} に、未・着手・保留の課題が残っている: ${open.map((m) => m.id).join(' ・ ')}`);
 	const problems: string[] = [];
 	for (const m of mine) {
 		const reasons = doneBlockers(m.text);
@@ -477,7 +484,7 @@ export function archiveGroup(root: string, group: string): GroupMoveResult {
 
 /** 済の課題を 1 件だけ archived/ へ動かす (214-A)。既に archived/ にあれば moved は空 */
 export function archiveOne(root: string, id: string): GroupMoveResult {
-	const { members, unreadable } = loadAll(root, ['todo', 'doing', 'done', 'archived']);
+	const { members, unreadable } = loadAll(root, [...Folders]);
 	const me = members.find((m) => m.id === id);
 	if (me === undefined) {
 		if (unreadable.length > 0) throw new Failure(`課題 ${id} が見つからない (メタ情報を読めない課題がある: ${unreadable.join(' ・ ')})`);

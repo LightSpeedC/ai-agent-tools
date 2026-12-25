@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ItemsRel } from './check.ts';
+import { Folders, ItemsRel } from './check.ts';
 import { splitIssue } from './meta.ts';
 import { Failure, loadAll, setFields, writeText } from './ops.ts';
 
@@ -31,7 +31,7 @@ export function jstOf(iso: string): string {
 
 /**
  * 履歴から、課題の名前ごとに、済のフォルダ (done/ ・ archived/) に最後に入った commit を読む。
- * 済から未・着手へ戻し、また済にしたなら、入り直した commit。done/ → archived/ の移動は、入り直しに数えない。
+ * 済から未・着手・保留へ戻し、また済にしたなら、入り直した commit。done/ → archived/ の移動は、入り直しに数えない。
  * 日時は author の日時 (committer の日時は、rebase ・ amend ・ cherry-pick で変わる)。
  * addedBy は、commit ごとの「それまでに無かった名前が、新しく済に入った件数」(移行の判定に使う)。
  * 名前の変更として検出されなかった移動 (中身が大きく変わった) も、前の commit に同じ名前があれば、新しいものに数えない
@@ -44,7 +44,7 @@ function readHistory(root: string): { last: Map<string, Appeared>; addedBy: Map<
 	const last = new Map<string, Appeared>();
 	const addedBy = new Map<string, number>();
 	const seen = new Set<string>();
-	const re = new RegExp(`^${ItemsRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(todo|doing|done|archived)/([^/]+\\.md)$`);
+	const re = new RegExp(`^${ItemsRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(${Folders.join('|')})/([^/]+\\.md)$`);
 	const flush = (commit: string, date: string, lines: string[][]): void => {
 		const deleted = new Set<string>();
 		for (const cols of lines) {

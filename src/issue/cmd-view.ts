@@ -7,7 +7,7 @@ import { UsageError } from './ops.ts';
 import { ExitOk } from './exit.ts';
 import { parseOptions, existingRoot, IdPattern } from './args.ts';
 import { foldersFrom } from './view-scope.ts';
-import { DefaultRenderFolders, defaultOutFile, archiveOutFile, peerOfMain, relShown, openWithDefaultApp } from './render-out.ts';
+import { DefaultRenderFolders, MainPageLabel, defaultOutFile, archiveOutFile, peerOfMain, relShown, openWithDefaultApp } from './render-out.ts';
 
 export function runView(rest: string[]): number {
 	const o = parseOptions(rest, { valued: ['--root', '--state', '--group'], flags: ['--json', '--all'], positionals: 0 });
@@ -52,7 +52,7 @@ export function runRender(rest: string[]): number {
 		const a = renderHtml({
 			root, outFile: archiveFile, standalone: false, folders: ['archived'], group: null, ids: [],
 			warn: (m) => { warnings++; console.error(m); },
-			peer: { file: defaultOutFile(root), label: '未・着手・済の課題', always: true },
+			peer: { file: defaultOutFile(root), label: MainPageLabel, always: true },
 		});
 		if (a.count > 0 || fs.existsSync(archiveFile)) {
 			const w = writeIfChanged(archiveFile, a.html);

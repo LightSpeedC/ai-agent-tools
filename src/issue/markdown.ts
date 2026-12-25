@@ -24,7 +24,7 @@ export function escapeHtml(text: string): string {
 }
 
 /** やること行の状態のバッジの class */
-export const BadgeOfState: Record<string, string> = { 未: 'b-none', 着手: 'b-warn', 済: 'b-ok' };
+export const BadgeOfState: Record<string, string> = { 未: 'b-none', 着手: 'b-warn', 保留: 'b-none', 済: 'b-ok' };   // 保留は課題だけ (やることの行の状態には無い)
 
 const CalloutClass: Record<string, string> = {
 	NOTE: 'callout',

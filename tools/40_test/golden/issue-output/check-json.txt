@@ -1,5 +1,5 @@
 exit: 0
 --- stdout ---
-{"ok":true,"errors":0,"warnings":1,"issues":1,"todo":1,"doing":0,"done":0,"archived":0,"decisions":0,"findings":[{"level":"warning","code":"project-uuid","file":"notes/40_issues/items/project-uuid.txt","message":"project_id (fixture) がフォルダ名 (check-json) と違う (改名したなら、旧名を legacy_names に残して直す)"}]}
+{"ok":true,"errors":0,"warnings":1,"issues":1,"todo":1,"doing":0,"pending":0,"done":0,"archived":0,"decisions":0,"findings":[{"level":"warning","code":"project-uuid","file":"notes/40_issues/items/project-uuid.txt","message":"project_id (fixture) がフォルダ名 (check-json) と違う (改名したなら、旧名を legacy_names に残して直す)"}]}
 
 --- stderr ---

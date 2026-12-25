@@ -42,7 +42,7 @@ export function runSearch(rest: string[]): number {
 
 export function runSet(rest: string[]): number {
 	const o = parseOptions(rest, { valued: ['--root', '--state', '--version', '--released', '--kind', '--note', '--started', '--closed'], flags: ['--json', '--unconfirmed'], positionals: 1 });
-	const id = requireId(o, 'issue set <id> [--state 未|着手|済 [--unconfirmed]] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>]');
+	const id = requireId(o, 'issue set <id> [--state 未|着手|保留|済 [--unconfirmed]] [--version <版>] [--released <yyyy-mm-dd hh:mm>] [--kind <種別>] [--note <説明>] [--started <yyyy-mm-dd hh:mm>] [--closed <yyyy-mm-dd hh:mm>]');
 	const state = o.values.get('--state');
 	const fields: FieldValues = {};
 	for (const k of [...FieldKeys, ...StampKeys]) {
@@ -51,7 +51,7 @@ export function runSet(rest: string[]): number {
 	}
 	const hasFields = Object.keys(fields).length > 0;
 	if (o.flags.has('--unconfirmed') && state === undefined) throw new UsageError('--unconfirmed は --state 済 と一緒に使う (付けなくても、報告元の確認が未のまま済にできる)');
-	if (state === undefined && !hasFields) throw new UsageError('--state (未 ・ 着手 ・ 済) か、--version ・ --released ・ --kind ・ --note ・ --started ・ --closed が要る');
+	if (state === undefined && !hasFields) throw new UsageError('--state (未 ・ 着手 ・ 保留 ・ 済) か、--version ・ --released ・ --kind ・ --note ・ --started ・ --closed が要る');
 	const root = existingRoot(o);
 	// --state と一緒のときは、先に鍵の検査だけをする (値の誤り・読めないファイル)。そのあと状態を動かし、動いたら鍵を書く。
 	// どれかが失敗すれば、何も変えない (鍵だけ書かれて、状態は動かないことが無い)。値が空なら、その鍵を消す
@@ -81,7 +81,8 @@ export function runSet(rest: string[]): number {
 		console.log(`[OK] ${id} を ${r.from.state} から ${r.state} へ動かした (${r.from.folder}/ → ${r.folder}/)`);
 		if (r.unconfirmed) console.log(`[注意] 報告元の確認 (confirmed) は未 (true でない) のまま。確かめたら issue confirm ${id} (まとめて探すのは issue list --unconfirmed)`);
 	}
-	autoRender(root);
+	// archived から保留へ動かしたら、保管の HTML も作り直す (古い課題を残さない)
+	autoRender(root, r.moved && r.from.folder === 'archived');
 	return ExitOk;
 }
 

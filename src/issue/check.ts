@@ -11,16 +11,17 @@ import { fenceLines, isSkipFormOk, scanTodos, startsWithSkip } from './todo.ts';
 
 export type Level = 'error' | 'warning';
 export type Finding = { level: Level; code: string; file: string; message: string };
-/** 状態のフォルダ。todo = 未、doing = 着手、done = 済、archived = グループごと片付いて退避した済 */
-export const Folders = ['todo', 'doing', 'done', 'archived'] as const;
+/** 状態のフォルダ。todo = 未、doing = 着手、pending = 保留 (課題 i261225-03)、done = 済、archived = グループごと片付いて退避した済 */
+export const Folders = ['todo', 'doing', 'pending', 'done', 'archived'] as const;
 export type Folder = (typeof Folders)[number];
 
 export type CheckResult = {
 	findings: Finding[];
-	/** 4 つのフォルダの課題の合計 */
+	/** 状態のフォルダ (Folders) の課題の合計 */
 	issues: number;
 	todo: number;
 	doing: number;
+	pending: number;
 	done: number;
 	archived: number;
 	/** decisions/ の決定の件数 (計画 p261108-01) */
@@ -168,7 +169,7 @@ export function listMdNames(dir: string): string[] {
 	}
 }
 
-/** 状態のフォルダ以外にある .md (items/ 直下と、4 つ以外のフォルダの直下)。置き場の誤り */
+/** 状態のフォルダ以外にある .md (items/ 直下と、Folders 以外のフォルダの直下)。置き場の誤り */
 function findMisplaced(itemsDir: string): string[] {
 	const rels: string[] = [];
 	for (const name of listMdNames(itemsDir)) rels.push(ItemsRel + '/' + name);
@@ -315,7 +316,7 @@ function checkIssueFile(entry: Entry, groups: Set<string> | null, add: Add, opts
 
 	// 状態はフォルダで持つ (126-A)。state キーが残っていれば誤り
 	if (get('state') !== undefined || parts.parsed.brokenKeys.has('state')) {
-		add('error', 'state-key', rel, 'state キーは持たない (状態は todo/ ・ doing/ ・ done/ ・ archived/ のフォルダで持つ)');
+		add('error', 'state-key', rel, 'state キーは持たない (状態は todo/ ・ doing/ ・ pending/ ・ done/ ・ archived/ のフォルダで持つ)');
 	}
 	/** 済 (done/ と、退避した archived/)。やることが残っていないことを要る (報告元の確認は問わない。決定 322-B) */
 	const isDone = entry.folder === 'done' || entry.folder === 'archived';
@@ -589,9 +590,9 @@ export function checkProject(root: string, opts: CheckOptions = {}): CheckResult
 	checkProjectId(root, itemsDir, add);
 	const groups = readGroups(itemsDir, add);
 
-	// 置き場の誤り: items/ 直下と、4 つ以外のフォルダの .md
+	// 置き場の誤り: items/ 直下と、状態のフォルダ以外の .md
 	for (const rel of findMisplaced(itemsDir)) {
-		add('error', 'place', rel, '課題は todo/ ・ doing/ ・ done/ ・ archived/ のどれかのフォルダに置く');
+		add('error', 'place', rel, '課題は todo/ ・ doing/ ・ pending/ ・ done/ ・ archived/ のどれかのフォルダに置く');
 	}
 
 	const entries: Entry[] = [];
@@ -640,6 +641,7 @@ export function checkProject(root: string, opts: CheckOptions = {}): CheckResult
 		issues: entries.length,
 		todo: count('todo'),
 		doing: count('doing'),
+		pending: count('pending'),
 		done: count('done'),
 		archived: count('archived'),
 		decisions,

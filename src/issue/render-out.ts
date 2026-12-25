@@ -7,8 +7,11 @@ import { renderHtml, writeIfChanged } from './render.ts';
 
 // ---- render ・ view ・ 自動の作り直し ----
 
-/** _issues.html の既定の範囲は、未・着手・済 (archived/ は --all のとき) */
-export const DefaultRenderFolders: Folder[] = ['todo', 'doing', 'done'];
+/** _issues.html の既定の範囲は、未・着手・保留・済 (archived/ は --all のとき) */
+export const DefaultRenderFolders: Folder[] = ['todo', 'doing', 'pending', 'done'];
+
+/** 保管の HTML から見た、_issues.html へのリンクの文 */
+export const MainPageLabel = '未・着手・保留・済の課題';
 
 export function defaultOutFile(root: string): string {
 	return path.join(root, 'notes', '40_issues', '_issues.html');
@@ -40,7 +43,7 @@ export function autoRender(root: string, withArchive: boolean = false): void {
 			const archiveFile = archiveOutFile(root);
 			const a = renderHtml({
 				root, outFile: archiveFile, standalone: false, folders: ['archived'], group: null, ids: [], warn: () => {},
-				peer: { file: defaultOutFile(root), label: '未・着手・済の課題', always: true },
+				peer: { file: defaultOutFile(root), label: MainPageLabel, always: true },
 			});
 			writeIfChanged(archiveFile, a.html);
 		}

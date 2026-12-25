@@ -19,7 +19,7 @@ export type RenderOptions = {
 	/** 出力するファイル (絶対パス) */
 	outFile: string;
 	standalone: boolean;
-	/** 読むフォルダ (ids があれば、4 つすべてから探す) */
+	/** 読むフォルダ (ids があれば、状態のフォルダすべてから探す) */
 	folders: Folder[];
 	group: string | null;
 	ids: string[];
@@ -68,7 +68,7 @@ function toPosix(p: string): string {
 	return p.split(path.sep).join('/');
 }
 
-/** items/ の 4 つのフォルダにある課題の番号 (ページに出すかどうかによらない。195-A) */
+/** items/ の状態のフォルダすべてにある課題の番号 (ページに出すかどうかによらない。195-A) */
 function allIssueIds(root: string): Set<string> {
 	const ids = new Set<string>();
 	for (const folder of Folders) {
@@ -135,7 +135,8 @@ function groupOrder(o: RenderOptions, rows: Row[]): string[] {
 function countsText(rows: Row[]): string {
 	const n = (f: Folder): number => rows.filter((r) => r.folder === f).length;
 	const archived = n('archived');
-	return `課題 ${rows.length} 件 (未 ${n('todo')} 件 ・ 着手 ${n('doing')} 件 ・ 済 ${n('done')} 件${archived > 0 ? ` ・ archived ${archived} 件` : ''})`;
+	const pending = n('pending');
+	return `課題 ${rows.length} 件 (未 ${n('todo')} 件 ・ 着手 ${n('doing')} 件${pending > 0 ? ` ・ 保留 ${pending} 件` : ''} ・ 済 ${n('done')} 件${archived > 0 ? ` ・ archived ${archived} 件` : ''})`;
 }
 
 function chapterCss(n: number): string {

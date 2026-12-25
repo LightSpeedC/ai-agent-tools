@@ -177,6 +177,7 @@
 		<tbody>
 			<tr><td class="nowrap"><code>notes/40_issues/items/todo/</code></td><td>状態が未の課題</td></tr>
 			<tr><td class="nowrap"><code>notes/40_issues/items/doing/</code></td><td>状態が着手の課題</td></tr>
+			<tr><td class="nowrap"><code>notes/40_issues/items/pending/</code></td><td>状態が保留の課題 (すぐには進めないもの。課題 i261225-03)</td></tr>
 			<tr><td class="nowrap"><code>notes/40_issues/items/done/</code></td><td>状態が済の課題。グループが片付くまで、ここに残す</td></tr>
 			<tr><td class="nowrap"><code>notes/40_issues/items/archived/</code></td><td>グループの全件が済になって、退避した課題 (済のまま)。<code>done/</code> と同じ条件を満たす</td></tr>
 			<tr><td class="nowrap"><code>notes/40_issues/items/project-uuid.txt</code></td><td>プロジェクトを見分ける UUID と、フォルダ名 (<code>project_id</code>)。リポジトリに commit する (古い形は <code>project-id.txt</code>)</td></tr>
@@ -221,7 +222,7 @@ refs: p261103-01
 			<tr><td class="nowrap"><code>group</code></td><td>必須</td><td>文字列</td><td>章 (グループ) の名前。<code>groups.txt</code> があれば、そこに並んでいる名前</td></tr>
 			<tr><td class="nowrap"><code>created</code></td><td>必須</td><td><code>yyyy-mm-dd</code> (実在する日付)</td><td>立てた日。変えない</td></tr>
 			<tr><td class="nowrap"><code>started</code></td><td>任意</td><td><code>yyyy-mm-dd hh:mm</code> (JST。実在する日時)</td><td>最初に着手にした日時 (課題 i261120-01。決定 279-A)。<code>issue set --state 着手</code> が、無ければ書く。<strong>再び着手にしても上書きしない</strong>。済や未へ戻しても消さない</td></tr>
-			<tr><td class="nowrap"><code>closed</code></td><td>任意</td><td><code>yyyy-mm-dd hh:mm</code> (JST。実在する日時)。<code>yyyy-mm-dd</code> (日付だけ。今までの値) も受ける</td><td>済にした日時 (決定 278-A。キー名は決定 287-D で <code>closed</code> に一本化。日付は、どちらの形でも頭 10 文字で比べる)。<code>issue set --state 済</code> が書く (<code>set</code> を流した時刻。作業が終わった時刻ではない)。済から未・着手へ戻すと消える (決定 282-A)。<code>archive</code> ・ <code>unarchive</code> は書かず、変えない。既存の済は <code>issue backfill-closed</code> が履歴から埋める (近似)。<code>--closed</code> ・ <code>--started</code> で手で直せる (決定 285-A)</td></tr>
+			<tr><td class="nowrap"><code>closed</code></td><td>任意</td><td><code>yyyy-mm-dd hh:mm</code> (JST。実在する日時)。<code>yyyy-mm-dd</code> (日付だけ。今までの値) も受ける</td><td>済にした日時 (決定 278-A。キー名は決定 287-D で <code>closed</code> に一本化。日付は、どちらの形でも頭 10 文字で比べる)。<code>issue set --state 済</code> が書く (<code>set</code> を流した時刻。作業が終わった時刻ではない)。済から未・着手へ戻すと消える (決定 282-A)。済 ・ 保管から保留にしても消える。<code>archive</code> ・ <code>unarchive</code> は書かず、変えない。既存の済は <code>issue backfill-closed</code> が履歴から埋める (近似)。<code>--closed</code> ・ <code>--started</code> で手で直せる (決定 285-A)</td></tr>
 			<tr><td class="nowrap"><code>from</code></td><td>任意</td><td>1 行の文字列 (<code>プロジェクト名 m261204-03</code>。発言の番号は任意)</td><td>他プロジェクトからの報告のときだけ書く。形は検査しない</td></tr>
 			<tr><td class="nowrap"><code>confirmed</code></td><td><code>from</code> があるとき必須</td><td><code>true</code> / <code>false</code></td><td>報告元の確認。<code>false</code> のままでも済にできる (決定 322-B。296-A を改めた)。<code>issue archive</code> は、<code>true</code> になるまで動かさない</td></tr>
 			<tr><td class="nowrap"><code>refs</code></td><td>任意</td><td>カンマ区切りの番号 (<code>p261103-01, r261025-01</code>)</td><td>計画 ・ 調査 ・ 課題の番号。ほかのプロジェクトの番号は <code>プロジェクト名:番号</code>。chat の発言の番号は <code>#1923</code> (<code>#</code> と 1 以上の数字だけ) か <code>m261117-0c</code> (<code>m</code> + 日付 6 桁 + <code>-</code> + 連番。連番の字は数字と <code>l</code> を除く小文字で、桁は 2 桁から 2 桁ずつ伸びる。<code>m261117-z001</code>)。ルーム付きは受けない</td></tr>
@@ -241,6 +242,7 @@ refs: p261103-01
 		<tbody>
 			<tr><td class="nowrap"><code>todo/</code></td><td>未</td><td>すべて</td></tr>
 			<tr><td class="nowrap"><code>doing/</code></td><td>着手</td><td>すべて</td></tr>
+			<tr><td class="nowrap"><code>pending/</code></td><td>保留</td><td>すべて (やることが残っていてもよい)。保留にした日時は持たない</td></tr>
 			<tr><td class="nowrap"><code>done/</code></td><td>済</td><td>やることが残っていない (<code>未</code> ・ <code>着手</code> が 0 件) 課題。<code>confirmed</code> は問わない</td></tr>
 			<tr><td class="nowrap"><code>archived/</code></td><td>済 (退避)</td><td><code>done/</code> と同じ条件。グループの全件が済になって退避したもの。<code>issue archive</code> で動かすときだけ、<code>from</code> があれば <code>confirmed</code> が <code>true</code> であることも見る</td></tr>
 		</tbody>
@@ -248,8 +250,8 @@ refs: p261103-01
 	</div>
 	<ul>
 		<li><strong>状態を変える</strong>のは、ファイルを隣のフォルダへ動かすこと (<code>git mv</code>)。動かしても、ファイル名 (<code>&lt;id&gt;-&lt;件名&gt;.md</code>) と中身は変わらない。動かすのは本文の変更と別の commit にする (git の rename 検出が、小さなファイルで外れないように)</li>
-		<li><strong><code>state</code> キーが残っていれば誤り</strong> (<code>state-key</code>)。<code>items/</code> 直下や、上の 4 つ以外のフォルダにある <code>.md</code> も誤り (<code>place</code>)</li>
-		<li>「未・着手」だけを読めば足りる問い (一覧 ・ 検索) は、<code>todo/</code> と <code>doing/</code> だけを読む。済は増え続けるが、費用は未・着手の件数で決まる</li>
+		<li><strong><code>state</code> キーが残っていれば誤り</strong> (<code>state-key</code>)。<code>items/</code> 直下や、上の 5 つ以外のフォルダにある <code>.md</code> も誤り (<code>place</code>)</li>
+		<li>「未・着手」だけを読めば足りる問い (一覧 ・ 検索) は、<code>todo/</code> と <code>doing/</code> だけを読む。済は増え続けるが、費用は未・着手の件数で決まる。保留も読まないので、すぐに着手できる課題だけが並ぶ</li>
 	</ul>
 	<h2>F2 の書き方の決まり</h2>
 	<ul>
@@ -349,7 +351,7 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 <pre><code class="language-text">[NG] notes/40_issues/items/todo/i261103-01-li内の表.md [state-key] state キーは持たない (状態はフォルダで持つ)
 [警告] notes/40_issues/items/todo/i261103-02-x.md [key-order] キーの順が決まりと違う (決まり: schema ・ id ・ title ・ …)
 [NG] 課題 2 件 (未 2 件 ・ 着手 0 件 ・ 済 0 件 ・ archived 0 件)。エラー 1 件 ・ 警告 1 件</code></pre>
-	<p>最後の 1 行は、エラーがあれば <code>[NG] 課題 N 件 (未 a 件 ・ 着手 b 件 ・ 済 c 件 ・ archived d 件)。エラー E 件 ・ 警告 W 件</code>。エラーが無く警告があれば <code>[OK] …。エラー 0 件 ・ 警告 W 件</code>。どちらも無ければ <code>[OK] …。問題なし</code>。<code>--json</code> では <code>ok</code> ・ <code>errors</code> ・ <code>warnings</code> ・ <code>issues</code> (全件) ・ <code>todo</code> ・ <code>doing</code> ・ <code>done</code> ・ <code>archived</code> (フォルダごとの件数) ・ <code>decisions</code> (決定の件数) ・ <code>findings</code> (<code>level</code> ・ <code>code</code> ・ <code>file</code> ・ <code>message</code>) を持つ。決定が 1 件以上あれば、文字の出力の件数の括弧の後ろに <code> ・ 決定 N 件</code> を足す。</p>
+	<p>最後の 1 行は、エラーがあれば <code>[NG] 課題 N 件 (未 a 件 ・ 着手 b 件 ・ 済 c 件 ・ archived d 件)。エラー E 件 ・ 警告 W 件</code>。エラーが無く警告があれば <code>[OK] …。エラー 0 件 ・ 警告 W 件</code>。どちらも無ければ <code>[OK] …。問題なし</code>。<code>--json</code> では <code>ok</code> ・ <code>errors</code> ・ <code>warnings</code> ・ <code>issues</code> (全件) ・ <code>todo</code> ・ <code>doing</code> ・ <code>pending</code> ・ <code>done</code> ・ <code>archived</code> (フォルダごとの件数) ・ <code>decisions</code> (決定の件数) ・ <code>findings</code> (<code>level</code> ・ <code>code</code> ・ <code>file</code> ・ <code>message</code>) を持つ。決定が 1 件以上あれば、文字の出力の件数の括弧の後ろに <code> ・ 決定 N 件</code> を足す。保留が 1 件以上あれば、着手の件数の後ろに <code> ・ 保留 N 件</code> を足す (<code>--json</code> の <code>pending</code> は 0 件でも出す)。</p>
 	<h2>終了コード</h2>
 	<div class="tablewrap">
 	<table>
@@ -370,13 +372,13 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 			<tr><td class="nowrap"><code>project-uuid</code></td><td>エラー / 警告</td><td><code>project-uuid.txt</code> も <code>project-id.txt</code> も無い ・ <code>schema</code> が 2 でない ・ <code>project_uuid</code> が小文字 32 桁の 16 進数でない ・ <code>project_id</code> が無い (エラー)。<code>project_id</code> がフォルダ名と違う ・ 古い <code>project-id.txt</code> だけがある (<code>issue init</code> で移す) ・ 両方がある (古いほうを消す) (警告)</td></tr>
 			<tr><td class="nowrap"><code>project-id</code></td><td>エラー</td><td>古い <code>project-id.txt</code> だけがあり、<code>schema</code> が 1 でない ・ <code>project_id</code> が小文字 32 桁の 16 進数でない</td></tr>
 			<tr><td class="nowrap"><code>name</code></td><td>エラー</td><td>ファイル名が <code>&lt;id&gt;-&lt;件名&gt;.md</code> の形でない (<code>i</code> で始まらない <code>.md</code> を含む) ・ 件名に使えない文字がある</td></tr>
-			<tr><td class="nowrap"><code>place</code></td><td>エラー</td><td><code>items/</code> 直下や、<code>todo/</code> ・ <code>doing/</code> ・ <code>done/</code> ・ <code>archived/</code> 以外のフォルダに、<code>.md</code> がある</td></tr>
+			<tr><td class="nowrap"><code>place</code></td><td>エラー</td><td><code>items/</code> 直下や、<code>todo/</code> ・ <code>doing/</code> ・ <code>pending/</code> ・ <code>done/</code> ・ <code>archived/</code> 以外のフォルダに、<code>.md</code> がある</td></tr>
 			<tr><td class="nowrap"><code>state-key</code></td><td>エラー</td><td><code>state</code> キーが残っている (状態はフォルダで持つ)</td></tr>
 			<tr><td class="nowrap"><code>encoding</code></td><td>エラー</td><td>BOM がある ・ CR (CRLF) がある</td></tr>
 			<tr><td class="nowrap"><code>meta</code></td><td>エラー</td><td>先頭が <code>---</code> でない ・ 閉じの <code>---</code> が無い ・ <code>キー: 値</code> の形でない行 ・ 値が空 ・ キーの重複 ・ メタ情報の中の空行</td></tr>
 			<tr><td class="nowrap"><code>key</code></td><td>エラー</td><td>必須のキーが無い</td></tr>
 			<tr><td class="nowrap"><code>value</code></td><td>エラー</td><td>値の形が違う (<code>schema</code> ・ <code>id</code> ・ <code>created</code> ・ <code>started</code> ・ <code>closed</code> ・ <code>released</code> ・ <code>confirmed</code> ・ <code>refs</code>)。<code>version</code> ・ <code>kind</code> の形が違うのは、エラーではなく警告 (<code>value</code>。決定 275-A)。<code>id</code> がファイル名の先頭と違う</td></tr>
-			<tr><td class="nowrap"><code>duplicate</code></td><td>エラー</td><td>同じ <code>id</code> のファイルが複数ある (4 つのフォルダをまたぐ場合も)。別の PC やクラウドで、件名違いで同じ番号が立つと、git は競合を出さないので、ここで止める</td></tr>
+			<tr><td class="nowrap"><code>duplicate</code></td><td>エラー</td><td>同じ <code>id</code> のファイルが複数ある (状態のフォルダをまたぐ場合も)。別の PC やクラウドで、件名違いで同じ番号が立つと、git は競合を出さないので、ここで止める</td></tr>
 			<tr><td class="nowrap"><code>todo</code></td><td>エラー</td><td>やることの状態が 3 つ以外 ・ <code>done/</code> か <code>archived/</code> にあるのに、<code>未</code> か <code>着手</code> のやることが残っている</td></tr>
 			<tr><td class="nowrap"><code>confirmed</code></td><td>エラー / 警告</td><td><code>from</code> があるのに <code>confirmed</code> が無い (エラー) ・ <code>from</code> が無いのに <code>confirmed</code> がある (警告)。<code>done/</code> ・ <code>archived/</code> にあって <code>confirmed: false</code> なのは、誤りにしない</td></tr>
 			<tr><td class="nowrap"><code>closed-folder</code></td><td>警告</td><td><code>done/</code> ・ <code>archived/</code> 以外にある課題が <code>closed</code> を持つ (決定 284-A)。<strong>code は <code>closed-folder</code></strong> (決定 287-D)。develop の i261123-01 が先に出した警告 <code>closed</code> は、この <code>closed-folder</code> に置き換わった。<code>--json</code> の <code>findings[].code</code> を読む側は、<code>closed</code> でなく <code>closed-folder</code> を見る</td></tr>
@@ -388,9 +390,9 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 			<tr><td class="nowrap"><code>todo-echo</code></td><td>警告</td><td>やることの行の文頭 (状態の語のあと) が、<code>issue todo --add</code> の成功メッセージ <code>[OK] &lt;id&gt; にやることを足した</code> になっている (課題 i261219-03。file-manager の依頼 m261219-0b)。<code>--add</code> の出力を次の <code>--add</code> の文にして、前の出力が積み重なった行を見つける。未 ・ 着手 ・ 済のどれでも、全フォルダが対象。1 ファイル 1 件で、行番号を並べる。文の途中にある成功メッセージとコードフェンスの中は見ない。<strong>限界</strong>: 状態の語が 2 つ以上重なった行 (<code>todo-double</code> が見る) ・ <code>--done</code> ・ <code>--skip</code> の成功メッセージ ・ 小文字や全角の <code>[ok]</code> は見ない。<code>--add</code> の拒否も、<code>[OK]:</code> ・ <code>[ok]</code> ・ 全角は通す (ツールの出力は必ず <code>[OK] </code> 始まりのため)</td></tr>
 			<tr><td class="nowrap"><code>todo-double</code></td><td>警告</td><td>やることの行の文の先頭に、さらに <code>[未]</code> ・ <code>[着手]</code> ・ <code>[済]</code> がある (<code>- [未] [未] 文</code> ・ <code>- [済] [未] 文</code>。決定 d1)。全フォルダが対象。1 ファイル 1 件で、行番号を並べる。文の途中にある語は見ない</td></tr>
 			<tr><td class="nowrap"><code>todo-skip</code></td><td>警告</td><td>やることの行頭の <code>[見送り]</code> が、正とする形 <code>- [済] [見送り] (&lt;誰&gt;・yyyy-mm-dd・理由: &lt;理由&gt;) 文</code> でない (課題 i261219-01。決定 318-A ・ 319-A)。見るのは、行が済でない (<code>[未] [見送り]</code> ・ <code>[着手] [見送り]</code>)・括弧が無い ・ 誰が空 (<code>・</code> と括弧を含まない) ・ 日付が <code>yyyy-mm-dd</code> でない ・ <code>理由: </code> が無い ・ 理由が空 ・ 括弧が閉じない、のどれか。日付は実在する日でなければならない (<code>2026-02-30</code> は警告)。理由には <code>)</code> を含めてよいので、閉じの括弧は、行の最後の <code>) </code> か末尾の <code>)</code> と見る。<strong>限界</strong>: 括弧を閉じ忘れても、文の後ろに <code>) </code> があれば見分けられず、警告にならない。全フォルダが対象。1 ファイル 1 件で、行番号を並べる。文の途中にある <code>[見送り]</code> とコードフェンスの中は見ない。見送りは済として数える</td></tr>
-				<tr><td class="nowrap"><code>form-todo-missing</code></td><td>警告</td><td><code>## やること</code> の見出しが無い。<strong><code>todo/</code> ・ <code>doing/</code> の課題だけ</strong> (<code>done/</code> ・ <code>archived/</code> は除く。決定 d5)。見出しは、行頭の <code>## やること</code> で、後ろが行末 ・ 空白 ・ <code>(</code> のもの (<code>## やることの整理</code> ・ <code>### やること</code> は数えない)</td></tr>
+				<tr><td class="nowrap"><code>form-todo-missing</code></td><td>警告</td><td><code>## やること</code> の見出しが無い。<strong><code>todo/</code> ・ <code>doing/</code> ・ <code>pending/</code> の課題だけ</strong> (<code>done/</code> ・ <code>archived/</code> は除く。決定 d5)。見出しは、行頭の <code>## やること</code> で、後ろが行末 ・ 空白 ・ <code>(</code> のもの (<code>## やることの整理</code> ・ <code>### やること</code> は数えない)</td></tr>
 			<tr><td class="nowrap"><code>form-order</code></td><td>警告</td><td><code>## やること</code> が、事後のレビューの見出しより後ろにある (決定 d4=B ・ d6=A)。事後のレビューの見出し = 見出しに「レビュー」を含み、事前の語 (事前 ・ 設計 ・ 計画) を含まず、事後の語 (コード ・ 事後 ・ 再 ・ ソース ・ 実装後) を含む <code>## </code> の見出し。事後は先頭の 1 つを採る。<strong>事前レビューより後ろにあっても警告しない</strong> (ひな形の「やること → 事前レビュー」の文言は直さない)。どちらの語も含まない見出しは無視する。<code>## やること</code> が無ければ出さない (<code>form-todo-missing</code> だけ)</td></tr>
-			<tr><td class="nowrap"><code>refs</code></td><td>警告</td><td><code>refs</code> の参照先が見つからない (課題は 4 つのフォルダのどれか、計画 ・ 調査 ・ アイデアは <code>notes/</code> のファイル名の先頭)。<code>プロジェクト名:番号</code> の形は、外を読まないので確かめない。<code>#1923</code> ・ <code>m261117-0c</code> の形 (chat の発言) は、探す先が無いので確かめない</td></tr>
+			<tr><td class="nowrap"><code>refs</code></td><td>警告</td><td><code>refs</code> の参照先が見つからない (課題は状態のフォルダのどれか、計画 ・ 調査 ・ アイデアは <code>notes/</code> のファイル名の先頭)。<code>プロジェクト名:番号</code> の形は、外を読まないので確かめない。<code>#1923</code> ・ <code>m261117-0c</code> の形 (chat の発言) は、探す先が無いので確かめない</td></tr>
 			<tr><td class="nowrap"><code>slug-long</code></td><td>警告</td><td>件名が 30 文字を超える</td></tr>
 			<tr><td class="nowrap"><code>gitignore</code></td><td>警告</td><td><code>git check-ignore</code> で見て、<code>notes/40_issues/_issues.html</code> が Git の管理外になっていない (<code>.gitignore</code> に <code>_*</code> を足す)。git の管理の外 ・ git が無いときは、見られないので警告しない</td></tr>
 			<tr><td class="nowrap"><code>group</code></td><td>エラー / 警告</td><td><code>groups.txt</code> で同じ名前が重複している (エラー) ・ 課題の <code>group</code> が <code>groups.txt</code> に無い (警告)</td></tr>
@@ -411,10 +413,10 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 		<li><strong>古い <code>project-id.txt</code> があれば</strong>、乱数を変えずに <code>project-uuid.txt</code> へ移し、古いほうを消して「移した」と出す。<code>issue new</code> は移さない (同時に動いた new が移し合わないため)</li>
 		<li>プロジェクトは、<code>--root</code>、無ければ作業フォルダから親をたどって見つけたもの、それも無ければ作業フォルダ</li>
 	</ul>
-	<h2><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--slug &lt;件名&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;] [--body &lt;本文&gt; | --body-file &lt;ファイル&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
+	<h2><code>issue new --title &lt;題&gt; --group &lt;グループ&gt; [--slug &lt;件名&gt;] [--from &lt;報告元&gt;] [--refs &lt;番号,…&gt;] [--body &lt;本文&gt; | --body-file &lt;ファイル&gt;] [--state 未|保留] [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
-		<li><code>todo/</code> に <code>&lt;id&gt;-&lt;件名&gt;.md</code> を作る。<strong>引数はすべて、何かを作る前に確かめる</strong>。誤りなら、何も作らず終了コード 5</li>
-		<li><strong>id</strong> は、<code>i</code> ＋ 今日の日付 (JST の <code>yymmdd</code>) ＋ 連番。連番は、<strong>その日の既存の最大 (4 つのフォルダすべて) の次</strong>で、35 字 2 桁 (<code>09</code> の次は <code>0a</code>、<code>0k</code> の次は <code>0m</code>、<code>0z</code> の次は <code>10</code>)。その日の最初は <code>01</code></li>
+		<li><code>todo/</code> (<code>--state 保留</code> なら <code>pending/</code>) に <code>&lt;id&gt;-&lt;件名&gt;.md</code> を作る。<code>--state</code> に使えるのは 未 (既定) と 保留 だけで、ほかは終了コード 5 (着手は <code>started</code>、済は <code>closed</code> が要るので、立てたあとに <code>issue set</code> で変える)。<strong>引数はすべて、何かを作る前に確かめる</strong>。誤りなら、何も作らず終了コード 5</li>
+		<li><strong>id</strong> は、<code>i</code> ＋ 今日の日付 (JST の <code>yymmdd</code>) ＋ 連番。連番は、<strong>その日の既存の最大 (状態のフォルダすべて) の次</strong>で、35 字 2 桁 (<code>09</code> の次は <code>0a</code>、<code>0k</code> の次は <code>0m</code>、<code>0z</code> の次は <code>10</code>)。その日の最初は <code>01</code></li>
 		<li><strong>件名</strong>は、<code>--slug</code> があればそれ、無ければ題から作る (使えない文字 ・ 空白は <code>-</code> に直し、30 文字までに切る)。<code>--slug</code> が使えない文字を含む ・ 30 文字を超える ・ 題からも作れない (記号だけ等) ときは終了コード 5</li>
 		<li><strong><code>groups.txt</code> があれば</strong>、<code>--group</code> がそこに並んでいる名前であること (誤字を防ぐため)。無ければ何でもよい</li>
 		<li><code>--from</code> があれば、<code>from</code> と <code>confirmed: false</code> を書く。<code>--refs</code> は番号をカンマで区切り、カンマのあとに空白 1 つで書く。chat の発言の番号 (<code>#1923</code> ・ <code>m261117-0c</code>) も並べて書ける。形が違えば終了コード 5</li>
@@ -428,21 +430,21 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	</ul>
 	<h2><code>issue show &lt;id&gt; [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
-		<li><code>&lt;id&gt;-</code> で始まるファイルを、<strong>4 つのフォルダから探して</strong>読む。id は完全一致 (例: <code>i261103-01</code>)。形が違えば終了コード 5、見つからなければ 1、同じ id のファイルが複数あれば 1 (「複数ある」と出す)</li>
+		<li><code>&lt;id&gt;-</code> で始まるファイルを、<strong>状態のフォルダすべてから探して</strong>読む。id は完全一致 (例: <code>i261103-01</code>)。形が違えば終了コード 5、見つからなければ 1、同じ id のファイルが複数あれば 1 (「複数ある」と出す)</li>
 		<li>出力: 1 行目に <code>&lt;id&gt;  &lt;状態&gt; (&lt;フォルダ&gt;/)  &lt;相対パス&gt;</code>、続けてファイルの全文。<code>archived/</code> の課題は、状態が 済 で、フォルダが <code>archived/</code></li>
-		<li><code>--json</code>: <code>id</code> ・ <code>state</code> (未 ・ 着手 ・ 済) ・ <code>folder</code> ・ <code>file</code> ・ <code>meta</code> (キーと値) ・ <code>body</code> ・ <code>todos</code> (<code>{ state, text }</code> の配列)</li>
+		<li><code>--json</code>: <code>id</code> ・ <code>state</code> (未 ・ 着手 ・ 保留 ・ 済) ・ <code>folder</code> ・ <code>file</code> ・ <code>meta</code> (キーと値) ・ <code>body</code> ・ <code>todos</code> (<code>{ state, text }</code> の配列)</li>
 	</ul>
-	<h2><code>issue list [--state 未,着手,済,archived | --all] [--group &lt;g&gt;] [--missing &lt;鍵,…&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
+	<h2><code>issue list [--state 未,着手,保留,済,archived | --all] [--group &lt;g&gt;] [--missing &lt;鍵,…&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
 		<li><strong><code>--missing &lt;鍵,…&gt;</code> は、その鍵のどれかを持たない課題だけに絞る</strong> (課題 i261117-03。決定 271-A)。鍵は <code>version</code> ・ <code>released</code> ・ <code>kind</code> ・ <code>note</code> をカンマで区切る (例: <code>--missing version,note</code>)。<code>--state</code> ・ <code>--all</code> ・ <code>--group</code> と一緒に使える。鍵が空 ・ 4 つ以外なら終了コード 5。件数の行は絞った後の件数</li>
-		<li><strong>既定は未・着手</strong> (<code>todo/</code> と <code>doing/</code> だけを読む)。<code>--state</code> は、未 ・ 着手 ・ 済 (<code>done/</code>) ・ <code>archived</code> をカンマで区切る。<code>--all</code> は 4 つすべて。<code>--state</code> と <code>--all</code> は同時に使えない。知らない語は終了コード 5</li>
+		<li><strong>既定は未・着手</strong> (<code>todo/</code> と <code>doing/</code> だけを読む)。<code>--state</code> は、未 ・ 着手 ・ 保留 (<code>pending/</code>) ・ 済 (<code>done/</code>) ・ <code>archived</code> をカンマで区切る。<code>--all</code> は 5 つすべて。<strong>保留は既定に出さない</strong> (いま着手できるものを見えやすくするため)。<code>--state</code> と <code>--all</code> は同時に使えない。知らない語は終了コード 5</li>
 		<li><code>--group</code> で、グループが一致するものだけに絞る</li>
 		<li><strong>id の順</strong>に並べる (日付、次に 36 進数の連番。文字コード順ではない: <code>L</code> は <code>0</code> 〜 <code>9</code> と <code>a</code> 〜 <code>k</code> の後)。フォルダには関わらない</li>
 		<li>出力: 1 行 1 件 <code>&lt;id&gt;  &lt;状態&gt;  &lt;グループ&gt;  &lt;題&gt;</code> (<code>archived/</code> は <code>済 (archived)</code>)、最後の行が <code>N 件</code>。<code>--json</code> は <code>{ id, state, folder, group, title, created, file }</code> の配列</li>
 		<li>メタ情報が読めない課題は、飛ばして標準エラーに警告を出す (終了コードは 0)。理由は <code>issue check</code> で確かめる</li>
-		<li>費用は、読むフォルダの件数で決まる。済 ・ <code>archived/</code> は、既定では読まない</li>
+		<li>費用は、読むフォルダの件数で決まる。保留 ・ 済 ・ <code>archived/</code> は、既定では読まない</li>
 	</ul>
-	<h2><code>issue search &lt;語&gt; [--regex] [--state 未,着手,済,archived | --all] [--group &lt;g&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
+	<h2><code>issue search &lt;語&gt; [--regex] [--state 未,着手,保留,済,archived | --all] [--group &lt;g&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
 		<li>題と本文 (ファイルの全文) から、語を含む行を探す。<strong>英字は大小を区別しない</strong>。語は 1 つの文字列で、空白を含めて一致させる。語が無ければ終了コード 5</li>
 			<li><strong><code>--regex</code> を付けたときだけ、語を正規表現として探す</strong> (213-A。<code>"表|幅"</code> 等)。英字の大小は区別しない。式が読めなければ終了コード 5。付けなければ、<code>|</code> ・ <code>(</code> 等の記号も文字として探す</li>
@@ -456,19 +458,20 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 		<li><strong>6 つの鍵 (<code>version</code> ・ <code>released</code> ・ <code>kind</code> ・ <code>note</code> ・ <code>started</code> ・ <code>closed</code>) を書く</strong> (課題 i261117-03。決定 269-A 〜 272-B。<code>started</code> ・ <code>closed</code> は課題 i261120-01 の決定 285-A: 値の形は <code>released</code> と同じ <code>yyyy-mm-dd hh:mm</code>。ただし <code>closed</code> は <code>yyyy-mm-dd</code> (日付だけ) も書ける (決定 287-D)。<code>archived/</code> の課題にも書ける。<code>--state</code> が書いた値は、同時に渡した <code>--started</code> ・ <code>--closed</code> で上書きされる)。<strong>その行だけを書き換え</strong>、知らない鍵 ・ 鍵の並び ・ 本文は変えない。フォルダも動かさない。commit はしない</li>
 		<li>新しい鍵は、鍵の順 (<code>refs</code> の後ろに <code>version</code> → <code>released</code> → <code>kind</code> → <code>note</code>) で、手前にある鍵の後ろへ入れる。書いてある鍵は、その行 (<code>|</code> の塊なら塊の全部) を置き換える。<strong>値が空 (<code>--version ""</code>) なら、その鍵を消す</strong>。無い鍵を空にしても何もしない。同じ値なら、ファイルを変えない</li>
 		<li><code>--note</code> は複数行にできる。1 行で、前後に空白が無く、<code>|</code> で始まらない値は 1 行で書き、そうでなければ <code>note: |</code> の塊で書く。読み戻すと、書いた文字列と同じ (末尾の改行 ・ 空白だけは落とす)。<code>--version</code> ・ <code>--kind</code> ・ <code>--released</code> に改行は書けない (終了コード 5)</li>
-		<li><code>--released</code> が <code>yyyy-mm-dd hh:mm</code> の実在する日時でなければ、書かずに終了コード 5。<code>--state</code> と一緒に指定でき、<strong>先に鍵の検査だけをし、状態を動かしてから、鍵を書く</strong>。状態の指定が誤り ・ 済にできない ・ <code>archived/</code> にある ・ 鍵の値が誤りのどれでも、何も変えない (鍵だけ書かれて状態が動かない、がない)。<code>archived/</code> の課題にも、鍵だけなら書ける (状態を問わない。リリースの組み立てが版を書くため)</li>
+		<li><code>--released</code> が <code>yyyy-mm-dd hh:mm</code> の実在する日時でなければ、書かずに終了コード 5。<code>--state</code> と一緒に指定でき、<strong>先に鍵の検査だけをし、状態を動かしてから、鍵を書く</strong>。状態の指定が誤り ・ 済にできない ・ <code>archived/</code> にある (保留にするとき以外) ・ 鍵の値が誤りのどれでも、何も変えない (鍵だけ書かれて状態が動かない、がない)。<code>archived/</code> の課題にも、鍵だけなら書ける (状態を問わない。リリースの組み立てが版を書くため)</li>
 		<li>BOM か CR のあるファイル ・ メタ情報が読めないファイルは書き換えない (終了コード 1)。指定が 1 つも無ければ 5、id が見つからなければ 1</li>
 		<li><strong>書き換えは原子的</strong> (課題 i261118-01。決定 273-A)。<code>set</code> ・ <code>confirm</code> ・ <code>todo</code> ・ <code>decide set</code> ・ <code>render</code> が既にあるファイルを書き直すときは、同じフォルダの一時ファイル (<code>*.tmp</code>) に書いてから置き換える (共通の <code>writeAtomic</code>)。途中で落ちても、半分だけ書かれたファイルは残らない。同じ課題に同時に書く 2 つの操作が、互いの変更を消すことは防がない (読んでから書くまでの錠は持たない)</li>
 		<li><strong>形の誤り (重複 ・ <code>x-foo</code> など) がメタ情報に残っていても、その行だけを書き換える</strong> (<code>x-foo</code> を残すため)。書いたあと、標準エラーに <code>[警告] &lt;ファイル&gt;: メタ情報に形の誤りが N 件残っている。issue check で確かめる</code> を出す (決定 274-A。終了コードは 0。<code>--json</code> の標準出力は変わらない)</li>
 		<li>出力: <code>[OK] &lt;id&gt; の version ・ note を書いた (&lt;ファイル&gt;)</code>。変わらなければ「変更なし」。<code>--json</code> は <code>{ id, changed, file }</code> (<code>--state</code> と一緒なら、状態の JSON に <code>changed</code> を足す)</li>
 		<li><strong>前からある <code>--state</code> の動きは変わらない</strong> (下の節)</li>
 	</ul>
-	<h2><code>issue set &lt;id&gt; --state 未|着手|済 [--root &lt;dir&gt;] [--json]</code></h2>
+	<h2><code>issue set &lt;id&gt; --state 未|着手|保留|済 [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
-		<li><strong>状態を変える = ファイルを、隣のフォルダへ動かすこと</strong> (<code>todo/</code> ・ <code>doing/</code> ・ <code>done/</code>)。<strong>git の管理下 (追跡中) なら <code>git mv</code></strong> で動かし、ステージされた rename になる。そうでなければ名前を変えるだけ。commit はしない。<strong>動かしたあとに、日時を書く</strong> (課題 i261120-01。決定 278-A ・ 279-A ・ 282-A。JST の <code>yyyy-mm-dd hh:mm</code>): 着手へ動かすと、<code>started</code> が無ければ書く (最初の着手日。再着手で上書きしない)。済へ動かすと <code>closed</code> を書く。済から未・着手へ戻すと <code>closed</code> を消す (<code>started</code> は残す)。<strong>すでにその状態なら動かさず、<code>closed</code> も上書きしない</strong>。<code>git mv</code> は名前の変更だけを stage するので、日時の書き込みは stage 前の変更として残る (<code>git status</code> では <code>RM</code>)。日時を書けなければ (BOM ・ CR ・ メタ情報が読めない)、状態は動かしたまま、標準エラーに <code>[警告]</code> を出す (終了コードは 0)</li>
+		<li><strong>状態を変える = ファイルを、隣のフォルダへ動かすこと</strong> (<code>todo/</code> ・ <code>doing/</code> ・ <code>pending/</code> ・ <code>done/</code>)。<strong>git の管理下 (追跡中) なら <code>git mv</code></strong> で動かし、ステージされた rename になる。そうでなければ名前を変えるだけ。commit はしない。<strong>動かしたあとに、日時を書く</strong> (課題 i261120-01。決定 278-A ・ 279-A ・ 282-A。JST の <code>yyyy-mm-dd hh:mm</code>): 着手へ動かすと、<code>started</code> が無ければ書く (最初の着手日。再着手で上書きしない)。済へ動かすと <code>closed</code> を書く。済から未・着手へ戻すと <code>closed</code> を消す (<code>started</code> は残す)。<strong>すでにその状態なら動かさず、<code>closed</code> も上書きしない</strong>。<code>git mv</code> は名前の変更だけを stage するので、日時の書き込みは stage 前の変更として残る (<code>git status</code> では <code>RM</code>)。日時を書けなければ (BOM ・ CR ・ メタ情報が読めない)、状態は動かしたまま、標準エラーに <code>[警告]</code> を出す (終了コードは 0)</li>
 		<li><strong>済にするときは、条件を満たさなければ、動かさずに終了コード 1</strong> (理由を出す): やること (未 ・ 着手) が残っている</li>
 		<li><strong>報告元の確認が未 (<code>from</code> があり <code>confirmed</code> が <code>true</code> でない) でも、済にできる</strong> (課題 i261224-01。決定 322-B)。<code>confirmed: false</code> は残し、動かしたときに <code>[注意]</code> を出す。<code>--json</code> には <code>unconfirmed: true</code> を足す。<code>--unconfirmed</code> は、付けても付けなくても同じ動き (今までの呼び出しのために残す)。<code>--state 済</code> 以外に付けると終了コード 5</li>
-		<li>既にその状態なら、何もせず終了コード 0 (「既に」と出す)。<code>archived/</code> の課題は動かさない (終了コード 1。<code>issue unarchive</code> を促す)。<code>--state</code> に <code>archived</code> や知らない語は終了コード 5。<code>--state</code> が無い ・ id の形が違うときも 5、見つからなければ 1</li>
+		<li><strong>保留</strong> (課題 i261225-03): 未 ・ 着手 ・ 済 ・ <code>archived/</code> のどれからでもでき、やることが残っていてもよい。済 ・ <code>archived/</code> からなら <code>closed</code> を消し、<code>started</code> は残す。保留にした日時は書かない。戻すのは <code>--state 未</code> ・ <code>--state 着手</code> (済へは、済の条件を満たせば動かせる)。<code>archived/</code> から動かしたときは、保管の HTML も作り直す</li>
+		<li>既にその状態なら、何もせず終了コード 0 (「既に」と出す)。<code>archived/</code> の課題は、保留のほかへは動かさない (終了コード 1。<code>issue unarchive</code> を促す)。<code>--state</code> に <code>archived</code> や知らない語は終了コード 5。<code>--state</code> が無い ・ id の形が違うときも 5、見つからなければ 1</li>
 		<li>出力: <code>[OK] &lt;id&gt; を &lt;旧&gt; から &lt;新&gt; へ動かした (todo/ → doing/)</code>。<code>--json</code> は <code>{ id, state, folder, from: { state, folder }, file, stamps }</code> (<code>stamps</code> は、書いた・消した日時の鍵)</li>
 	</ul>
 	<h2><code>issue todo &lt;id&gt; [--add &lt;文&gt; | --done &lt;n&gt; | --doing &lt;n&gt; | --undone &lt;n&gt; | --skip &lt;n&gt; --by &lt;誰&gt; --reason &lt;理由&gt;] [--root &lt;dir&gt;] [--json]</code></h2>
@@ -490,9 +493,9 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	<h2><code>issue render [&lt;id&gt;…] [--state … | --all] [--group &lt;g&gt;] [--out &lt;ファイル&gt;] [--standalone] [--root &lt;dir&gt;] [--json]</code></h2>
 	<ul>
 		<li>課題の Markdown から、人が見る HTML を作る。<strong>生成だけで、開かない</strong> (計画の 134-A。開くのは <code>issue view</code>)。既定の出力先は <code>notes/40_issues/_issues.html</code> で、先頭 <code>_</code> なので Git 管理外 (commit しない。131-A)</li>
-		<li><strong>範囲</strong>: 既定は未・着手・済 (<code>archived/</code> は含めない)。<code>--state</code> ・ <code>--all</code> ・ <code>--group</code> は <code>list</code> と同じ。<code>&lt;id&gt;</code> を 1 つ以上指せば、その課題だけを、どのフォルダからでも作る。見つからない id は終了コード 1、id の形が違えば 5</li>
+		<li><strong>範囲</strong>: 既定は未・着手・保留・済 (<code>archived/</code> は含めない)。<code>--state</code> ・ <code>--all</code> ・ <code>--group</code> は <code>list</code> と同じ。<code>&lt;id&gt;</code> を 1 つ以上指せば、その課題だけを、どのフォルダからでも作る。見つからない id は終了コード 1、id の形が違えば 5</li>
 		<li><strong>ページの構成</strong>: タイトルバー (件数) ・ 戻る (<code>README.html</code>) と旧 HTML (<code>issues-legacy.html</code> があれば) へのリンク ・ 目次 ・ グループごとの章。章の順は <code>groups.txt</code> の並びで、無いものは最初の課題の id の順。章の色は章数で決まる (色相 280 → 0)</li>
-		<li><strong>課題の行</strong> (130-A): <code>details</code> の <code>summary</code> に、番号 → 状態のバッジ → 題の順に出す。バッジは 未 = <code>b-none</code> ・ 着手 = <code>b-warn</code> ・ 済 = <code>b-ok</code>、<code>archived/</code> は「済 ・ archived」。<strong>未・着手は開き、済は閉じる</strong>。本文の前に、作成日 ・ 報告元 (確認待ち / 確認済み) ・ 参照 (ページの中の課題は <code>#id</code> のリンク) ・ ファイルへのリンクを出す</li>
+		<li><strong>課題の行</strong> (130-A): <code>details</code> の <code>summary</code> に、番号 → 状態のバッジ → 題の順に出す。バッジは 未 = <code>b-none</code> ・ 着手 = <code>b-warn</code> ・ 保留 = <code>b-none</code> ・ 済 = <code>b-ok</code>、<code>archived/</code> は「済 ・ archived」。<strong>未・着手は開き、保留・済は閉じる</strong>。本文の前に、作成日 ・ 報告元 (確認待ち / 確認済み) ・ 参照 (ページの中の課題は <code>#id</code> のリンク) ・ ファイルへのリンクを出す</li>
 		<li><strong>決定</strong> (計画 p261108-02 の 185-A ・ 186-A ・ 187-A): <code>decisions/</code> の決定のうち、<strong>親が課題のものは、その課題の本文の後ろ</strong>に <code>&lt;h4&gt;決定&lt;/h4&gt;</code> と並べる (id の順)。<strong>親が計画 ・ 調査のものと、親の課題が <code>items/</code> に無いものは、最後の「課題の外の決定 (n 件)」の章</strong> (195-A) に、親の番号ごとの <code>h2</code> で並べ、目次にも入れる。<code>&lt;id&gt;</code> ・ <code>--group</code> で絞ったときと、archived だけのページ (<code>_issues-archive.html</code> ・ <code>--state archived</code>。197-A) には、この章を出さない。親の課題が archived の決定は、その課題と一緒に保管のページに出る。1 件は閉じた <code>details.decision</code> で、<code>summary</code> は <code>span.dno</code> の番号 → 問い → 「→ 選んだ字: 案の文」。中は、決めた日 ・ 参照 ・ ファイルへのリンクと、本文 (全部の案)。<strong>ほかの決定の <code>replaces</code> に挙がった決定は <code>superseded</code> で灰色</strong>にし、「→ 新しい id で覆した」を、覆した側には「← 古い id を覆した」を添える。番号を <code>span.no</code> にしないのは、<code>_issues.html</code> を課題ごとに読む道具が、決定を課題と数えないため。件数の後ろに「・ 決定 n 件」(出した数) を足す。<strong>決定が無ければ、出力は決定を入れる前と同じ</strong> (CSS も足さない)</li>
 		<li><strong>本文の変換</strong>: 見出し (<code>##</code> は h3、<code>###</code> は h4 …) ・ 段落 ・ 箇条書き (入れ子 ・ 番号つき。やること行は状態のバッジつき) ・ コードブロック (言語つき) ・ 表 (右寄せの列は、見出しも右寄せ) ・ 引用 ・ callout (<code>&gt; [!NOTE]</code> 等) ・ 区切り線 ・ 太字 ・ インラインのコード ・ リンク ・ 画像 ・ <code>&lt;br&gt;</code>。<strong>Markdown の中の HTML は、解釈せずエスケープする</strong> (<code>&lt;br&gt;</code> だけ通す)。<code>javascript:</code> 等のリンクは、リンクにしない。ページに JS は含まない</li>
 		<li><strong>画像</strong> (128-A ・ 129-A): <code>../images/…</code> を、出力から見た相対パスに直す。プロジェクトの外 ・ 画像でない拡張子 ・ 無いファイルは、<code>[画像が見つからない: 名前]</code> に置き換え、標準エラーに警告を出す (終了コードは 0)。<strong>明るい版 (<code>#gh-light-mode-only</code>) だけを出し、暗い版 (<code>#gh-dark-mode-only</code>) は出さない</strong>。生成した HTML は、背景が常に淡い色なので、暗い版を出すと浮くため (計画 129-A の <code>&lt;picture&gt;</code> による切り替えではなく、この形にした)</li>
@@ -534,13 +537,13 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	</ul>
 	<h2>更新の操作の最後の、<code>_issues.html</code> の自動の作り直し</h2>
 	<ul>
-		<li><code>new</code> ・ <code>set</code> ・ <code>todo</code> (変える操作) ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> が成功したあと、<code>_issues.html</code> を既定の範囲 (未・着手・済) で作り直す (131-A)。<code>init</code> ・ <code>check</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>todo</code> の一覧と、失敗した操作は、作らない</li>
+		<li><code>new</code> ・ <code>set</code> ・ <code>todo</code> (変える操作) ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> が成功したあと、<code>_issues.html</code> を既定の範囲 (未・着手・保留・済) で作り直す (131-A)。<code>init</code> ・ <code>check</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>todo</code> の一覧と、失敗した操作は、作らない</li>
 		<li><strong>失敗しても、主な操作は成功のまま、標準エラーに <code>[警告]</code> を出すだけ</strong> (終了コード 0)。標準出力は増やさない (<code>--json</code> も JSON のまま)</li>
 	</ul>
 	<h2><code>issue archive &lt;group|番号&gt;</code> ・ <code>issue unarchive &lt;group&gt;</code> (<code>[--root &lt;dir&gt;] [--json]</code>)</h2>
 	<ul>
-		<li><strong><code>archive</code></strong>: グループの全件が済 (<code>done/</code>) なら、その課題を <code>archived/</code> へ動かす (追跡中なら <code>git mv</code>)。<strong>1 件でも満たさなければ (未・着手が残っている ・ 済の条件を満たさない ・ メタ情報を読めない課題がある)、1 件も動かさず終了コード 1</strong> (その id を出す)。課題が 1 件も無いグループは 1。既に全件が <code>archived/</code> なら、終了コード 0 (「既に」と出す)</li>
-		<li><strong><code>archive &lt;番号&gt;</code></strong> (214-A): 済 (<code>done/</code>) の課題 1 件だけを <code>archived/</code> へ動かす。グループの残りは待たない。未・着手 ・ 済の条件を満たさない ・ 無い番号は、動かさず終了コード 1。既に <code>archived/</code> なら終了コード 0 (「既に」と出す)。<code>--json</code> は <code>{ id, group, moved, count }</code>。番号 (<code>i</code> ＋ <code>yymmdd-nn</code>) の形かどうかで、グループ名と分ける</li>
+		<li><strong><code>archive</code></strong>: グループの全件が済 (<code>done/</code>) なら、その課題を <code>archived/</code> へ動かす (追跡中なら <code>git mv</code>)。<strong>1 件でも満たさなければ (未・着手・保留が残っている ・ 済の条件を満たさない ・ メタ情報を読めない課題がある)、1 件も動かさず終了コード 1</strong> (その id を出す)。課題が 1 件も無いグループは 1。既に全件が <code>archived/</code> なら、終了コード 0 (「既に」と出す)</li>
+		<li><strong><code>archive &lt;番号&gt;</code></strong> (214-A): 済 (<code>done/</code>) の課題 1 件だけを <code>archived/</code> へ動かす。グループの残りは待たない。未・着手・保留 ・ 済の条件を満たさない ・ 無い番号は、動かさず終了コード 1。既に <code>archived/</code> なら終了コード 0 (「既に」と出す)。<code>--json</code> は <code>{ id, group, moved, count }</code>。番号 (<code>i</code> ＋ <code>yymmdd-nn</code>) の形かどうかで、グループ名と分ける</li>
 		<li><strong><code>archive --closed-before &lt;yyyy-mm-dd&gt; [--dry-run]</code></strong> (216-A): その日より前の済 (<code>done/</code>) の課題を、グループを問わずまとめて <code>archived/</code> へ動かす。<strong>済にした日 (<code>closed</code> の日付) があればそれで、無ければ立てた日 (<code>created</code>) で選ぶ</strong> (課題 i261120-01 の決定 280-B。i261109-04-d3 の「立てた日で選ぶ」を置き換える。<code>closed</code> の無い課題は、これまでと同じ結果)。<code>archive</code> ・ <code>unarchive</code> は、<code>closed</code> を書かず、変えない。済の条件を満たさない課題は動かさず <code>[飛ばした] &lt;id&gt;: &lt;理由&gt;</code> と出す (終了コード 0)。<code>--dry-run</code> は動かさずに一覧だけを出す。日付の形が違う ・ グループや番号と一緒に渡す、は終了コード 5。<code>--json</code> は <code>{ before, dryRun, moved, count, skipped }</code>。旧名の <code>--done-before</code> も受ける (決定 287-D。<code>closed</code> への一本化で、オプション名を合わせた)</li>
 		<li><strong><code>unarchive</code></strong>: <code>archived/</code> のグループの課題を、<code>done/</code> へ戻す。無ければ終了コード 1</li>
 		<li><strong><code>issue new</code> は、保管 (<code>archived/</code>) の有無によらず、どのグループにも立てられる</strong> (i261109-04-d4。112-A ・ 215-A を改めた)。保管はグループに課題を立てる妨げにしない</li>
@@ -551,7 +554,7 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	</ul>
 	<h2><code>issue regroup &lt;旧&gt; &lt;新&gt; [--dry-run] [--root &lt;dir&gt;] [--json]</code> (グループ名の付け替え)</h2>
 	<ul>
-		<li>課題 i261220-01。<code>todo/</code> ・ <code>doing/</code> ・ <code>done/</code> ・ <code>archived/</code> のうち、<code>group:</code> が <code>&lt;旧&gt;</code> の課題の、その行だけを書き換える。ファイルは動かさない。決定 (<code>decisions/</code>) は変えない。commit しない。書き換えたら <code>_issues.html</code> と保管の一覧を作り直す</li>
+		<li>課題 i261220-01。<code>todo/</code> ・ <code>doing/</code> ・ <code>pending/</code> ・ <code>done/</code> ・ <code>archived/</code> のうち、<code>group:</code> が <code>&lt;旧&gt;</code> の課題の、その行だけを書き換える。ファイルは動かさない。決定 (<code>decisions/</code>) は変えない。commit しない。書き換えたら <code>_issues.html</code> と保管の一覧を作り直す</li>
 		<li><code>&lt;新&gt;</code> は、既にあるグループでもよい (まとめる)。まとめたあとは、逆の <code>regroup</code> では元に分けられない</li>
 		<li><code>items/groups.txt</code> があれば直す: 旧の行だけあれば同じ位置で新にする ・ 新もあれば旧の行を消す ・ どちらも無ければ新を末尾に足す ・ 新だけなら変えない</li>
 		<li>書く前に全件を確かめ、次のときは 1 件も書き換えない。終了コード 1: メタ情報を読めない課題がある ・ 対象の課題か <code>groups.txt</code> に BOM・CR があるか、UTF-8 でない ・ 旧の課題が 0 件で <code>groups.txt</code> にも旧の行が無い。終了コード 5: <code>&lt;旧&gt;</code> と <code>&lt;新&gt;</code> が同じ ・ 空 ・ 改行あり ・ <code>&lt;新&gt;</code> が <code>|</code> だけか課題番号の形</li>
@@ -560,7 +563,7 @@ issue check --since i261208 --todo-max 150   # 書き方の警告 7 種を、新
 	</ul>
 	<h2><code>issue stats [--since &lt;yyyy-mm-dd&gt;] [--until &lt;yyyy-mm-dd&gt;] [--root &lt;dir&gt;] [--json]</code> (日別の集計)</h2>
 	<ul>
-		<li>課題 i261120-01 の決定 283-A。日別に <strong>立てた</strong> (<code>created</code> がその日) ・ <strong>着手にした</strong> (<code>started</code> の日付がその日) ・ <strong>済にした</strong> (<code>closed</code> の日付がその日) ・ <strong>残り</strong> を出す。4 つのフォルダ (<code>archived/</code> も) の全課題が対象。書き換えない</li>
+		<li>課題 i261120-01 の決定 283-A。日別に <strong>立てた</strong> (<code>created</code> がその日) ・ <strong>着手にした</strong> (<code>started</code> の日付がその日) ・ <strong>済にした</strong> (<code>closed</code> の日付がその日) ・ <strong>残り</strong> を出す。状態のフォルダすべて (<code>pending/</code> ・ <code>archived/</code> も) の全課題が対象。<strong>保留は、済ではないので残りに数える</strong>。書き換えない</li>
 		<li><strong>残り</strong> = その日の終わりに、<code>created</code> がその日以前で、かつ (<code>closed</code> が無い か <code>closed</code> の日付がその日より後) の数。<strong>状態の履歴は持たないので、戻した課題は今の状態で数える近似</strong>。同じ日に立てて済にした課題は、その日の残りに入らない</li>
 		<li><strong><code>closed</code> が無いのに済 (<code>done/</code> ・ <code>archived/</code>) の課題は、済として数え、残りには数えない</strong> (決定 286-A。283-A の「残りに数える」を置き換える)。済にした日が分からないので、<strong>その前の日 (移行 commit より前など) の残りは、実際より少なめに出る</strong>。その件数を、テキストでは末尾の行に、<code>--json</code> では <code>undatedClosed</code> に出す。<code>issue backfill-closed</code> で減らせる。<strong>残り ≠ 立てた累計 − 済にした累計</strong>: 差が、<code>undatedClosed</code> (済だが済にした日が分からない課題) になる。<code>--json</code> だけを読む人は、日別の数から累計を引いても、残りと合わないことに注意する</li>
 		<li>範囲: <code>--since</code> の既定は <code>created</code> ・ <code>started</code> ・ <code>closed</code> のいちばん古い日付、<code>--until</code> の既定は今日 (JST)。1 日 1 行で、件数が 0 の日も出す。日付の形が違う ・ 実在しない ・ <code>--since</code> が <code>--until</code> より後は終了コード 5。メタ情報を読めない課題があれば、集計せず終了コード 1</li>

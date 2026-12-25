@@ -16,7 +16,7 @@ import { getBlock, getPlainText } from '../html2md/htmlutil.ts';
 import { Failure, UsageError, listIssues, slugFromTitle } from './ops.ts';
 import { Converter } from '../html2md/converter.ts';
 import { markdownToHtml, type MdOptions } from './markdown.ts';
-import { ItemsRel } from './check.ts';
+import { Folders, ItemsRel } from './check.ts';
 import { States } from './meta.ts';
 import type { Folder } from './check.ts';
 
@@ -308,7 +308,7 @@ export function planMigration(root: string): MigratePlan {
 	}
 
 	const existingIds = new Set(
-		listIssues(root, ['todo', 'doing', 'done', 'archived'], null, () => { /* 警告は check の仕事 */ }).map((i) => i.id),
+		listIssues(root, [...Folders], null, () => { /* 警告は check の仕事 */ }).map((i) => i.id),
 	);
 	const plan: MigratePlan = {
 		read: 0, sources: [], move: [], exists: [], unreadable: [], conflicts: [], mismatches: [],
