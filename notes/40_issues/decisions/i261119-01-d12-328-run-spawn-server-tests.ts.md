@@ -5,7 +5,6 @@ title: 328: run-spawn-server-tests.ts の後始末の再試行
 parent: i261119-01
 decided: 2026-12-25
 chosen: A
-status: 答え待ち
 ---
 
 ## 案

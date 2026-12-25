@@ -5,7 +5,6 @@ title: 327: issue new --body の複数行が欠ける件の直し方
 parent: i261225-01
 decided: 2026-12-25
 chosen: A
-status: 答え待ち
 ---
 
 ## 案

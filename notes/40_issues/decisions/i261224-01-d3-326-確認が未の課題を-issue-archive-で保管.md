@@ -5,7 +5,6 @@ title: 326: 確認が未の課題を issue archive で保管できるように�
 parent: i261224-01
 decided: 2026-12-25
 chosen: A
-status: 答え待ち
 ---
 
 ## 案
