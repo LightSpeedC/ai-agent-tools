@@ -122,6 +122,8 @@ $Suites = @(
 	@{ Name = '試験の時間の上限'; Script = 'run-timeout-tests.ts' },
 	# 一括実行の部品: 起動に失敗しても残りを続ける ・ 失敗した回を足していく (決定 324-A ・ 329-A)
 	@{ Name = '一括実行の部品'; Script = 'run-suite-runner-tests.ts' },
+	# 夜の全件の途中で親が止められたら、本体も止まり、中断と記録する (i261221-01 の決定 339-A)。写しを tmp/ に作って流す
+	@{ Name = '一括実行の中断'; Script = 'run-interrupt-tests.ts'; TimeoutSec = 300 },
 	# 試験の間の PC の負荷の記録: 値 ・ ホスト名 ・ 終了コードを変えない ・ 記録のプロセスが残らない (i261221-01 の決定 337-A)
 	@{ Name = '負荷の記録'; Script = 'run-load-recorder-tests.ts'; TimeoutSec = 300 },
 	@{ Name = 'convert-encoding'; Script = 'run-convert-encoding-tests.ps1'; NodeTarget = 'runners\convert-encoding-node.cmd' },
@@ -161,11 +163,11 @@ $Suites = @(
 	# node で走らせたときは「bun が必要です」で終わることだけ確かめる
 	@{ Name = 'psls'; Script = 'run-psls-tests.ts' },
 	# 画面を使う作業のロック。試験用の名前と置き場で、本物のロックに触らない
-	@{ Name = 'ui-lock'; Script = 'run-ui-lock-tests.ts'; ExeTarget = 'src\ui-lock-rs\target\release\ui-lock.exe'; ExeEnv = 'UI_LOCK_TEST_TARGET' },
+	@{ Name = 'ui-lock'; Script = 'run-ui-lock-tests.ts'; TimeoutSec = 300; ExeTarget = 'src\ui-lock-rs\target\release\ui-lock.exe'; ExeEnv = 'UI_LOCK_TEST_TARGET' },
 	# office (Rust 版だけ。課題 i261218-01)。IFilter と pdftotext で文字を取る。試料は fixtures/office
 	@{ Name = 'office'; Script = 'run-office-tests.ts'; ExeTarget = 'src\office-rs\target\release\office.exe'; ExeEnv = 'OFFICE_TEST_TARGET' },
 	# HTTP で受けたコマンドを新しい窓で起動する。テスト中に窓が一瞬開いて閉じる
-	@{ Name = 'spawn-server'; Script = 'run-spawn-server-tests.ts' },
+	@{ Name = 'spawn-server'; Script = 'run-spawn-server-tests.ts'; TimeoutSec = 300 },
 	# 試験の前に、許可リスト (etc/prepare-test.ini) にある exe を止める。止める部分は差し替えて試験し、
 	# 実プロセスは ping.exe の試験だけの名前のコピーを止める (利用者の実プロセスには触れない)
 	@{ Name = 'prepare-test'; Script = 'run-prepare-test-tests.ts' },
@@ -243,7 +245,8 @@ function Quote([string]$s) {
 	所要時間の記録と、進み具合 (共通ルール「長い試験は、進み具合を報告する」)。
 	_run-all-times.json: 前の回の 1 本ごとの時間と全体の時間。終わるたびに書き直す。始めに読んで、終わりの見込みを出す
 	_run-all-progress.json: いまの回の進み具合 (開始 ・ 見込み ・ 終わった本数 ・ いま流している試験)。背面で流すときの報告に使う
-	_run-all-failures.jsonl: 失敗した回だけを、1 行 1 件で足していく (終わりの日時 ・ commit ・ 失敗の名前)
+	_run-all-failures.jsonl: 失敗した回だけを、1 行 1 件で足していく (終わりの日時 ・ commit ・ 失敗の名前)。
+		途中で親が止められた回は、interrupted (止まった所) を付けて足す。その回は _run-all-times.json を書かない
 	_load-logs/: 試験の間の PC の負荷を、15 秒ごとに 1 行ずつ残す (load-recorder.ps1。30 日分)。遅くなった回の原因を調べるため
 	どれも先頭 _ で Git の管理外。どの PC の回かを分けられるよう、ホスト名も残す
 #>
@@ -279,6 +282,8 @@ if ($IfChanged -and $env:RUN_ALL_TESTS_LOGGING -ne '1') {
 	$forward = '-IfChanged'
 	if ($Online) { $forward += ' -Online' }
 	$env:RUN_ALL_TESTS_LOGGING = '1'
+	# 本体に、見張る親 (ログを書くこのプロセス) の番号を渡す (i261221-01 の決定 339-A)
+	$env:RUN_ALL_TESTS_PARENT = [string]$PID
 	try {
 		& (Join-Path $PSScriptRoot 'run-with-log.ps1') -Script $PSCommandPath -ArgumentLine $forward -LogDir (Join-Path $PSScriptRoot '_nightly-logs') -KeepDays 30
 		exit $LASTEXITCODE
@@ -316,6 +321,11 @@ if ($ExpectedSec -gt 0) {
 } else {
 	Write-Host '  見込み: 前の回の所要時間の記録なし (この回の分を記録する)' -ForegroundColor Cyan
 }
+
+# 夜の回だけ、親が止められたら本体も止まるように見張る。手元の窓に前の回の番号が残っていても、手で流す回は見張らない。
+# 番号は、試験の子へ渡さないよう消す
+if ($IfChanged) { Watch-LogParent $env:RUN_ALL_TESTS_PARENT }
+$env:RUN_ALL_TESTS_PARENT = $null
 
 # 試験の間の PC の負荷を、裏で記録する (i261221-01 の決定 337-A)。どう終わっても止めるため、ここから最後までを try で囲む。
 # 囲みの中は、差分を小さくするため字下げしていない
@@ -404,7 +414,9 @@ Write-Progress-File '文字コードと改行の検査'
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # 移植版を呼ぶ。C# 版は突き合わせ用で、ビルドしていない環境もある
 & (Join-Path $Root 'bin\convert-encoding.cmd') $Root --check
-if ($LASTEXITCODE -ne 0) { $failed += '文字コードと改行' }
+$encodingCode = $LASTEXITCODE
+Exit-IfInterrupted '文字コードと改行の検査'
+if ($encodingCode -ne 0) { $failed += '文字コードと改行' }
 
 Write-Host ''
 Write-Host '=== すべてのテスト ===' -ForegroundColor Cyan

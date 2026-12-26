@@ -2,16 +2,53 @@
 	一括実行 (run-all-tests.ps1) が 1 本ごとに使う部品。ドットで取り込む。
 
 	取り込む側に要るもの: $Invoke ・ $DefaultTimeoutSec ・ $Times ・ $failed ・ Write-Progress-File
-	試験は run-suite-runner-tests.ts。
+	親を見張るとき (Watch-LogParent) は、$FailuresFile ・ $ProgressFile ・ $HeadCommit も要る
+	試験は run-suite-runner-tests.ts と run-interrupt-tests.ts。
 #>
 
 # ホスト名の取り方 (Get-RecordHostName) と、負荷の記録の始めと終わり
 . (Join-Path $PSScriptRoot 'load-recorder-start.ps1')
 
+# 見張る親 (夜の全件のログを書くプロセス)。$null なら見張らない
+$script:LogParent = $null
+
+<#
+	夜の全件の親を見張り始める (i261221-01 の決定 339-A)。
+
+	電池に切り替わると、タスクスケジューラは親だけを止め、本体は残る。出力先が切れたまま続けると、
+	試験が EPIPE で落ちて、道具の不具合に見える失敗が記録される。
+	番号が無い (手で流す回) ・ 自分と同じ (記録なしで続けた回) なら、見張らない。
+#>
+function Watch-LogParent([string]$parentId) {
+	if ($parentId -notmatch '^\d+$' -or [int]$parentId -eq $PID) { return }
+	try { $script:LogParent = Get-Process -Id ([int]$parentId) -ErrorAction Stop } catch { $script:LogParent = 'gone'; return }
+	# 番号の使い回しを拾わないよう、始めにハンドルをつかむ。つかめなければ、居る親を居ないと取り違えないよう、見張らない
+	try { $null = $script:LogParent.Handle } catch { $script:LogParent = $null }
+}
+
+function Test-LogParentGone {
+	if ($null -eq $script:LogParent) { return $false }
+	if ($script:LogParent -is [string]) { return $true }
+	return $script:LogParent.HasExited
+}
+
+# 親が居なければ、中断と記録して終わる。所要時間の記録は書かない (前の回の commit が残り、次の夜に流し直す)。
+# exit なので、呼び出し元の finally (負荷の記録を止める) は走る
+function Exit-IfInterrupted([string]$where) {
+	if (-not (Test-LogParentGone)) { return }
+	try {
+		$row = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); host = (Get-RecordHostName); commit = $HeadCommit; interrupted = $where; done = $script:Times.Count; failed = @($script:failed) } | ConvertTo-Json -Compress
+		[System.IO.File]::AppendAllText($FailuresFile, $row + "`n", (New-Object System.Text.UTF8Encoding $false))
+	} catch { }
+	Remove-Item -LiteralPath $ProgressFile -ErrorAction SilentlyContinue
+	exit 1
+}
+
 # 1 本を上限付きで走らせ、失敗なら一覧に足す。時間切れ（124）は ⏱️ を付ける。
 # 起動そのものの失敗（exe が無い等）は終了エラーになる。囲まないと一括実行ごと止まり、
 # 残りの試験が流れないので、その 1 本を失敗と記録して続ける（i261221-01 の決定 324-A）
 function Invoke-Suite($suite, [string]$file, [string]$argLine, [string]$label) {
+	Exit-IfInterrupted ($label + ' の前')
 	$limit = if ($suite.ContainsKey('TimeoutSec')) { $suite.TimeoutSec } else { $DefaultTimeoutSec }
 	Write-Progress-File $label
 	$sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -24,6 +61,8 @@ function Invoke-Suite($suite, [string]$file, [string]$argLine, [string]$label) {
 		$startError = $_.Exception.Message
 		Write-Host ('❌ ' + $label + ': 実行できませんでした（次へ進みます）: ' + $startError) -ForegroundColor Red
 	}
+	# 親が居なくなった間に流れていた 1 本は、出力先が切れて落ちることがあるので、結果に数えない
+	Exit-IfInterrupted ($label + ' の途中')
 	$script:Times[$label] = [math]::Round($sw.Elapsed.TotalSeconds, 1)
 	if ($null -ne $startError) { $script:failed += ($label + ' (実行できず)') }
 	elseif ($code -eq 124) { $script:failed += ('⏱️ ' + $label) }

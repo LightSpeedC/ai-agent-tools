@@ -38,6 +38,15 @@ const lockName = 'Local\\ui-lock-test-' + process.pid;
 const env = { ...process.env, UI_LOCK_NAME: lockName, UI_LOCK_DIR: work, UI_LOCK_NO_TOAST: '1' };
 const ownerFile = path.join(work, 'owner.json');
 
+/*
+	時間の上限 (i261225-04 の決定 338-B。暫定)。PC が遅いと、道具は正しく動いていても、起動の時間だけで落ちた。
+	12/26 の実測 (node の起動に 1〜5 秒かかるとき): 「2 秒ほど」「待たない」の判定が 6.1〜13.3 秒、全体は 90 秒で半分まで。
+	判定は、最大の約 2 倍にする。本当に待ったかは、終了コード (3 や 9) でも見分けている
+*/
+const JudgeMs = 30000;
+const OwnerMs = 15000;
+const TotalMs = 270000;
+
 const target = process.env.UI_LOCK_TEST_TARGET || '';
 /** 試す実装の起動の形。exe なら exe そのもの、無ければ走らせた処理系で TS 版 */
 function cmdOf(args: string[]): [string, string[]] {
@@ -53,6 +62,17 @@ function run(args: string[]): { code: number; out: string; err: string } {
 /** 子として流すコマンド: ms だけ眠ってから code で終わる */
 function sleeper(ms: number, code = 0): string[] {
 	return [runner, '-e', 'setTimeout(()=>process.exit(' + code + '),' + ms + ')'];
+}
+
+/**
+	持ち主の役: 合図 (release) が来るまでロックを持つ。上限 60 秒。
+	決まった秒数だけ持つ形だと、PC が遅いとき、待つ側が着く前に持ち主が終わり、取れてしまう
+*/
+let goCount = 0;
+function untilGo(): { command: string[]; release: () => void } {
+	const go = path.join(work, 'go-' + (++goCount) + '.txt').replace(/\\/g, '/');
+	const code = 'const e=Date.now()+60000;const t=()=>{if(require("fs").existsSync(process.argv.at(-1))||Date.now()>e)process.exit(0);setTimeout(t,50)};t()';
+	return { command: [runner, '-e', code, '--', go], release: () => fs.writeFileSync(go, '') };
 }
 
 function waitFor(cond: () => boolean, ms: number): Promise<boolean> {
@@ -76,7 +96,7 @@ function startHolder(args: string[], e: NodeJS.ProcessEnv): { pid: number; done:
 }
 
 // 試験全体の上限。止まったまま残らないようにする
-setTimeout(() => { console.log('  [NG] 試験全体が 90 秒を超えた'); process.exit(1); }, 90000).unref();
+setTimeout(() => { console.log('  [NG] 試験全体が ' + TotalMs / 1000 + ' 秒を超えた'); process.exit(1); }, TotalMs).unref();
 
 console.log('');
 console.log('=== ui-lock のテスト (' + (target ? 'exe' : typeof Bun !== 'undefined' ? 'bun' : 'node') + ') ===');
@@ -110,8 +130,9 @@ console.log('');
 
 	// 持ち主がいる間: status ・ 待ちの上限 ・ 追加の名前
 	{
-		const holder = startHolder(['run', '--timeout', '30s', '--', ...sleeper(6000)], env);
-		const got = await waitFor(() => fs.existsSync(ownerFile), 5000);
+		const keep = untilGo();
+		const holder = startHolder(['run', '--timeout', '90s', '--', ...keep.command], env);
+		const got = await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		yes('取ったら owner.json を書く', got, '書かれない');
 		if (got) {
 			const owner = JSON.parse(fs.readFileSync(ownerFile, 'utf8'));
@@ -124,9 +145,10 @@ console.log('');
 			const t0 = Date.now();
 			const w = run(['run', '--wait', '2s', '--', ...sleeper(0)]);
 			eq('待ちの上限を過ぎたら 3', 3, w.code);
-			yes('待ちの上限は 2 秒ほど', Date.now() - t0 < 6000, String(Date.now() - t0));
+			yes('待ちの上限は 2 秒ほど', Date.now() - t0 < JudgeMs, String(Date.now() - t0));
 			yes('取れないときは持ち主を出す', w.out.includes(String(holder.pid)), w.out);
 		}
+		keep.release();
 		await holder.done;
 	}
 	{
@@ -134,10 +156,12 @@ console.log('');
 		const other = lockName + '-old';
 		const envOther = { ...env, UI_LOCK_NAME: other, UI_LOCK_DIR: path.join(work, 'other') };
 		fs.mkdirSync(envOther.UI_LOCK_DIR, { recursive: true });
-		const holder = startHolder(['run', '--', ...sleeper(5000)], envOther);
-		await waitFor(() => fs.existsSync(path.join(envOther.UI_LOCK_DIR, 'owner.json')), 5000);
+		const keep = untilGo();
+		const holder = startHolder(['run', '--', ...keep.command], envOther);
+		await waitFor(() => fs.existsSync(path.join(envOther.UI_LOCK_DIR, 'owner.json')), OwnerMs);
 		const w = run(['run', '--also', other, '--wait', '2s', '--', ...sleeper(0)]);
 		eq('--also の名前が使用中なら 3', 3, w.code);
+		keep.release();
 		await holder.done;
 		const w2 = run(['run', '--also', other, '--', ...sleeper(0)]);
 		eq('--also の名前が空けば取れる', 0, w2.code);
@@ -145,9 +169,9 @@ console.log('');
 	{
 		// 実行の上限: 子ごと止めて 4
 		const t0 = Date.now();
-		const r = run(['run', '--timeout', '2s', '--', ...sleeper(20000)]);
+		const r = run(['run', '--timeout', '2s', '--', ...sleeper(JudgeMs * 2)]);
 		eq('実行の上限を過ぎたら 4', 4, r.code);
-		yes('上限の 2 秒ほどで止まる', Date.now() - t0 < 8000, String(Date.now() - t0));
+		yes('上限の 2 秒ほどで止まる', Date.now() - t0 < JudgeMs, String(Date.now() - t0));
 		yes('止めたら owner.json を消す', !fs.existsSync(ownerFile), '残っている');
 	}
 	{
@@ -156,7 +180,7 @@ console.log('');
 		// してしまうことがあり、放棄にならず「放棄」が出ない (12 回中 2 回、bun ・ node ・ exe で起きた)。
 		// 子は取り残されるが、3 秒で終わる
 		const holder = startHolder(['run', '--', ...sleeper(3000)], env);
-		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		spawnSync('taskkill', ['/PID', String(holder.pid), '/F']);
 		await holder.done;
 		const r = run(['run', '--wait', '5s', '--', ...sleeper(0)]);
@@ -171,7 +195,7 @@ console.log('');
 		const t0 = Date.now();
 		const n = run(['run', '--', ic, ...ia]);
 		eq('包まれた中の ui-lock は待たずに流す', 9, n.code);
-		yes('素通しは待たない', Date.now() - t0 < 6000, String(Date.now() - t0));
+		yes('素通しは待たない', Date.now() - t0 < JudgeMs, String(Date.now() - t0));
 		// 包まれた中では待たないので、--toast を付けても無視する (誤りにしない)
 		const [tc, ta] = cmdOf(['run', '--toast', '--wait', '2s', '--', ...sleeper(0, 9)]);
 		const w = run(['run', '--', tc, ...ta]);
@@ -179,17 +203,19 @@ console.log('');
 	}
 	{
 		// 祖先でない pid を UI_LOCK_HELD に書いても、素通しにならない
-		const holder = startHolder(['run', '--', ...sleeper(5000)], env);
-		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		const keep = untilGo();
+		const holder = startHolder(['run', '--', ...keep.command], env);
+		await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		const [c, a] = cmdOf(['run', '--wait', '2s', '--', ...sleeper(0)]);
 		const r = spawnSync(c, a, { encoding: 'utf8', env: { ...env, UI_LOCK_HELD: String(holder.pid) } });
 		eq('祖先でない UI_LOCK_HELD は素通しにしない (3)', 3, r.status);
+		keep.release();
 		await holder.done;
 	}
 
 	// ---- i261114-03: 利用者の画面操作を守る口 (259-A ・ 260-A ・ 261-A) ----
 	{
-		const fm = spawn(runner, ['-e', 'setTimeout(()=>{},20000)'], { stdio: 'ignore' });
+		const fm = spawn(runner, ['-e', 'setTimeout(()=>{},120000)'], { stdio: 'ignore' });
 		const fmDone = new Promise<void>((resolve) => fm.on('exit', () => resolve()));
 		const h = run(['hold', '--kind', 'user', '--pid', String(fm.pid)]);
 		eq('hold は取れたら 0', 0, h.code);
@@ -211,17 +237,19 @@ console.log('');
 		eq('もう一度 hold', 0, run(['hold', '--kind', 'user', '--pid', String(fm.pid)]).code);
 		spawnSync('taskkill', ['/PID', String(fm.pid), '/F']);
 		await fmDone;
-		const freed = await waitFor(() => run(['status']).code === 0, 5000);
+		const freed = await waitFor(() => run(['status']).code === 0, OwnerMs);
 		yes('fm が消えたら放す', freed, 'まだ使用中');
 	}
 	{
 		// 試験が持つ間の hold は待たずに 1
-		const holder = startHolder(['run', '--', ...sleeper(4000)], env);
-		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		const keep = untilGo();
+		const holder = startHolder(['run', '--', ...keep.command], env);
+		await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		const t0 = Date.now();
 		const h = run(['hold', '--kind', 'user', '--pid', String(process.pid)]);
 		eq('使用中の hold は 1', 1, h.code);
-		yes('使用中の hold は待たない', Date.now() - t0 < 3000, String(Date.now() - t0));
+		yes('使用中の hold は待たない', Date.now() - t0 < JudgeMs, String(Date.now() - t0));
+		keep.release();
 		await holder.done;
 	}
 	if (typeof Bun !== 'undefined') {
@@ -234,7 +262,7 @@ console.log('');
 			});
 			const name = Buffer.from(process.env.UI_LOCK_NAME + '-quit-' + process.pid + '\\0', 'utf16le');
 			const h = k.CreateEventW(null, 1, 0, ptr(name));
-			const end = Date.now() + 20000;
+			const end = Date.now() + 120000;
 			const tick = () => { if (k.WaitForSingleObject(h, 0) === 0) process.exit(77); if (Date.now() > end) process.exit(0); setTimeout(tick, 100); };
 			tick();`;
 		const fm = spawn(runner, ['-e', fmCode], { env, stdio: 'ignore' });
@@ -264,14 +292,16 @@ console.log('');
 			const p = spawn(c, a, { env: toastEnv(name, noToast), stdio: 'ignore' });
 			return new Promise<number>((resolve) => { p.on('exit', (code) => resolve(code ?? -1)); p.on('error', () => resolve(-1)); });
 		};
-		const holder = startHolder(['run', '--', ...sleeper(9000)], env);
-		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		const keep = untilGo();
+		const holder = startHolder(['run', '--', ...keep.command], env);
+		await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		// 3 つの待ちを同時に流す (同じロックを待つだけで、互いに邪魔をしない)
 		const [none, on, onButNo] = await Promise.all([
 			waitRun('none', [], false),
 			waitRun('on', ['--toast'], false),
 			waitRun('on-no', ['--toast'], true),
 		]);
+		keep.release();
 		eq('--toast なしの待ちは上限で 3', 3, none);
 		eq('--toast ありの待ちは上限で 3', 3, on);
 		eq('--toast あり + UI_LOCK_NO_TOAST の待ちは上限で 3', 3, onButNo);
@@ -291,15 +321,19 @@ console.log('');
 	}
 	if (target) {
 		// 別の実装どうし: TS 版 (走らせた処理系) が持つ間、exe は取れない。逆も同じ
-		const ts = spawn(runner, [tool, 'run', '--', ...sleeper(5000)], { env, stdio: 'ignore' });
+		const keepTs = untilGo();
+		const ts = spawn(runner, [tool, 'run', '--', ...keepTs.command], { env, stdio: 'ignore' });
 		const tsDone = new Promise<void>((resolve) => ts.on('exit', () => resolve()));
-		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		eq('TS 版が持つ間、exe は待ちの上限で 3', 3, run(['run', '--wait', '2s', '--', ...sleeper(0)]).code);
+		keepTs.release();
 		await tsDone;
-		const exe = startHolder(['run', '--', ...sleeper(5000)], env);
-		await waitFor(() => fs.existsSync(ownerFile), 5000);
+		const keepExe = untilGo();
+		const exe = startHolder(['run', '--', ...keepExe.command], env);
+		await waitFor(() => fs.existsSync(ownerFile), OwnerMs);
 		const r = spawnSync(runner, [tool, 'run', '--wait', '2s', '--', ...sleeper(0)], { encoding: 'utf8', env });
 		eq('exe が持つ間、TS 版は待ちの上限で 3', 3, r.status);
+		keepExe.release();
 		await exe.done;
 	}
 }

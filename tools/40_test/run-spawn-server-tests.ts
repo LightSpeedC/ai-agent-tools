@@ -21,6 +21,14 @@ const work = path.join(root, 'tmp', 'spawn-server-tests');
 const port = 18790 + (process.pid % 100);
 const base = 'http://127.0.0.1:' + port;
 
+/*
+	時間の上限 (i261225-04 の決定 338-B。暫定)。PC が遅いと、PowerShell が 20〜30 秒でも返らず、試験だけが落ちた (12/26)。
+	道具の側の上限 (Start-Process の起動 15 秒) は変えない。それで落ちたとき (200 でない) は、
+	できないファイルを待たずに進み、終わりに理由を出す
+*/
+const PowerShellMs = 60000;
+const FileMs = 30000;
+
 let pass = 0;
 let fail = 0;
 function ok(name: string): void { pass++; console.log('  [OK] ' + name); }
@@ -37,7 +45,7 @@ function alive(pid: number): boolean {
 }
 
 function kill(pid: number, tree = true): void {
-	try { execFileSync('taskkill', ['/PID', String(pid), ...(tree ? ['/T'] : []), '/F'], { stdio: 'ignore', timeout: 10000 }); } catch { /* 既に無い */ }
+	try { execFileSync('taskkill', ['/PID', String(pid), ...(tree ? ['/T'] : []), '/F'], { stdio: 'ignore', timeout: FileMs }); } catch { /* 既に無い */ }
 }
 
 // SPAWN_SERVER_TEST_NO_FFI=1 なら、FFI を使わず Start-Process で起動する道を試す（サーバーに引き継がれる）
@@ -75,7 +83,7 @@ function inspectWindows(rootPid: number): { foreground: number; visible: number[
 		'@{ foreground = [int][W]::Foreground(); visible = @([W]::Visible() | ForEach-Object { [int]$_ }); tree = @($ids) } | ConvertTo-Json -Compress',
 	].join('\n');
 	const encoded = Buffer.from(script, 'utf16le').toString('base64');
-	const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', timeout: 30000 }).trim();
+	const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', timeout: PowerShellMs }).trim();
 	return JSON.parse(out);
 }
 
@@ -85,7 +93,7 @@ function startServer(): Promise<ChildProcess> {
 	return new Promise((resolve, reject) => {
 		const p = spawn(process.argv[0], [tool, '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SPAWN_SERVER_TEST_MARK: 'mark-' + port, SPAWN_SERVER_TEST_HIDE: '1' } });
 		let out = '';
-		const timer = setTimeout(() => reject(new Error('サーバーが立ちません: ' + out)), 15000);
+		const timer = setTimeout(() => reject(new Error('サーバーが立ちません: ' + out)), FileMs);
 		p.stdout!.on('data', (d) => { out += d; serverLog += d; if (out.includes('待ち受け')) { clearTimeout(timer); resolve(p); } });
 		p.stderr!.on('data', (d) => { out += d; });
 		p.on('exit', () => { clearTimeout(timer); reject(new Error('サーバーが終わりました: ' + out)); });
@@ -162,7 +170,7 @@ try {
 		const lmark = path.join(work, 'localhost.txt');
 		const rl = await raw('POST', '/run', { ...json, Host: 'localhost:' + port, Origin: 'http://localhost:' + port }, JSON.stringify({ command: 'cmd /c "echo ok> localhost.txt"', cwd: work }));
 		assertEqual('3 localhost で開いたページからも起動できる', 200, rl.status);
-		assertTrue('3 localhost から起動したものが動く', await waitFor(() => fs.existsSync(lmark), 10000), lmark + ' ができない');
+		assertTrue('3 localhost から起動したものが動く', rl.status === 200 && await waitFor(() => fs.existsSync(lmark), FileMs), lmark + ' ができない');
 		assertEqual('3 localhost で GET / が開ける', 200, (await raw('GET', '/', { Host: 'localhost:' + port })).status);
 		// DNS リバインディング: よそのドメインを 127.0.0.1 に向けると、Host がそのドメインになる
 		const r3 = await raw('GET', '/', { Host: 'evil.example:' + port });
@@ -173,7 +181,7 @@ try {
 		const mark = path.join(work, 'page.txt');
 		const r5 = await raw('POST', '/run', { ...json, Host: self, Origin: 'http://' + self }, JSON.stringify({ command: 'cmd /c "echo ok> page.txt"', cwd: work }));
 		assertEqual('3 自分の Origin からは起動できる', 200, r5.status);
-		assertTrue('3 自分の Origin から起動したものが動く', await waitFor(() => fs.existsSync(mark), 10000), mark + ' ができない');
+		assertTrue('3 自分の Origin から起動したものが動く', r5.status === 200 && await waitFor(() => fs.existsSync(mark), FileMs), mark + ' ができない');
 	}
 
 	// 4. GET / で入力ページを返す
@@ -204,7 +212,7 @@ try {
 		// 黙って代わりの道に落ちていないこと（FFI の周では bun:ffi か koffi で起動している）
 		const expected = noFfi ? '(Start-Process)' : process.versions.bun != null ? '(bun:ffi)' : '(koffi)';
 		assertTrue('6 起動の手段が ' + expected, serverLog.includes(expected), serverLog.split('\n').filter((l) => l.includes('起動')).join(' | '));
-		assertTrue('6 指定したカレントフォルダで動く', await waitFor(() => fs.existsSync(mark), 10000), mark + ' ができない');
+		assertTrue('6 指定したカレントフォルダで動く', r.status === 200 && await waitFor(() => fs.existsSync(mark), FileMs), mark + ' ができない');
 		await sleep(300);
 		// cmd の echo は窓のコードページ（既定は 932）で書く。日本語が崩れずに渡ったかを見る
 		const text = new TextDecoder('shift_jis').decode(fs.readFileSync(mark));
@@ -216,7 +224,7 @@ try {
 		const mark = path.join(work, 'env.txt');
 		const r = await post({ command: 'cmd /c "echo %SPAWN_SERVER_TEST_MARK%> env.txt"', cwd: work });
 		assertEqual('7 起動できれば 200', 200, r.status);
-		await waitFor(() => fs.existsSync(mark), 10000);
+		if (r.status === 200) { await waitFor(() => fs.existsSync(mark), FileMs); }
 		await sleep(300);
 		const text = fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8').trim() : '';
 		assertEqual('7 サーバーの環境変数を引き継ぐ', 'mark-' + port, text);
@@ -227,7 +235,7 @@ try {
 		const since = Date.now();
 		const rl = await post({ command: 'cmd /c "echo %SPAWN_SERVER_LINE%%SPAWN_SERVER_CWD%> leak.txt"', cwd: work });
 		const posted = Date.now() - since;
-		await waitFor(() => fs.existsSync(leak), 10000);
+		if (rl.status === 200) { await waitFor(() => fs.existsSync(leak), FileMs); }
 		await sleep(300);
 		// 中身が空で落ちたことがある (理由は未確認)。起動の失敗 ・ ファイルが無い ・ 書き終える前の、どれだったかを残す
 		const made = fs.existsSync(leak);
@@ -238,7 +246,7 @@ try {
 
 	// 8. サーバーを止めても、起動したものは残る
 	{
-		const r = await post({ command: 'powershell -NoProfile -Command "Start-Sleep 30; # ' + sleeperMark + '"', cwd: work });
+		const r = await post({ command: 'powershell -NoProfile -Command "Start-Sleep 180; # ' + sleeperMark + '"', cwd: work });
 		const pid = r.json.pid as number;
 		spawned.push(pid);
 		assertTrue('8 起動したものが生きている', alive(pid), 'pid=' + pid);
@@ -248,7 +256,7 @@ try {
 		const tree = execFileSync('powershell', ['-NoProfile', '-Command',
 			'$all = Get-CimInstance Win32_Process; $ids = @(' + pid + '); $names = @(); '
 			+ 'for ($i = 0; $i -lt $ids.Count; $i++) { foreach ($c in @($all | Where-Object { $_.ParentProcessId -eq $ids[$i] })) { $ids += $c.ProcessId; $names += $c.Name } }; $names -join ","'],
-			{ encoding: 'utf8', timeout: 20000 }).trim();
+			{ encoding: 'utf8', timeout: PowerShellMs }).trim();
 		assertTrue('8 新しい窓で開く（conhost がいる）', /conhost\.exe/i.test(tree), tree);
 		// SPAWN_SERVER_TEST_HIDE=1 のとき、窓は作られても、見えず、前面を奪わない
 		// (指定が無ければ、新しい窓が見えて、前面を奪う。実測 2026-11-01)
@@ -259,7 +267,7 @@ try {
 		// サーバーだけを止める（/T を付けない。Ctrl+C に近い）。/T を付けると、
 		// CreateProcessW で起動したものはサーバーの子なので道連れになる（計画 p260930-01 第 4 章）
 		kill(server.pid!, false);
-		await waitFor(() => !alive(server!.pid!), 5000);
+		await waitFor(() => !alive(server!.pid!), FileMs);
 		server = null;
 		await sleep(500);
 		assertTrue('8 サーバーを止めても残る', alive(pid), 'pid=' + pid + ' が消えた');
@@ -269,12 +277,12 @@ try {
 } finally {
 	if (server?.pid != null) { kill(server.pid); }
 	for (const pid of spawned) { kill(pid); }
-	// 8 で起動した待ち (Start-Sleep 30) は、返った pid の木の外に残ることがある (Start-Process の周)。
-	// 作業フォルダをカレントにして 30 秒生きるので、目印でさがして止める。止めないと、後始末が EBUSY になる
+	// 8 で起動した待ち (Start-Sleep 180) は、返った pid の木の外に残ることがある (Start-Process の周)。
+	// 作業フォルダをカレントにして 180 秒生きるので、目印でさがして止める。止めないと、後始末が EBUSY になる
 	try {
 		execFileSync('powershell', ['-NoProfile', '-Command',
 			'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*' + sleeperMark + '*" -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }'],
-			{ stdio: 'ignore', timeout: 20000 });
+			{ stdio: 'ignore', timeout: PowerShellMs });
 	} catch { /* 無ければよい */ }
 	// 止めた直後は、起動した窓の持ち主がフォルダを離しきっておらず EPERM になることがある。
 	// 後始末の失敗で、集計の表示と終了コードが失われないよう、待ち直し、それでも消せなければ失敗として報告する
@@ -285,6 +293,7 @@ try {
 	}
 }
 
+if (fail > 0 && serverLog.includes('失敗 起動できません')) { console.log('  [--] 道具が起動に失敗している。PowerShell の起動が道具の上限 15 秒を超えた (PC が遅い) 見込み。応答までの時間を見る'); }
 console.log('');
 console.log(fail === 0 ? '=== ' + pass + ' 件すべて成功 ===' : '=== ' + fail + ' 件失敗（成功 ' + pass + ' 件）===');
 
