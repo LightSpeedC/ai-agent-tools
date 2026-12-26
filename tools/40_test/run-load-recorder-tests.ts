@@ -87,6 +87,8 @@ console.log('=== 負荷の記録の試験 ===');
 	]);
 	const r = spawnSync('powershell', psArgs(file), { encoding: 'utf8', timeout: 100000 });
 	const rows = rowsIn(dir);
+	const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+	check('ファイル名に、日時とホスト名が入る', names.length === 1 && /^load_\d{4}-\d\d-\d\d_\d{6}_/.test(names[0]) && names[0].includes('_' + os.hostname() + '_') && /_\d+\.jsonl$/.test(names[0]), names.join(' '));
 	const start = rows.find((x) => x.kind === 'start');
 	const samples = rows.filter((x) => x.kind === 'sample');
 	const last = samples[samples.length - 1];
@@ -180,6 +182,10 @@ console.log('=== 負荷の記録の試験 ===');
 	// これが無いと、流している試験の名前がずっと null になる
 	check('一括実行は、進み具合に自分の番号を書く', /\$data = \[ordered\]@\{[^}]*\bpid = \$PID/.test(src), '');
 	check('一括実行は、どう終わっても記録を止める (finally)', /finally\s*\{\s*Stop-LoadRecorder/.test(src), '');
+	check('一括実行の始めの行に、ホスト名を出す', /'=== 開始 '.*Get-RecordHostName/.test(src), '');
+	// 後だと、関数が無くて、一括実行が始めに止まる
+	const loaded = src.indexOf("'suite-runner.ps1')");
+	check('一括実行は、ホスト名を使う前に、部品を取り込む', loaded >= 0 && loaded < src.indexOf('Get-RecordHostName'), String(loaded));
 	check('所要時間の記録に、ホスト名を足す', /\$record = .*host = /.test(src), '');
 }
 

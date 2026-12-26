@@ -293,6 +293,9 @@ if ($IfChanged -and $env:RUN_ALL_TESTS_LOGGING -ne '1') {
 	}
 }
 
+# 1 本を走らせる Invoke-Suite ・ 失敗した回を足していく Add-FailureRecord ・ ホスト名 ・ 負荷の記録
+. (Join-Path $PSScriptRoot 'suite-runner.ps1')
+
 function Write-Progress-File([string]$current) {
 	$data = [ordered]@{
 		# 負荷の記録が、別の回の進み具合を読まないように、流しているプロセスの番号を書く
@@ -306,16 +309,13 @@ function Write-Progress-File([string]$current) {
 	try { [System.IO.File]::WriteAllText($ProgressFile, ($data | ConvertTo-Json), $Utf8NoBom) } catch { }
 }
 
-Write-Host ('=== 開始 ' + $Started.ToString('MM/dd HH:mm') + ' ===') -ForegroundColor Cyan
+Write-Host ('=== 開始 ' + $Started.ToString('MM/dd HH:mm') + ' (' + (Get-RecordHostName) + ') ===') -ForegroundColor Cyan
 if ($ExpectedSec -gt 0) {
 	$minutes = [math]::Ceiling($ExpectedSec / 60)
 	Write-Host ('  見込み: 約 ' + $minutes + ' 分 → ' + $Started.AddSeconds($ExpectedSec).ToString('HH:mm') + ' ごろに終わる (前の回 ' + $Previous.finished + ' の記録から)') -ForegroundColor Cyan
 } else {
 	Write-Host '  見込み: 前の回の所要時間の記録なし (この回の分を記録する)' -ForegroundColor Cyan
 }
-
-# 1 本を走らせる Invoke-Suite と、失敗した回を足していく Add-FailureRecord
-. (Join-Path $PSScriptRoot 'suite-runner.ps1')
 
 # 試験の間の PC の負荷を、裏で記録する (i261221-01 の決定 337-A)。どう終わっても止めるため、ここから最後までを try で囲む。
 # 囲みの中は、差分を小さくするため字下げしていない

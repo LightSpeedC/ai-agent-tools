@@ -3,9 +3,9 @@
 
 	夜の全件の試験 (run-all-tests.ps1 -IfChanged) の出力は、画面に出るだけで、どこにも残らなかった。
 	落ちても、落ちた名前しか分からない。そこで、子の出力 (標準出力 ・ 標準エラー) を読み、
-	画面へ出しながら、LogDir に <子の名前>_<日時>.log として書く。
+	画面へ出しながら、LogDir に <子の名前>_<日時>_<ホスト名>.log として書く。
 
-	- ログの 2 行目に「# ホスト名: <実行した PC>」を書く (画面とファイル名には出さない)
+	- ログの 2 行目に「# ホスト名: <実行した PC>」を書く。複数の PC で流すので、ファイル名にも入れる (利用者の指示)
 	- 子の終了コードをそのまま返す。ログの末尾に「終了コード: N」を書く
 	- 標準出力と標準エラーは、届いた順に 1 行ずつ書く (標準エラーの行頭に [標準エラー] を付ける)。落ちた理由が、どの試験の最中に出たかを読める
 	- ログは UTF-8 (BOM 無し)。子の出力の文字コードは、1 行ごとに決める (下の説明)
@@ -64,7 +64,9 @@ try {
 }
 
 $base = [System.IO.Path]::GetFileNameWithoutExtension($Script)
-$logPath = Join-Path $LogDir ($base + '_' + (Get-Date).ToString('yyyy-MM-dd_HHmmss') + '.log')
+# どの PC で流れた回かを残す。名前を取れなくても、記録は続ける
+$hostName = try { [System.Net.Dns]::GetHostName() } catch { [Environment]::MachineName }
+$logPath = Join-Path $LogDir ($base + '_' + (Get-Date).ToString('yyyy-MM-dd_HHmmss') + '_' + $hostName + '.log')
 
 $script:LogOk = $true
 function Append([string]$line) {
@@ -121,8 +123,6 @@ $onStdout = { param($line) Append $line; Emit $line }
 $onStderr = { param($line) if ($line -ne '') { Append ('[標準エラー] ' + $line); Emit $line } }
 
 Append ('# 開始 ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + ' ' + $base + ' ' + $ArgumentLine)
-# どの PC で流れた回かを残す。名前を取れなくても、記録は続ける
-$hostName = try { [System.Net.Dns]::GetHostName() } catch { [Environment]::MachineName }
 Append ('# ホスト名: ' + $hostName)
 $p = [System.Diagnostics.Process]::Start($psi)
 $global:RunWithLogStarted = $true

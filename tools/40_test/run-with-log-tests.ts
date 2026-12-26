@@ -84,12 +84,13 @@ try {
 	check('画面にも、子の日本語の行を出す', r.out.includes('日本語の行 ・ ①'), r.out);
 
 	const logs = fs.readdirSync(logDir).filter((n) => n.startsWith('failing-child_') && n.endsWith('.log'));
-	check('ログのファイルが 1 本できる (名前は 子の名前_日時.log)', logs.length === 1, JSON.stringify(logs));
+	check('ログのファイルが 1 本できる (名前は 子の名前_日時_ホスト名.log)', logs.length === 1, JSON.stringify(logs));
 	const logText = logs.length === 1 ? fs.readFileSync(path.join(logDir, logs[0]), 'utf8') : '';
 	// PC を移すと、どの PC で流れた回かが後から分からなくなる。1 行目の 開始 と並べて残す
 	const hostLine = /^# ホスト名: (.+)$/m.exec(logText.replace(/\r\n/g, '\n'));
 	check('ログに、実行した PC のホスト名が残る', hostLine !== null && hostLine[1].toLowerCase() === os.hostname().toLowerCase(), 'ホスト名の行=' + (hostLine === null ? '無し' : '有り (値が違う)'));
-	check('ログのファイル名には、ホスト名を入れない', logs.length === 1 && !logs[0].toLowerCase().includes(os.hostname().toLowerCase()), 'ファイル名にホスト名がある');
+	// 複数の PC で流すので、ログを集めて並べたときに、開かなくても分かるようにする (利用者の指示)
+	check('ログのファイル名の末尾に、ホスト名が入る', logs.length === 1 && /^failing-child_\d{4}-\d\d-\d\d_\d{6}_/.test(logs[0]) && logs[0].toLowerCase().endsWith('_' + os.hostname().toLowerCase() + '.log'), JSON.stringify(logs));
 	check('ログに、子の日本語の行が、化けずに入る', logText.includes('日本語の行 ・ ①'), logText);
 	check('ログに、UTF-8 で直接書かれた行も、化けずに入る (1 本の流れに 2 つの文字コードが混ざる)', logText.includes('UTF-8 の行 ・ ②'), logText);
 	check('画面にも、UTF-8 で直接書かれた行を出す', r.out.includes('UTF-8 の行 ・ ②'), r.out);

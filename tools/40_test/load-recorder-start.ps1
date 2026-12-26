@@ -28,8 +28,8 @@ function Start-LoadRecorder([string]$LogDir, [string]$ProgressFile, [int]$Interv
 				Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
 			}
 		} catch { }
-		# 同時に 2 つ流れても分かれるよう、番号も付ける
-		$file = Join-Path $LogDir ('load_' + (Get-Date).ToString('yyyy-MM-dd_HHmmss') + '_' + $PID + '.jsonl')
+		# load_<日時>_<ホスト名>_<番号>.jsonl。複数の PC で流すのでホスト名を、同時に 2 つ流れても分かれるよう番号を付ける
+		$file = Join-Path $LogDir ('load_' + (Get-Date).ToString('yyyy-MM-dd_HHmmss') + '_' + (Get-RecordHostName) + '_' + $PID + '.jsonl')
 		$recorder = Join-Path $PSScriptRoot 'load-recorder.ps1'
 		$argLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $recorder + '" -OutFile "' + $file + '" -ProgressFile "' + $ProgressFile + '" -ParentId ' + $ParentId + ' -IntervalSec ' + $IntervalSec
 		$p = Start-Process -FilePath 'powershell' -ArgumentList $argLine -WindowStyle Hidden -PassThru -ErrorAction Stop
