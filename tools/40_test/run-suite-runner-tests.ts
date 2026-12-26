@@ -10,6 +10,7 @@
 */
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { removeDirRetry } from './remove-dir-retry.ts';
@@ -78,6 +79,7 @@ console.log('=== 一括実行の部品の試験 ===');
 	const rows = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l) as { finished: string; commit: string; failed: string[] }) : [];
 	check('失敗した回を、上書きせずに足す', rows.length === 2, JSON.stringify({ r, rows }));
 	check('失敗の名前と commit が残る', rows[0]?.commit === 'aaa' && rows[0]?.failed?.[0] === 'x' && rows[1]?.failed?.length === 2, JSON.stringify(rows));
+	check('どの PC の回かが分かるよう、ホスト名が残る', rows.length > 0 && rows.every((x) => (x as { host?: string }).host === os.hostname()), JSON.stringify(rows));
 	check('失敗が無い回は足さない', rows.length > 0 && !rows.some((x) => x.commit === 'ccc'), JSON.stringify(rows));
 }
 

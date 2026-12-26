@@ -122,6 +122,8 @@ $Suites = @(
 	@{ Name = '試験の時間の上限'; Script = 'run-timeout-tests.ts' },
 	# 一括実行の部品: 起動に失敗しても残りを続ける ・ 失敗した回を足していく (決定 324-A ・ 329-A)
 	@{ Name = '一括実行の部品'; Script = 'run-suite-runner-tests.ts' },
+	# 試験の間の PC の負荷の記録: 値 ・ ホスト名 ・ 終了コードを変えない ・ 記録のプロセスが残らない (i261221-01 の決定 337-A)
+	@{ Name = '負荷の記録'; Script = 'run-load-recorder-tests.ts'; TimeoutSec = 300 },
 	@{ Name = 'convert-encoding'; Script = 'run-convert-encoding-tests.ps1'; NodeTarget = 'runners\convert-encoding-node.cmd' },
 	@{ Name = 'text'; Script = 'run-text-tests.ps1'; NodeTarget = 'runners\text-node.cmd' },
 	@{ Name = 'text replace'; Script = 'run-text-replace-tests.ts' },
@@ -242,7 +244,8 @@ function Quote([string]$s) {
 	_run-all-times.json: 前の回の 1 本ごとの時間と全体の時間。終わるたびに書き直す。始めに読んで、終わりの見込みを出す
 	_run-all-progress.json: いまの回の進み具合 (開始 ・ 見込み ・ 終わった本数 ・ いま流している試験)。背面で流すときの報告に使う
 	_run-all-failures.jsonl: 失敗した回だけを、1 行 1 件で足していく (終わりの日時 ・ commit ・ 失敗の名前)
-	どれも先頭 _ で Git の管理外
+	_load-logs/: 試験の間の PC の負荷を、15 秒ごとに 1 行ずつ残す (load-recorder.ps1。30 日分)。遅くなった回の原因を調べるため
+	どれも先頭 _ で Git の管理外。どの PC の回かを分けられるよう、ホスト名も残す
 #>
 $TimesFile = Join-Path $PSScriptRoot '_run-all-times.json'
 $FailuresFile = Join-Path $PSScriptRoot '_run-all-failures.jsonl'
@@ -292,6 +295,8 @@ if ($IfChanged -and $env:RUN_ALL_TESTS_LOGGING -ne '1') {
 
 function Write-Progress-File([string]$current) {
 	$data = [ordered]@{
+		# 負荷の記録が、別の回の進み具合を読まないように、流しているプロセスの番号を書く
+		pid = $PID
 		started = $Started.ToString('yyyy-MM-dd HH:mm:ss')
 		expectedSec = $ExpectedSec
 		elapsedSec = [math]::Round($RunWatch.Elapsed.TotalSeconds, 1)
@@ -311,6 +316,11 @@ if ($ExpectedSec -gt 0) {
 
 # 1 本を走らせる Invoke-Suite と、失敗した回を足していく Add-FailureRecord
 . (Join-Path $PSScriptRoot 'suite-runner.ps1')
+
+# 試験の間の PC の負荷を、裏で記録する (i261221-01 の決定 337-A)。どう終わっても止めるため、ここから最後までを try で囲む。
+# 囲みの中は、差分を小さくするため字下げしていない
+$LoadRecorder = Start-LoadRecorder -LogDir (Join-Path $PSScriptRoot '_load-logs') -ProgressFile $ProgressFile
+try {
 
 foreach ($suite in $Suites) {
 	$path = Join-Path $PSScriptRoot $suite.Script
@@ -390,6 +400,7 @@ if ($Online) {
 # 編集の道具によっては BOM や改行が落ちるため、テストと同じ場所で検査する
 Write-Host ''
 Write-Host '=== 文字コードと改行の検査 ===' -ForegroundColor Cyan
+Write-Progress-File '文字コードと改行の検査'
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # 移植版を呼ぶ。C# 版は突き合わせ用で、ビルドしていない環境もある
 & (Join-Path $Root 'bin\convert-encoding.cmd') $Root --check
@@ -400,7 +411,7 @@ Write-Host '=== すべてのテスト ===' -ForegroundColor Cyan
 
 # 所要時間を記録する (次の回の見込みに使う)。書けなくても、試験の結果は変えない
 $totalSec = [math]::Round($RunWatch.Elapsed.TotalSeconds, 1)
-$record = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); commit = $HeadCommit; ok = ($failed.Count -eq 0); failed = @($failed); totalSec = $totalSec; online = [bool]$Online; suites = $Times }
+$record = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); host = (Get-RecordHostName); commit = $HeadCommit; ok = ($failed.Count -eq 0); failed = @($failed); totalSec = $totalSec; online = [bool]$Online; suites = $Times }
 try {
 	[System.IO.File]::WriteAllText($TimesFile, ($record | ConvertTo-Json), $Utf8NoBom)
 	Remove-Item -LiteralPath $ProgressFile -ErrorAction SilentlyContinue
@@ -421,3 +432,5 @@ if ($failed.Count -eq 0) {
 	Write-Host ('  失敗: ' + ($failed -join ' / ')) -ForegroundColor Red
 	exit 1
 }
+
+} finally { Stop-LoadRecorder $LoadRecorder }
