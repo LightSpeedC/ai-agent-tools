@@ -303,12 +303,18 @@ async function rebaseInProgress(c: Context): Promise<boolean> {
 	return fs.existsSync(path.join(c.gitDir, 'rebase-merge')) || fs.existsSync(path.join(c.gitDir, 'rebase-apply'));
 }
 
-/** ぶつかったら、ファイル名を控えて rebase を取り消し、止める。手元の commit は戻る */
+/** ぶつかったら、ファイル名を控えて rebase を取り消し、止める。取り消せたら、手元の commit は戻る */
 async function conflictOut(c: Context): Promise<Fail> {
 	const r = await git(c.top, ['diff', '--name-only', '--diff-filter=U'], c.deadline);
 	const files = r.out.split('\n').map((s) => s.trim()).filter((s) => s.length > 0);
-	await git(c.top, ['rebase', '--abort'], c.deadline);
-	return new Fail(ExitConflict, '取り込みでぶつかりました: ' + (files.length > 0 ? files.join(' ・ ') : '(ファイル名は取れませんでした)') + ' (手元の commit と変更は残してあります)');
+	const abort = await git(c.top, ['rebase', '--abort'], c.deadline);
+	// 途中のまま残ると、次の回は「ブランチの先頭を指していません」で止まり続ける。黙って終わらない。
+	// 終わりぎわに打ち切ったときは、取り消せていても失敗に見えるので、途中の状態が残っているかで決める
+	const left = await rebaseInProgress(c);
+	const tail = left
+		? '。rebase を取り消せませんでした' + (abort.timedOut != null ? ' (時間切れ)' : '') + '。途中の状態が残っています。git rebase --abort を手で流してください'
+		: ' (手元の commit と変更は残してあります)';
+	return new Fail(ExitConflict, '取り込みでぶつかりました: ' + (files.length > 0 ? files.join(' ・ ') : '(ファイル名は取れませんでした)') + tail);
 }
 
 /** 取り込む。浅い clone で失敗したら、unshallow して、この回の中で 1 回だけやり直す */
@@ -320,6 +326,7 @@ async function pull(c: Context): Promise<void> {
 	if (await rebaseInProgress(c)) { throw await conflictOut(c); }
 
 	const shallow = await git(c.top, ['rev-parse', '--is-shallow-repository'], c.deadline);
+	if (shallow.timedOut != null) { throw timeoutFail('rev-parse', shallow.timedOut); }
 	if (shallow.out !== 'true') { throw pullFailure; }
 	await must(c.top, ['fetch', '--unshallow'], c.deadline, pullFailure);
 	r = await git(c.top, ['pull', '--rebase'], c.deadline);
@@ -327,6 +334,18 @@ async function pull(c: Context): Promise<void> {
 	if (r.code === 0) { return; }
 	if (await rebaseInProgress(c)) { throw await conflictOut(c); }
 	throw pullFailure;
+}
+
+/** 上流の控え (refs/remotes/…) の commit。無ければ 'missing'、時間切れなどで分からなければ 'unknown' */
+async function tracked(c: Context, upstream: string): Promise<string> {
+	const r = await git(c.top, ['rev-parse', '--verify', '--quiet', upstream], c.deadline);
+	if (r.timedOut == null && r.code === 0 && r.out !== '') { return r.out; }
+	return r.timedOut == null && r.code === 1 ? 'missing' : 'unknown';
+}
+
+/** commit の数を数える。時間切れ ・ 失敗 ・ 数字でない出力は、0 件とみなさず null */
+function countOf(r: GitResult): number | null {
+	return r.timedOut == null && r.code === 0 && /^\d+$/.test(r.out) ? Number(r.out) : null;
 }
 
 /** 一続きの本体。ロックを持った状態で呼ぶ。成功したときの文を返す */
@@ -350,17 +369,26 @@ async function sync(c: Context): Promise<string> {
 	const status = await must(c.top, ['status', '--porcelain', '--untracked-files=no'], c.deadline, new Fail(ExitFailed, 'git status に失敗しました'));
 	const dirty = status.out.length > 0;
 	const upstream = c.remote + '/' + c.merge.replace(/^refs\/heads\//, '');
-	const before = (await git(c.top, ['rev-parse', upstream], c.deadline)).out;
+	const before = await tracked(c, upstream);
 	if (!dirty) { await pull(c); }
-	const after = (await git(c.top, ['rev-parse', upstream], c.deadline)).out;
-	let pulled = 0;
-	if (before !== '' && after !== '' && before !== after) {
-		const n = await git(c.top, ['rev-list', '--count', before + '..' + after], c.deadline);
-		pulled = Number(n.out) || 0;
+	const after = await tracked(c, upstream);
+	// 取り込んだ件数は、表示にしか使わない。分からなくても (null)、送るのは止めない
+	let pulled: number | null = 0;
+	if (!dirty && (before === 'unknown' || after === 'unknown')) { pulled = null; }
+	else if (!dirty && before !== 'missing' && after !== 'missing' && before !== after) {
+		pulled = countOf(await git(c.top, ['rev-list', '--count', before + '..' + after], c.deadline));
 	}
 
 	// 送る。拒否されても、やり直さない
-	const ahead = Number((await git(c.top, ['rev-list', '--count', upstream + '..HEAD'], c.deadline)).out) || 0;
+	// 送るものの数が分からないときは、0 件とみなさない (送っていないのに「同期しました」と出る。i261227-02)
+	let ahead: number | null = 0;
+	// 控えが無いとき ('missing') は、数えずに送らないまま。動きは i261227-02 の 360 で決める
+	if (after !== 'missing') {
+		const r = await git(c.top, ['rev-list', '--count', upstream + '..HEAD'], c.deadline);
+		if (r.timedOut != null) { throw timeoutFail('rev-list', r.timedOut); }
+		ahead = countOf(r);
+		if (ahead == null) { throw new Fail(ExitFailed, '送るものを数えられませんでした (commit は手元に残してあります)'); }
+	}
 	if (ahead > 0) {
 		const r = await git(c.top, ['push', c.remote, 'HEAD:' + c.merge], c.deadline);
 		if (r.timedOut != null) { throw timeoutFail('push', r.timedOut); }
@@ -372,7 +400,8 @@ async function sync(c: Context): Promise<string> {
 
 	const parts: string[] = [];
 	if (committed > 0) { parts.push('commit ' + committed); }
-	if (pulled > 0) { parts.push('取り込み ' + pulled); }
+	if (pulled == null) { parts.push('取り込みの件数は数えられませんでした'); }
+	else if (pulled > 0) { parts.push('取り込み ' + pulled); }
 	if (ahead > 0) { parts.push('push 済'); }
 	let text = parts.length > 0 ? parts.join(' ・ ') : '変更なし';
 	if (dirty) { text += '。書きかけが残っているため、取り込みは行いませんでした'; }
