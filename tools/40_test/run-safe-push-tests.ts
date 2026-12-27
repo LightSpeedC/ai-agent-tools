@@ -608,7 +608,7 @@ if (want(25)) {
 	const s = shim(e, 'fail', '^rebase --abort$');
 	const r = run([e.a, '--all'], s.env);
 	check('終了コード 3 で、取り消せなかったことを書く', r.code === 3 && r.err.includes('README.txt') && r.err.includes('取り消せませんでした') && s.hits() === 1, s.hits() + ' ' + JSON.stringify(r));
-	check('rebase は途中のまま。「残してあります」とは言わず、次の手を書く', fs.existsSync(path.join(e.a, '.git', 'rebase-merge')) && !r.err.includes('残してあります') && r.err.includes('git rebase --abort'), r.err);
+	check('rebase は途中のまま。「残してあります」とは言わず、次の手を書く', fs.existsSync(path.join(e.a, '.git', 'rebase-merge')) && !r.err.includes('残してあります') && /リポジトリの外へ控えて.*git rebase --abort/.test(r.err), r.err);
 }
 
 console.log('\n[26 浅い clone かを調べるのが時間切れ]');

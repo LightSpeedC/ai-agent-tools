@@ -312,7 +312,7 @@ async function conflictOut(c: Context): Promise<Fail> {
 	// 終わりぎわに打ち切ったときは、取り消せていても失敗に見えるので、途中の状態が残っているかで決める
 	const left = await rebaseInProgress(c);
 	const tail = left
-		? '。rebase を取り消せませんでした' + (abort.timedOut != null ? ' (時間切れ)' : '') + '。途中の状態が残っています。git rebase --abort を手で流してください'
+		? '。rebase を取り消せませんでした' + (abort.timedOut != null ? ' (時間切れ)' : '') + '。途中の状態が残っています。この後に書いたファイルは、先にリポジトリの外へ控えてください (取り消すと消えます)。控えてから git rebase --abort を手で流してください'
 		: ' (手元の commit と変更は残してあります)';
 	return new Fail(ExitConflict, '取り込みでぶつかりました: ' + (files.length > 0 ? files.join(' ・ ') : '(ファイル名は取れませんでした)') + tail);
 }
