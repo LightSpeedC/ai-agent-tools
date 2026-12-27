@@ -2,7 +2,7 @@
 	表・リスト・目次を Markdown にする。
 */
 
-import { getAttr, getBlock, getClassList, getOpenTag, hasClass } from './htmlutil.ts';
+import { findTagsWithClass, getAttr, getBlock, getClassList, getOpenTag, hasClass } from './htmlutil.ts';
 import type { InlineConverter } from './inline.ts';
 
 interface Cell {
@@ -262,7 +262,7 @@ export class ListTableConverter {
 			const ttlRaw = extractSpanRaw(liInner, 'ttl');
 			let href = '';
 			for (const aTag of liInner.matchAll(/<a\b([^>]*)>[\s\S]*?<\/a>/g)) {
-				if (/class\s*=\s*"[^"]*\bttl\b[^"]*"/.test(aTag[0])) {
+				if (findTagsWithClass(aTag[0], ['ttl']).length > 0) {
 					href = getAttr('<a' + aTag[1] + '>', 'href');
 					break;
 				}

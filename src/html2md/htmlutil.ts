@@ -54,6 +54,22 @@ export function hasClass(classes: string[], name: string): boolean {
 	return false;
 }
 
+/** クラスを持つ開きタグの場所と、小文字にしたタグ名 */
+export interface ClassedTag { pos: number; tag: string; }
+
+/**
+ * html の中から、names のどれかのクラスを持つ開きタグを探す。名前は完全一致で見る。
+ * 正規表現の \b で探すと、ハイフンも語の境目になり、titlebar-inner が titlebar に当たる (i261224-02)
+ */
+export function findTagsWithClass(html: string, names: string[]): ClassedTag[] {
+	const found: ClassedTag[] = [];
+	for (const m of html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*>/gi)) {
+		const classes = getClassList(m[0]);
+		if (names.some((n) => hasClass(classes, n))) { found.push({ pos: m.index ?? 0, tag: m[1].toLowerCase() }); }
+	}
+	return found;
+}
+
 /** 開きタグから属性値を取り出す。見つからなければ空文字 */
 export function getAttr(openTag: string, name: string): string {
 	if (openTag == null || openTag.length === 0) { return ''; }
@@ -171,9 +187,11 @@ export interface Block {
 	inner: string;
 }
 
-/** 閉じタグを持たないタグ。ブロックとして走査するものだけを挙げる */
+/** 閉じタグを持たないタグ (HTML の仕様の void elements)。md-skip はどの要素にも付くので、全部を挙げる (i261224-02) */
+const VoidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
 function isVoidTag(tag: string): boolean {
-	return tag === 'hr';
+	return VoidTags.has(tag);
 }
 
 /**

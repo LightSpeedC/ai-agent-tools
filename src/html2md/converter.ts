@@ -8,7 +8,7 @@ import * as Emphasis from './emphasis.ts';
 import {
 	buildCssVars, decodeEntities, extractBody, findChapterClass,
 	getAttr, getBlock, getClassList, getMarkdownHeadingAnchor, getOpenTag,
-	getPlainText, hasClass, isMdSkipPage, stripNonContent,
+	findTagsWithClass, getPlainText, hasClass, isMdSkipPage, stripNonContent,
 } from './htmlutil.ts';
 import type { Block } from './htmlutil.ts';
 import { InlineConverter, restoreLinkDest } from './inline.ts';
@@ -69,7 +69,7 @@ export class Converter {
 		html = stripNonContent(html);
 		const body = extractBody(html);
 
-		const hasMinibar = /<div\b[^>]*class="[^"]*\bminibar\b/.test(body);
+		const hasMinibar = findTagsWithClass(body, ['minibar']).some((t) => t.tag === 'div');
 		const dir = path.dirname(htmlPath);
 		const baseName = path.basename(htmlPath, path.extname(htmlPath));
 		this.inline.setLinkBase(dir, this.convertedPages, this.crossFileAnchors);
@@ -539,10 +539,9 @@ function buildAnchorMap(body: string): Map<string, string> {
 	// 241-A: 章番号は本文と同じく h1 ごとに数える (タイトルバーと md-skip の中の h1 は数えない)。
 	// section の id は、その中の最初の h1 の番号で引く
 	const skips: [number, number][] = [];
-	for (const m of body.matchAll(/<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\b(?:titlebar|md-skip)\b[^"]*"[^>]*>/gi)) {
-		const start = m.index ?? 0;
-		const block = getBlock(body, start, m[1].toLowerCase());
-		skips.push([start, start + block.outer.length]);
+	for (const t of findTagsWithClass(body, ['titlebar', 'md-skip'])) {
+		const block = getBlock(body, t.pos, t.tag);
+		skips.push([t.pos, t.pos + block.outer.length]);
 	}
 	const skipped = (pos: number): boolean => skips.some(([s, e]) => pos >= s && pos < e);
 	const h1s: { pos: number; inner: string; no: number }[] = [];
