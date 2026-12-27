@@ -18,6 +18,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const work = path.join(root, 'tmp', 'issue-tests');
 const main = path.join(root, 'src', 'issue', 'main.ts');
+/** 番号の予約の置き場。本物 (ホームの下) に書かないよう、毎回空にして使う (i261227-01) */
+const numbers = path.join(work, '_numbers');
+fs.rmSync(numbers, { recursive: true, force: true });
 
 let pass = 0;
 let fail = 0;
@@ -81,7 +84,7 @@ function std(name: string, files: Record<string, string> = {}): string {
 type Result = { code: number; out: string; err: string };
 
 function run(args: string[], cwd: string): Result {
-	const r = spawnSync(process.execPath, [main, ...args], { cwd, encoding: 'utf8', timeout: 60000 });
+	const r = spawnSync(process.execPath, [main, ...args], { cwd, env: { ...process.env, AI_AGENT_TOOLS_NUMBERS_DIR: numbers }, encoding: 'utf8', timeout: 60000 });
 	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 
@@ -637,7 +640,14 @@ console.log('--- 呼び方 ・ 出力');
 		check(`ファイルを --root に渡した issue ${sub[0]} は、終了コード 5 で、ファイルを変えない`, rf.code === 5 && rf.err.includes('フォルダではない') && fs.readFileSync(asFile, 'utf8') === 'keep', `code=${rf.code} err=${rf.err}`);
 	}
 	const emptyNew = mkProject('empty-root-new', {});
+	// i261227-01: 番号の予約が、ユーザの本物の置き場 (~/.ai-agent-tools/numbers) に書かれていた。名前だけを前後で比べる (ほかの道具が増やした分は数えない)
+	const homeReserved = (): string => {
+		try { return fs.readdirSync(path.join(os.homedir(), '.ai-agent-tools', 'numbers')).filter((n) => n.endsWith('_empty-root-new')).sort().join(','); } catch { return ''; }
+	};
+	const homeBefore = homeReserved();
 	check('存在する空のフォルダを --root に渡した issue new は、置き場と課題を作る (今ある動き)', run(['new', '--title', 'x', '--group', 'g', '--root', emptyNew], work).code === 0 && fs.existsSync(path.join(emptyNew, 'notes', '40_issues', 'items', 'project-uuid.txt')));
+	check('issue new の番号の予約は、試験用の置き場に入る', fs.existsSync(numbers) && fs.readdirSync(numbers).some((n) => n.endsWith('_empty-root-new')));
+	check('issue new の番号の予約を、ユーザの本物の置き場に書かない', homeReserved() === homeBefore);
 	const empty = mkProject('empty-root', {});
 	check('存在する空のフォルダを --root に渡した issue init は、置き場を作る (今ある動き)', run(['init', '--root', empty], work).code === 0 && fs.existsSync(path.join(empty, 'notes', '40_issues', 'items', 'project-uuid.txt')));
 }
