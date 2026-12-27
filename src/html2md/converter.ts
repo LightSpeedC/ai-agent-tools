@@ -34,8 +34,16 @@ const CalloutKinds: Record<string, string> = {
  *
  * dt・dd・summary を個別に挙げているのは、親（dl・details）だけを挙げると
  * 中身がまとめて 1 段落になり、項目の境目が消えるため。
+ *
+ * 後ろの半分は、ここに無いタグ (hgroup ・ header-bar 等) に titlebar が付いたもの。タイトルバーは、
+ * タグの種類を問わず認める (i261224-02 の決定 351-A)。文中で使うタグだけは、段落が割れるので除く。
+ * 対応表を作る buildAnchorMap も、同じ範囲を帯とみなす。
+ * タグ名の終わりは \b で見ない。ハイフンの前でも成り立ち、header-bar を header と読んで、後ろを全部飲み込む。
  */
-const BlockTags = /<(section|figure|footer|blockquote|div|nav|table|main|article|aside|header|address|details|summary|dl|dt|dd|hr|h1|h2|h3|h4|h5|h6|p|ul|ol|pre|svg|a)\b/;
+const InlineTags = ['span', 'strong', 'em', 'b', 'i', 'u', 's', 'small', 'mark', 'code', 'kbd', 'samp', 'var', 'sub', 'sup', 'abbr', 'cite', 'q', 'time', 'del', 'ins', 'label', 'button', 'img', 'br'];
+const BlockTags = new RegExp(
+	'<(?:(section|figure|footer|blockquote|div|nav|table|main|article|aside|header|address|details|summary|dl|dt|dd|hr|h1|h2|h3|h4|h5|h6|p|ul|ol|pre|svg|a)(?![\\w:-])'
+	+ '|(?!(?:' + InlineTags.join('|') + ')(?![\\w:-]))([a-z][a-z0-9-]*)(?![\\w:-])(?=[^>]*\\sclass="(?:[^"]*[ \\t\\r\\n])?titlebar(?:[ \\t\\r\\n][^"]*)?"))');
 
 export class Converter {
 	private readonly inline = new InlineConverter();
@@ -243,7 +251,7 @@ export class Converter {
 				m = BlockTags.exec(html.substring(searchFrom));
 				if (m == null) { break; }
 				const candStart = searchFrom + m.index;
-				const candTag = m[1].toLowerCase();
+				const candTag = (m[1] ?? m[2]).toLowerCase();
 				const candBlock = getBlock(html, candStart, candTag);
 				if (candTag === 'a') {
 					const before = html.substring(i, candStart);
@@ -269,6 +277,11 @@ export class Converter {
 			const classes = getClassList(openTag);
 
 			if (hasClass(classes, 'md-skip')) { continue; }
+
+			// タイトルバーは、付いたタグの種類を問わない (h1 自身でもよい)。入れ子を抜けたときに
+			// 外側の帯の中であることを忘れないよう、前の値へ戻す (i261224-02 の決定 351-A)
+			const prevInTitlebar = ctx.inTitlebar;
+			if (hasClass(classes, 'titlebar')) { ctx.inTitlebar = true; }
 
 			switch (tag) {
 				case 'section': {
@@ -424,7 +437,13 @@ export class Converter {
 					if (text.length > 0) { outBlocks.push(text); }
 					break;
 				}
+
+				// BlockTags に名前の無いタグは、titlebar が付いたときだけここへ来る
+				default:
+					outBlocks.push(...this.convertBlocks(block.inner, ctx));
+					break;
 			}
+			ctx.inTitlebar = prevInTitlebar;
 		}
 
 		return outBlocks.filter(b => b != null && b.length > 0);
@@ -449,10 +468,9 @@ export class Converter {
 			return;
 		}
 
+		// 帯の中であることは convertBlocks が覚える。minibar ・ toc ・ date と並んだときは、帯を先に見る
 		if (hasClass(classes, 'titlebar')) {
-			ctx.inTitlebar = true;
 			outBlocks.push(...this.convertBlocks(block.inner, ctx));
-			ctx.inTitlebar = false;
 			return;
 		}
 
@@ -539,14 +557,15 @@ function buildAnchorMap(body: string): Map<string, string> {
 	// 241-A: 章番号は本文と同じく h1 ごとに数える (タイトルバーと md-skip の中の h1 は数えない)。
 	// section の id は、その中の最初の h1 の番号で引く
 	const skips: [number, number][] = [];
-	for (const t of findTagsWithClass(body, ['titlebar', 'md-skip'])) {
+	const titlebars = findTagsWithClass(body, ['titlebar']).filter((t) => !InlineTags.includes(t.tag));
+	for (const t of [...titlebars, ...findTagsWithClass(body, ['md-skip'])]) {
 		const block = getBlock(body, t.pos, t.tag);
 		skips.push([t.pos, t.pos + block.outer.length]);
 	}
 	const skipped = (pos: number): boolean => skips.some(([s, e]) => pos >= s && pos < e);
 	const h1s: { pos: number; inner: string; no: number }[] = [];
 	let no = 0;
-	for (const m of body.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)) {
+	for (const m of body.matchAll(/<h1(?![\w:-])[^>]*>([\s\S]*?)<\/h1>/g)) {
 		const pos = m.index ?? 0;
 		if (skipped(pos)) { continue; }
 		no++;
@@ -554,7 +573,7 @@ function buildAnchorMap(body: string): Map<string, string> {
 	}
 	let i = 0;
 	for (;;) {
-		const m = /<section\b/.exec(body.substring(i));
+		const m = /<section(?![\w:-])/.exec(body.substring(i));
 		if (m == null) { break; }
 		const start = i + m.index;
 		const block = getBlock(body, start, 'section');
@@ -587,7 +606,7 @@ function buildAnchorMap(body: string): Map<string, string> {
 function collectFlatDetailsAnchors(html: string, map: Map<string, string>, ancestorId: string | null): void {
 	let i = 0;
 	for (;;) {
-		const m = /<(section|li|details|div|ul|ol)\b/i.exec(html.substring(i));
+		const m = /<(section|li|details|div|ul|ol)(?![\w:-])/i.exec(html.substring(i));
 		if (m == null) { break; }
 		const tag = m[1].toLowerCase();
 		const start = i + m.index;

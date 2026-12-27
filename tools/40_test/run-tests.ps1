@@ -158,6 +158,13 @@ $Expect = @{
 		# 本物の minibar (ほかのクラスと並ぶ) では、これまでどおり見出しが 1 段深くなる
 		"`n#### REALMINISEC 節"
 	)
+	'titlebar-any-tag' = @(
+		# titlebar は、付いたタグの種類を問わず題の帯として扱う (i261224-02 の決定 351-A)。
+		# header ・ h1 自身 ・ section ・ hgroup ・ 帯の入れ子。題が章に数えられると、目次と他ページからのリンクが全部切れる
+		'# HEADERTITLE 題', '# H1TITLE 題', '# SECTIONTITLE 題', '# HGROUPTITLE 題', '# NESTEDTITLE 題',
+		'(#1-一つ目)', '(#2-二つ目)',
+		'(docs/h1.md#1-h1ch-章)'
+	)
 	'anchor-link' = @(
 		# 見出しにリンクがあると、GitHub はリンクの表示文字だけからアンカーを作る。
 		# リンク先の URL が混ざってはいけない (i260908-04 の変換 1)。期待値は github-slugger の規則で手計算
