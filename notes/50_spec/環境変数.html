@@ -136,7 +136,7 @@
 	<div class="inner">
 		<h1>環境変数の仕様 (ai-agent-tools)</h1>
 		<p class="lead">このプロジェクトの道具が、読む ・ 設定する ・ 消す環境変数の一覧。試験用は後半の章に分けてある。</p>
-		<p class="date">📅 作成: 2026-11-01 / 更新: 2026-11-10</p>
+		<p class="date">📅 作成: 2026-11-01 / 更新: 2026-12-27</p>
 	</div>
 </div>
 
@@ -217,6 +217,7 @@
 			<tr><td class="nowrap"><code>HISTORY2HTML_TEST_VIEWER_DIR</code></td><td><code>tests/history2html-viewer/viewer.spec.ts</code></td><td>書き出したビューアのフォルダ</td><td>空 (試験が「渡っていない」で失敗する)</td><td>試験の側だけ</td></tr>
 			<tr><td class="nowrap"><code>TRANSCRIBE_TEST_VENDOR</code></td><td><code>src/transcribe</code></td><td>whisper の置き場。試験が本物の <code>_vendor</code> を触らないため</td><td><code>_vendor/whisper</code></td><td>本番の道具が読む</td></tr>
 			<tr><td class="nowrap"><code>CONVERT_AUDIO_TEST_VENDOR</code></td><td><code>src/convert-audio</code></td><td>ffmpeg の置き場。同上</td><td><code>_vendor/ffmpeg</code></td><td>本番の道具が読む</td></tr>
+			<tr><td class="nowrap"><code>RUN_ALL_TESTS_TIME_FACTOR</code></td><td><code>tools/40_test/run-safe-push-tests.ts</code></td><td>試験の中の待ち ・ 眠り ・ 判定の時間に掛ける倍率 (1〜4)。<code>run-all-tests.ps1</code> が、始めに測った起動の時間から決めて、試験 1 本ごとに渡す</td><td>1 (延ばさない)</td><td>試験の側だけ</td></tr>
 			<tr><td class="nowrap"><code>SAFE_PUSH_TEST_HOSTNAME</code></td><td><code>src/safe-push</code></td><td>ロックに書くホスト名。別のホストのロックを試す</td><td><code>os.hostname()</code></td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_TODAY</code></td><td><code>src/issue</code></td><td>今日の日付 (<code>yyyy-mm-dd</code>)。<code>issue new</code> の id の日付と <code>created</code>、<code>issue render</code> のタイトルバーの日付に使う。試験が固定する</td><td>JST の今日</td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_OPEN_LOG</code></td><td><code>src/issue</code></td><td><code>issue view</code> が開くファイルのパスを、アプリを開く代わりに追記するファイル。試験が、窓を開かずに確かめるために使う</td><td>空 (既定のアプリで開く)</td><td>本番の道具が読む</td></tr>

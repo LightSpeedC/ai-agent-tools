@@ -10,6 +10,10 @@
 
 	時間のかかる動き（git の時間切れ ・ 全体の上限 ・ 同時に 2 本）は、
 	push の前に動く pre-push フックで遅らせて作る。待ちの長さはテストだけが環境変数で縮める。
+
+	遅い PC では、全件の試験 (run-all-tests.ps1) が RUN_ALL_TESTS_TIME_FACTOR で倍率 (1〜4) を渡す (i261226-01 の決定 341-A)。
+	待ち ・ フックの眠り ・ 判定を、同じ倍率で延ばす。判定だけを延ばすと、フックを待つ不具合を見逃す。
+	眠っているフックは、git を止めても残る。後始末は、眠りが終わるまで再試行する。
 */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,6 +21,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { removeDirRetry } from './remove-dir-retry.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -36,6 +41,15 @@ function fwd(p: string): string {
 
 // ---- 道具 ----
 
+const given = Number(process.env.RUN_ALL_TESTS_TIME_FACTOR);
+const Factor = given >= 1 && given <= 4 ? given : 1;
+/** 遅い PC では延ばす時間 (ミリ秒) */
+const scaled = (ms: number): number => Math.ceil(ms * Factor);
+/** フックの眠り (秒)。sh の sleep は小数も受ける */
+const hookSleep = (sec: number): string => 'sleep ' + (sec * Factor).toFixed(1);
+/** 作業フォルダを消す。残ったフックの眠り (最長 5 秒 × 倍率) より長く待つ */
+const clean = (): void => removeDirRetry(work, Math.ceil(20 * Factor));
+
 const IdentityEnv = {
 	GIT_AUTHOR_NAME: 'Tester One', GIT_AUTHOR_EMAIL: 'tester1@example.com',
 	GIT_COMMITTER_NAME: 'Tester One', GIT_COMMITTER_EMAIL: 'tester1@example.com',
@@ -48,12 +62,12 @@ const Fast = { SAFE_PUSH_TEST_LOCK_INTERVAL_MS: '150' };
 type Result = { code: number; out: string; err: string };
 
 function git(cwd: string, ...args: string[]): Result {
-	const r = spawnSync('git', args, { cwd, env: BaseEnv, encoding: 'utf8', timeout: 60000 });
+	const r = spawnSync('git', args, { cwd, env: BaseEnv, encoding: 'utf8', timeout: scaled(60000) });
 	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 
 function run(args: string[], env: Record<string, string> = {}): Result {
-	const r = spawnSync(process.execPath, [main, ...args], { cwd: work, env: { ...BaseEnv, ...Fast, ...env }, encoding: 'utf8', timeout: 60000 });
+	const r = spawnSync(process.execPath, [main, ...args], { cwd: work, env: { ...BaseEnv, ...Fast, ...env }, encoding: 'utf8', timeout: scaled(60000) });
 	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 
@@ -116,6 +130,20 @@ function hook(repo: string, name: string, script: string): void {
 	fs.chmodSync(p, 0o755);
 }
 
+/**
+ * 5 秒 (× 倍率) 眠る pre-push フック。戻り値は、フックが始まってからの長さ。
+ * push の前の git の起動が遅い分を、判定に入れない。フックまで届かずに打ち切られた回は、始めからの長さを返す
+ */
+function slowHook(e: Env): (t0: number) => { ms: number; from: string } {
+	const mark = path.join(e.dir, 'hook-started.txt');
+	hook(e.a, 'pre-push', 'echo x > "' + fwd(mark) + '"\n' + hookSleep(5));
+	return (t0) => {
+		const now = Date.now();
+		if (!fs.existsSync(mark)) { console.log('  (フックまで届かなかったので、呼んでからの長さで判定します)'); }
+		return fs.existsSync(mark) ? { ms: now - fs.statSync(mark).mtimeMs, from: 'フックの始めから' } : { ms: now - t0, from: '呼んでから' };
+	};
+}
+
 function lockPath(repo: string): string {
 	return path.join(repo, '.git', 'safe-push.lock');
 }
@@ -137,10 +165,11 @@ function jstLabel(offsetMs: number): string {
 const Host = os.hostname();
 
 // ---- 準備 ----
-fs.rmSync(work, { recursive: true, force: true });
+clean();
 fs.mkdirSync(work, { recursive: true });
 
 console.log('=== safe-push のテスト ===');
+if (Factor > 1) { console.log('  (遅い PC なので、待ちと判定の時間を ' + Factor + ' 倍にしています)'); }
 
 // ---- 1 ----
 console.log('\n[1 変更も取り込むものも無い]');
@@ -258,13 +287,13 @@ await (async () => {
 	write(e.a, 'f1.txt', '1\n');
 	write(e.a, 'f2.txt', '2\n');
 	const log = fwd(path.join(e.dir, 'hook-log.txt'));
-	hook(e.a, 'pre-push', 'echo start >> "' + log + '"\nsleep 1\necho end >> "' + log + '"');
-	// 待ちの間隔を長くして、2 本目が 1 本目の終わりまで待てるようにする
-	const env = { SAFE_PUSH_TEST_LOCK_INTERVAL_MS: '1500' };
+	hook(e.a, 'pre-push', 'echo start >> "' + log + '"\n' + hookSleep(1) + '\necho end >> "' + log + '"');
+	// 待ちの間隔を長くして、2 本目が 1 本目の終わりまで待てるようにする (1 本目は、ロックを持つ間に git を 9 回起動する)
+	const env = { SAFE_PUSH_TEST_LOCK_INTERVAL_MS: String(scaled(4000)) };
 	const [r1, r2] = await Promise.all([runAsync([e.a, 'f1.txt'], env), runAsync([e.a, 'f2.txt'], env)]);
 	check('どちらも終了コード 0', r1.code === 0 && r2.code === 0, JSON.stringify([r1, r2]));
 	const seq = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').join(',') : '';
-	check('一続きが重ならない（start, end が交互）', seq === 'start,end,start,end', seq);
+	check('一続きが重ならない（start, end が交互）', seq === 'start,end,start,end', seq + ' ' + JSON.stringify([r1, r2]));
 	check('どちらの変更も裸のリポジトリにある', originShow(e, 'f1.txt') === '1' && originShow(e, 'f2.txt') === '2');
 	check('ロックが残らない', !fs.existsSync(lockPath(e.a)));
 })();
@@ -327,23 +356,25 @@ console.log('\n[10 残ったロック]');
 console.log('\n[11 git の時間切れ ・ 18 一続き全体の上限]');
 {
 	const e = fresh('t11');
-	hook(e.a, 'pre-push', 'sleep 5');
+	const since = slowHook(e);
 	write(e.a, 'x.txt', 'x を変えた\n');
 	const t0 = Date.now();
-	const r = run([e.a, '--all'], { SAFE_PUSH_TEST_CALL_MS: '1000' });
+	const r = run([e.a, '--all'], { SAFE_PUSH_TEST_CALL_MS: String(scaled(1000)) });
+	const took = since(t0);
 	check('git が時間切れになったら、終了コード 1', r.code === 1 && r.err.includes('時間切れ'), JSON.stringify(r));
-	check('待ちすぎない（5 秒のフックを待たずに終わる）', Date.now() - t0 < 4500, (Date.now() - t0) + ' ミリ秒');
+	check('待ちすぎない（5 秒のフックを待たずに終わる）', took.ms < scaled(4500), took.from + ' ' + Math.round(took.ms) + ' ミリ秒');
 	check('ロックが残らない', !fs.existsSync(lockPath(e.a)));
 	check('commit は手元に残る', git(e.a, 'log', '-1', '--format=%s').out.startsWith('safe-push '));
 }
 {
 	const e = fresh('t18');
-	hook(e.a, 'pre-push', 'sleep 5');
+	const since = slowHook(e);
 	write(e.a, 'x.txt', 'x を変えた\n');
 	const t0 = Date.now();
-	const r = run([e.a, '--all'], { SAFE_PUSH_TEST_RUN_MS: '1500' });
+	const r = run([e.a, '--all'], { SAFE_PUSH_TEST_RUN_MS: String(scaled(1500)) });
+	const took = since(t0);
 	check('一続き全体が上限を超えたら、終了コード 1', r.code === 1 && r.err.includes('上限'), JSON.stringify(r));
-	check('上限で打ち切る（5 秒のフックを待たずに終わる）', Date.now() - t0 < 4500, (Date.now() - t0) + ' ミリ秒');
+	check('上限で打ち切る（5 秒のフックを待たずに終わる）', took.ms < scaled(4500), took.from + ' ' + Math.round(took.ms) + ' ミリ秒');
 	check('ロックが残らない', !fs.existsSync(lockPath(e.a)));
 }
 
@@ -469,7 +500,7 @@ console.log('\n[commit が失敗する]');
 // ---- 結果 ----
 console.log('\n=== 結果 ===');
 if (fail === 0) {
-	fs.rmSync(work, { recursive: true, force: true });
+	clean();
 	console.log('=== ' + pass + ' 件すべて成功 ===');
 	process.exit(0);
 }

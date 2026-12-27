@@ -88,7 +88,8 @@ console.log('\n[2 上限を超える]');
 	const r = invoke(write('slow.mjs', 'setTimeout(() => {}, 60000);\n'), 2);
 	check('終了コード 124（時間切れ）を返す', r.code === 124, JSON.stringify(r));
 	check('⏱️ と時間切れを出す', r.out.includes('⏱️') && r.out.includes('時間切れ'), r.out);
-	check('上限のあとすぐ終わる（60 秒の眠りを待たない）', r.ms < 15000, r.ms + ' ミリ秒');
+	// 遅い PC では、起動だけで 16.7 秒かかった (12/26)。眠りの 60 秒と見分けられればよい
+	check('上限のあとすぐ終わる（60 秒の眠りを待たない）', r.ms < 45000, r.ms + ' ミリ秒');
 }
 
 // ---- 3. 時間切れのとき、子孫も止める ----

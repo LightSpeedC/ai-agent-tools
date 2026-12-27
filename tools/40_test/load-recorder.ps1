@@ -19,7 +19,8 @@
 	間に始まって終わった短いプロセスは、どれにも入らない。
 	otherCpu には、値を取らせる相手の WmiPrvSE と、子孫としてたどれない試験の負荷 (別の所で動くブラウザ等) も入る。
 	取れない値は null にして続ける。書けない行は捨てる。
-	見張る相手が居なくなるか、MaxHours を過ぎたら終わる。
+	見張る相手が居なくなるか、MaxHours を過ぎたら終わる。MaxHours は、夜のタスクの上限 (4 時間) に、
+	上限で親が止まった後も本体が流し終える 1 本 (最長 1 時間) を足した長さより長くする (決定 341-A)。
 #>
 [CmdletBinding()]
 param(
@@ -27,7 +28,7 @@ param(
 	[string]$ProgressFile = '',
 	[Parameter(Mandatory = $true)][int]$ParentId,
 	[int]$IntervalSec = 15,
-	[int]$MaxHours = 3
+	[int]$MaxHours = 6
 )
 
 $ErrorActionPreference = 'Stop'

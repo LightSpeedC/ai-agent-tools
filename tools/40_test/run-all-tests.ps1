@@ -122,6 +122,8 @@ $Suites = @(
 	@{ Name = '試験の時間の上限'; Script = 'run-timeout-tests.ts' },
 	# 一括実行の部品: 起動に失敗しても残りを続ける ・ 失敗した回を足していく (決定 324-A ・ 329-A)
 	@{ Name = '一括実行の部品'; Script = 'run-suite-runner-tests.ts' },
+	# 起動の時間から倍率を決め、上限と待ちを延ばす (i261226-01 の決定 341-A)
+	@{ Name = '起動の時間と倍率'; Script = 'run-startup-factor-tests.ts' },
 	# 夜の全件の途中で親が止められたら、本体も止まり、中断と記録する (i261221-01 の決定 339-A)。写しを tmp/ に作って流す
 	@{ Name = '一括実行の中断'; Script = 'run-interrupt-tests.ts'; TimeoutSec = 300 },
 	# 試験の間の PC の負荷の記録: 値 ・ ホスト名 ・ 終了コードを変えない ・ 記録のプロセスが残らない (i261221-01 の決定 337-A)
@@ -229,6 +231,7 @@ $failed = @()
 
 	実測 (2026-10-25。1 本の最長): ビューア 90 秒 ・ transcribe 80 秒 ・ safe-push 58 秒 ・ そのほか 25 秒以下。
 	既定 120 秒 (最長の約 5 倍)。ビューア 600 秒 ・ transcribe 300 秒 ・ safe-push 300 秒 (どれも 4 〜 7 倍)
+	どれも速い PC での値。遅い PC では、始めに測った起動の時間から倍率を出して延ばす (startup-factor.ps1。決定 341-A)
 #>
 $DefaultTimeoutSec = 120
 $Invoke = Join-Path $PSScriptRoot 'invoke-with-timeout.ps1'
@@ -327,6 +330,16 @@ if ($ExpectedSec -gt 0) {
 if ($IfChanged) { Watch-LogParent $env:RUN_ALL_TESTS_PARENT }
 $env:RUN_ALL_TESTS_PARENT = $null
 
+# 起動の時間を測り、上限と試験の中の待ちを延ばす倍率を決める (i261226-01 の決定 341-A)。測れなくても、今までの上限で流す
+$StartupMs = @()
+try {
+	$StartupMs = @(Measure-StartupMs)
+	$TimeFactor = Get-TimeFactor $StartupMs
+	Write-Host ('  起動の時間: ' + ($StartupMs -join ' ・ ') + ' ミリ秒 → 時間の上限を ' + $TimeFactor + ' 倍にする') -ForegroundColor Cyan
+} catch {
+	Write-Host ('起動の時間を測れませんでした (時間の上限は延ばしません): ' + $_.Exception.Message) -ForegroundColor Yellow
+}
+
 # 試験の間の PC の負荷を、裏で記録する (i261221-01 の決定 337-A)。どう終わっても止めるため、ここから最後までを try で囲む。
 # 囲みの中は、差分を小さくするため字下げしていない
 $LoadRecorder = Start-LoadRecorder -LogDir (Join-Path $PSScriptRoot '_load-logs') -ProgressFile $ProgressFile
@@ -423,7 +436,7 @@ Write-Host '=== すべてのテスト ===' -ForegroundColor Cyan
 
 # 所要時間を記録する (次の回の見込みに使う)。書けなくても、試験の結果は変えない
 $totalSec = [math]::Round($RunWatch.Elapsed.TotalSeconds, 1)
-$record = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); host = (Get-RecordHostName); commit = $HeadCommit; ok = ($failed.Count -eq 0); failed = @($failed); totalSec = $totalSec; online = [bool]$Online; suites = $Times }
+$record = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); host = (Get-RecordHostName); commit = $HeadCommit; ok = ($failed.Count -eq 0); failed = @($failed); totalSec = $totalSec; online = [bool]$Online; startupMs = @($StartupMs); timeFactor = $TimeFactor; suites = $Times }
 try {
 	[System.IO.File]::WriteAllText($TimesFile, ($record | ConvertTo-Json), $Utf8NoBom)
 	Remove-Item -LiteralPath $ProgressFile -ErrorAction SilentlyContinue

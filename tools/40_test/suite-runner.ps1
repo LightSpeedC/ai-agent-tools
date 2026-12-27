@@ -3,11 +3,17 @@
 
 	取り込む側に要るもの: $Invoke ・ $DefaultTimeoutSec ・ $Times ・ $failed ・ Write-Progress-File
 	親を見張るとき (Watch-LogParent) は、$FailuresFile ・ $ProgressFile ・ $HeadCommit も要る
+	上限を延ばすとき (決定 341-A) は、取り込んだ後に $TimeFactor へ倍率を入れる
 	試験は run-suite-runner-tests.ts と run-interrupt-tests.ts。
 #>
 
 # ホスト名の取り方 (Get-RecordHostName) と、負荷の記録の始めと終わり
 . (Join-Path $PSScriptRoot 'load-recorder-start.ps1')
+# 起動の時間と倍率 (Measure-StartupMs ・ Get-TimeFactor)
+. (Join-Path $PSScriptRoot 'startup-factor.ps1')
+
+# 1 本ごとの上限に掛ける倍率。決めるまでは 1 (今までの上限のまま)
+$script:TimeFactor = 1.0
 
 # 見張る親 (夜の全件のログを書くプロセス)。$null なら見張らない
 $script:LogParent = $null
@@ -37,7 +43,7 @@ function Test-LogParentGone {
 function Exit-IfInterrupted([string]$where) {
 	if (-not (Test-LogParentGone)) { return }
 	try {
-		$row = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); host = (Get-RecordHostName); commit = $HeadCommit; interrupted = $where; done = $script:Times.Count; failed = @($script:failed) } | ConvertTo-Json -Compress
+		$row = [ordered]@{ finished = (Get-Date).ToString('yyyy-MM-dd HH:mm'); host = (Get-RecordHostName); commit = $HeadCommit; interrupted = $where; done = $script:Times.Count; timeFactor = $script:TimeFactor; failed = @($script:failed) } | ConvertTo-Json -Compress
 		[System.IO.File]::AppendAllText($FailuresFile, $row + "`n", (New-Object System.Text.UTF8Encoding $false))
 	} catch { }
 	Remove-Item -LiteralPath $ProgressFile -ErrorAction SilentlyContinue
@@ -50,17 +56,20 @@ function Exit-IfInterrupted([string]$where) {
 function Invoke-Suite($suite, [string]$file, [string]$argLine, [string]$label) {
 	Exit-IfInterrupted ($label + ' の前')
 	$limit = if ($suite.ContainsKey('TimeoutSec')) { $suite.TimeoutSec } else { $DefaultTimeoutSec }
+	$limit = [int][math]::Ceiling([math]::Round($limit * $script:TimeFactor, 6))
 	Write-Progress-File $label
 	$sw = [System.Diagnostics.Stopwatch]::StartNew()
 	$startError = $null
 	$code = 0
+	# 試験の中の待ちも同じ倍率で延ばせるよう、子に渡す。どう終わっても消し、窓に残さない
+	$env:RUN_ALL_TESTS_TIME_FACTOR = [string]$script:TimeFactor
 	try {
 		& $Invoke -FilePath $file -ArgumentLine $argLine -TimeoutSec $limit -Name $label
 		$code = $LASTEXITCODE
 	} catch {
 		$startError = $_.Exception.Message
 		Write-Host ('❌ ' + $label + ': 実行できませんでした（次へ進みます）: ' + $startError) -ForegroundColor Red
-	}
+	} finally { $env:RUN_ALL_TESTS_TIME_FACTOR = $null }
 	# 親が居なくなった間に流れていた 1 本は、出力先が切れて落ちることがあるので、結果に数えない
 	Exit-IfInterrupted ($label + ' の途中')
 	$script:Times[$label] = [math]::Round($sw.Elapsed.TotalSeconds, 1)
@@ -74,6 +83,6 @@ function Invoke-Suite($suite, [string]$file, [string]$argLine, [string]$label) {
 function Add-FailureRecord([string]$file, [string]$finished, [string]$commit, [string[]]$names) {
 	if ($null -eq $names -or $names.Count -eq 0) { return }
 	# host: どの PC で流れた回かを残す（利用者の指示。i261221-01 の決定 337-A）
-	$row = [ordered]@{ finished = $finished; host = (Get-RecordHostName); commit = $commit; failed = @($names) } | ConvertTo-Json -Compress
+	$row = [ordered]@{ finished = $finished; host = (Get-RecordHostName); commit = $commit; timeFactor = $script:TimeFactor; failed = @($names) } | ConvertTo-Json -Compress
 	[System.IO.File]::AppendAllText($file, $row + "`n", (New-Object System.Text.UTF8Encoding $false))
 }

@@ -53,6 +53,9 @@ function recorderPids(): number[] {
 fs.mkdirSync(copy, { recursive: true });
 fs.mkdirSync(path.join(work, 'bin'), { recursive: true });
 for (const f of ['suite-runner.ps1', 'load-recorder.ps1', 'load-recorder-start.ps1', 'invoke-with-timeout.ps1', 'run-with-log.ps1']) fs.copyFileSync(path.join(here, f), at(f));
+// 起動の時間は、すぐ返す代役にする (本当に測ると、下の待ちの中に入る)。測った回数を残す
+fs.writeFileSync(at('startup-factor.ps1'), '\ufeff' + fs.readFileSync(path.join(here, 'startup-factor.ps1'), 'utf8').replace(/^\ufeff/, '')
+	+ "\r\nfunction Measure-StartupMs { [System.IO.File]::AppendAllText((Join-Path $PSScriptRoot 'measured.txt'), 'x'); 45, 60, 50 }\r\n", 'utf8');
 fs.writeFileSync(path.join(work, 'bin', 'convert-encoding.cmd'), '@exit /b 0\r\n', 'ascii');
 const source = fs.readFileSync(path.join(here, 'run-all-tests.ps1'), 'utf8');
 const list = "$Suites = @(\r\n\t@{ Name = 'bad'; Script = 'bad.ts'; Once = $true },\r\n\t@{ Name = 'wait'; Script = 'wait.ts'; Once = $true },\r\n\t@{ Name = 'after'; Script = 'after.ts'; Once = $true }\r\n)\r\n";
@@ -95,11 +98,12 @@ const oldTimes = JSON.stringify({ finished: '2026-01-01 03:00', commit: 'old', t
 	check('本体も終わる', ended, 'body ' + body);
 	check('次の試験へ進まない', read('after-ran.txt') === '', 'after が流れた');
 	check('所要時間の記録を書き換えない (前の回の commit が残る)', read('_run-all-times.json') === oldTimes, read('_run-all-times.json').slice(0, 300));
-	const rows = read('_run-all-failures.jsonl').trim().split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as { host?: string; finished?: string; commit?: string; interrupted?: string; done?: number; failed?: string[] });
+	const rows = read('_run-all-failures.jsonl').trim().split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as { host?: string; finished?: string; commit?: string; interrupted?: string; done?: number; timeFactor?: number; failed?: string[] });
 	const row = rows[0];
 	check('中断を 1 行だけ記録し、止まった所が分かる', rows.length === 1 && (row?.interrupted ?? '').includes('wait'), JSON.stringify(rows));
 	check('中断の行に、日時 ・ ホスト名 ・ commit が残る', /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(row?.finished ?? '') && row?.host === os.hostname() && typeof row?.commit === 'string', JSON.stringify(row));
 	check('中断の前の失敗は残り、親が居ない間に落ちた 1 本は失敗に数えない', row?.failed?.length === 1 && row.failed[0].includes('bad') && row.done === 1, JSON.stringify(row));
+	check('中断の行に、時間の倍率が残る', row?.timeFactor === 2, JSON.stringify(row));
 	check('負荷の記録のプロセスを残さない', await until(() => !alive(recorder), 10000), 'recorder ' + recorder);
 	check('進み具合のファイルを残さない', !fs.existsSync(at('_run-all-progress.json')), '残っている');
 	for (const pid of [body, recorder]) if (pid > 0 && alive(pid)) process.kill(pid);
@@ -107,13 +111,16 @@ const oldTimes = JSON.stringify({ finished: '2026-01-01 03:00', commit: 'old', t
 
 // 2. 次の夜 (中断の後) は、更新が無いとは見なさず、最後まで流す
 {
-	for (const f of ['wait-started.txt', 'after-ran.txt', 'fail-wait.txt', '_run-all-failures.jsonl']) fs.rmSync(at(f), { force: true });
+	for (const f of ['wait-started.txt', 'after-ran.txt', 'fail-wait.txt', '_run-all-failures.jsonl', 'measured.txt']) fs.rmSync(at(f), { force: true });
 	const r = spawnSync('powershell', args('-IfChanged'), { env, encoding: 'utf8', timeout: 90000 });
-	const times = JSON.parse(read('_run-all-times.json') || '{}') as { commit?: string; failed?: string[] };
+	const times = JSON.parse(read('_run-all-times.json') || '{}') as { commit?: string; failed?: string[]; startupMs?: number[]; timeFactor?: number };
 	check('中断の次の回は、最後まで流れる', read('after-ran.txt') === 'x' && times.commit !== 'old', JSON.stringify({ status: r.status, out: r.stdout.slice(-600), err: r.stderr }));
 	check('親が居る回の終了コードと失敗の記録は、今までどおり', r.status === 1 && times.failed?.length === 1 && read('_run-all-failures.jsonl').includes('bad') && !read('_run-all-failures.jsonl').includes('interrupted'), JSON.stringify({ status: r.status, times, rows: read('_run-all-failures.jsonl') }));
+	check('所要時間の記録に、起動の時間と倍率が残る', JSON.stringify(times.startupMs) === '[45,60,50]' && times.timeFactor === 2, JSON.stringify(times));
+	check('起動の時間は、親では測らず、本体で 1 回だけ測る', read('measured.txt') === 'x', read('measured.txt'));
 	const again = spawnSync('powershell', args('-IfChanged'), { env, encoding: 'utf8', timeout: 60000 });
 	check('更新が無ければ、流さない (今までどおり)', again.status === 0 && read('after-ran.txt') === 'x', JSON.stringify({ status: again.status, out: again.stdout }));
+	check('流さない回は、起動の時間も測らない', read('measured.txt') === 'x', read('measured.txt'));
 }
 
 // 3. 手で流す回は、見張らない。前の回の番号が窓の環境変数に残っていて、その相手が居なくなっても、最後まで流れる
