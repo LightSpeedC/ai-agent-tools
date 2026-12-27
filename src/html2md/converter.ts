@@ -557,8 +557,23 @@ function buildAnchorMap(body: string): Map<string, string> {
 	// 241-A: 章番号は本文と同じく h1 ごとに数える (タイトルバーと md-skip の中の h1 は数えない)。
 	// section の id は、その中の最初の h1 の番号で引く
 	const skips: [number, number][] = [];
+	// 図の中は見ない。中の <rect class="md-skip"/> には閉じタグが無く、範囲を切り出すと
+	// 後ろの章を全部飲み込む (i261227-03)。閉じ忘れの svg は、どこまでが図か決まらないので範囲にしない
+	const svgs: [number, number][] = [];
+	const openSvgs: number[] = [];
+	for (const m of body.matchAll(/<(\/?)svg(?![\w:-])[^>]*>/g)) {
+		const pos = m.index ?? 0;
+		if (m[1] === '/') {
+			const start = openSvgs.pop();
+			if (start !== undefined) { svgs.push([start, pos + m[0].length]); }
+		} else if (!m[0].endsWith('/>')) {
+			openSvgs.push(pos);
+		}
+	}
+	const inSvg = (pos: number): boolean => svgs.some(([s, e]) => pos > s && pos < e);
 	const titlebars = findTagsWithClass(body, ['titlebar']).filter((t) => !InlineTags.includes(t.tag));
 	for (const t of [...titlebars, ...findTagsWithClass(body, ['md-skip'])]) {
+		if (inSvg(t.pos)) { continue; }
 		const block = getBlock(body, t.pos, t.tag);
 		skips.push([t.pos, t.pos + block.outer.length]);
 	}
@@ -567,7 +582,7 @@ function buildAnchorMap(body: string): Map<string, string> {
 	let no = 0;
 	for (const m of body.matchAll(/<h1(?![\w:-])[^>]*>([\s\S]*?)<\/h1>/g)) {
 		const pos = m.index ?? 0;
-		if (skipped(pos)) { continue; }
+		if (skipped(pos) || inSvg(pos)) { continue; }
 		no++;
 		h1s.push({ pos, inner: m[1], no });
 	}

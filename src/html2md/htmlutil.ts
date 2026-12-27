@@ -195,6 +195,14 @@ function isVoidTag(tag: string): boolean {
 }
 
 /**
+ * start 位置の開きタグが、/> で終わる svg か (i261227-03)。
+ * HTML の要素の <div /> はブラウザでも閉じたことにならないので、svg だけを見る
+ */
+function isSelfClosedSvg(html: string, start: number, tag: string): boolean {
+	return tag === 'svg' && getOpenTag(html.substring(start)).endsWith('/>');
+}
+
+/**
  * start 位置から始まるタグのブロックと中身を切り出す（同名タグの入れ子に対応）。
  * タグ名の直後の文字を確かめるので、<p> が <pre> に一致することはない。
  *
@@ -210,7 +218,7 @@ export function getBlock(html: string, start: number, tag: string): Block {
 
 	// 空要素は閉じタグを持たない。開きタグだけをブロックとする。
 	// 閉じタグを探させると見つからず、後ろが丸ごと 1 ブロックに飲み込まれる
-	if (isVoidTag(tag)) {
+	if (isVoidTag(tag) || isSelfClosedSvg(html, start, tag)) {
 		return { outer: html.substring(start, contentStart), inner: '' };
 	}
 
@@ -229,7 +237,7 @@ export function getBlock(html: string, start: number, tag: string): Block {
 		}
 		if (no >= 0 && no < nc) {
 			const after = (no + open.length < html.length) ? html[no + open.length] : ' ';
-			if (after === '>' || after === '/' || /\s/.test(after)) { depth++; }
+			if ((after === '>' || after === '/' || /\s/.test(after)) && !isSelfClosedSvg(html, no, tag)) { depth++; }
 			i = no + open.length;
 			continue;
 		}
