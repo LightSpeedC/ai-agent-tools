@@ -107,11 +107,11 @@ console.log('=== 起動の時間と倍率の試験 ===');
 	check('失敗した回の行に、倍率が残る', row.timeFactor === 2.5, JSON.stringify(row));
 }
 
-// 5. 負荷の記録は、夜のタスクの上限 (4 時間) と、その後に流し終える 1 本 (最長 1 時間) より先に切れない
+// 5. 負荷の記録は、夜のタスクの上限 (6 時間。決定 362-C) と、その後に流し終える 1 本 (最長 1 時間) より先に切れない
 {
 	const src = fs.readFileSync(path.join(here, 'load-recorder.ps1'), 'utf8');
 	const hours = Number(/\$MaxHours = (\d+)/.exec(src)?.[1] ?? 0);
-	check('負荷の記録の終わりが、夜のタスクの上限の 4 時間 ＋ 1 時間より長い', hours > 5, String(hours));
+	check('負荷の記録の終わりが、夜のタスクの上限の 6 時間 ＋ 1 時間より長い', hours > 7, String(hours));
 }
 
 removeDirRetry(work);
