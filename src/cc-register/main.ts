@@ -16,11 +16,13 @@
 	  ・書くときは同じフォルダに一時ファイルを書いて、名前を変える（途中で止まっても壊れない）
 
 	環境変数 CC_REGISTER_TEST_CLAUDE_JSON があれば、~/.claude.json の代わりにそのファイルを使う（テスト用）。
+	試験中の印があるのにこの変数が無ければ、終了コード 3 で止まる (i261227-01 の決定 370-A)。
 */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { missingTestPlace } from '../lib/test-place.ts';
 
 /** 信頼の確認を済みにした、最小の項目 */
 function newEntry(): Record<string, unknown> {
@@ -61,6 +63,11 @@ function main(): void {
 	if (dir === undefined || dir.length === 0) {
 		console.error('使い方: cc-register <プロジェクトのフォルダ>');
 		process.exit(2);
+	}
+	const problem = missingTestPlace(['CC_REGISTER_TEST_CLAUDE_JSON']);
+	if (problem !== null) {
+		console.error('[NG] ' + problem);
+		process.exit(3);
 	}
 	const key = toKey(dir);
 	const file = process.env.CC_REGISTER_TEST_CLAUDE_JSON ?? path.join(os.homedir(), '.claude.json');

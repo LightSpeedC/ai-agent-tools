@@ -8,6 +8,7 @@
 	期待値は、計画から先に手で書いた（実装の出力から作っていない）。
 	本物のホームには触らない。予約の置き場は、環境変数 AI_AGENT_TOOLS_NUMBERS_DIR で tmp/ の下に向ける。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

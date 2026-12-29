@@ -15,6 +15,7 @@
 	  ・消すのは起動する側だけ。cc.cmd を動かした窓の環境変数は変えない
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';

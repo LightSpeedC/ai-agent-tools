@@ -10,6 +10,7 @@
 	「bun が必要です」で終わることだけを確認する。
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';

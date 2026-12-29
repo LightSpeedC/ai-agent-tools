@@ -13,6 +13,7 @@
 	本物の C:\work\ ・ 本物の履歴 ・ 本物のエージェントは触らない。
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

@@ -7,6 +7,7 @@
 	  3. issue check の警告 todo-echo: やることの行の文頭 (状態の語のあと) が [OK] <id> にやることを足した で始まる
 	本物のプロジェクトには触らない。tmp/ の下に、ケースごとの小さなプロジェクトを作り、終わったら消す。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

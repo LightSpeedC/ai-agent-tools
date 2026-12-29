@@ -11,6 +11,7 @@
 	PlayWright 共有環境が無い（クラウド等）ときは ⬜ 未実施として終わる。**黙って成功にはしない。**
 	Markdown の表は CDN の marked で描くので、ネットに出られないと落ちる。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

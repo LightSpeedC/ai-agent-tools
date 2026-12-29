@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { missingTestPlace } from '../lib/test-place.ts';
 
 const ItemsDirRel = ['notes', '40_issues', 'items'];
 const DecisionsDirRel = ['notes', '40_issues', 'decisions'];
@@ -96,8 +97,16 @@ export function githubRepoOf(root: string): { owner: string; name: string } | nu
 
 // ---- 予約の場所 ----
 
+/** 試験中の印があるのに、予約の置き場の指定が無ければ、止める文 (i261227-01 の決定 370-A)。無ければ null */
+export function numbersPlaceProblem(): string | null {
+	return missingTestPlace(['AI_AGENT_TOOLS_NUMBERS_DIR', 'ISSUE_TEST_TODAY']);
+}
+
 /** 予約の置き場の根。環境変数で差し替えられる。試験 (ISSUE_TEST_TODAY がある) で指定が無ければ、プロジェクトの _numbers/ (本物のホームを汚さない) */
 function numbersRoot(root: string): string {
+	// 予約を使う操作は、書く前に ops.ts の requireNumbersPlace で止まる。ここは最後の守り
+	const problem = numbersPlaceProblem();
+	if (problem !== null) throw new Error(problem);
 	const env = process.env.AI_AGENT_TOOLS_NUMBERS_DIR;
 	if (env !== undefined && env !== '') return path.resolve(env);
 	if (process.env.ISSUE_TEST_TODAY !== undefined) return path.join(root, '_numbers');
@@ -139,7 +148,7 @@ function findByUuid(top: string, uuid: string): string | null {
 
 function writeKeyJson(base: string, key: string, root: string, uuid: string, projectId: string): void {
 	const repo = githubRepoOf(root);
-	const info = { schema: 2, key, repo: repo === null ? null : `${repo.owner}/${repo.name}`, project_uuid: uuid, project_id: projectId };
+	const info = { schema: 2, key, repo: repo === null ? null : `${repo.owner}/${repo.name}`, project_uuid: uuid, project_id: projectId, root: path.resolve(root) };
 	try { fs.writeFileSync(path.join(base, 'key.json'), JSON.stringify(info, null, '\t') + '\n'); } catch { /* 書けなくても予約は使える */ }
 }
 
@@ -313,7 +322,7 @@ export function nextChoice(root: string, today: string): number | null {
 	const ids = [file?.projectId ?? mainFolderName(root), ...(file?.formerIds ?? [])];
 	const start = Math.max(maxReserved(base, 'choices', /^(\d+)$/, Number), maxLegacyChoice(root, ids)) + 1;
 	for (let n = start; n < start + 1000; n++) {
-		if (reserve(base, 'choices', String(n), { kind: 'choice' })) return n;
+		if (reserve(base, 'choices', String(n), { kind: 'choice', root: path.resolve(root) })) return n;
 	}
 	return null;
 }

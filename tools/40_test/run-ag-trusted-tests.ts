@@ -13,6 +13,7 @@
 	期待値は、その形から手で書いた。本物の ~/.gemini は触らない。
 */
 
+import './test-mark.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';

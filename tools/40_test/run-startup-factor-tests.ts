@@ -9,6 +9,7 @@
 
 	置き場は tmp/。本物の一括実行は流さない。bun でも node でも走る。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

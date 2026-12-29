@@ -2,7 +2,7 @@
 
 ツールを直すときに回すテスト、期待値の作り直し、ビルド。使い方は [TOOLS-USAGE](../../TOOLS-USAGE.md) を見る。
 
-> 📅 作成: 2026-09-29 / 更新: 2026-11-15
+> 📅 作成: 2026-09-29 / 更新: 2026-12-30
 
 [^^](../../README.md) ／ [ローカルルール](local-rules.md)
 
@@ -51,6 +51,10 @@ PSH_TEST_TARGET="$(pwd -W)/src/psh-rs/target/release/psh.exe" node tools/40_test
 # ui-lock の Rust 版に当てる (TS 版とロックを取り合えることも見る)
 UI_LOCK_TEST_TARGET="$(pwd -W)/src/ui-lock-rs/target/release/ui-lock.exe" node tools/40_test/run-ui-lock-tests.ts
 ```
+
+### 新しい試験には、始めに印を付ける
+
+**ts の試験は、最初の `import` を `import './test-mark.ts';` にする。**「試験中」の印が付き、置き場を渡し忘れた道具が、本物の置き場に書く前に止まる。ps1 の試験は `test-mark.ps1` を使う。付け忘れは `run-test-place-tests.ts` が不合格にする。くわしくは [環境変数](../50_spec/環境変数.md) の「試験中の印」。
 
 ### オプションの書式
 

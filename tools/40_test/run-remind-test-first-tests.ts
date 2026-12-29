@@ -8,6 +8,7 @@
 	期待値は、決めた仕様から先に手で書いた (実装の出力から作っていない)。
 	一時の git リポジトリを tmp/ に作り、フックを標準入力付きで動かす。bun でも node でも流せる。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

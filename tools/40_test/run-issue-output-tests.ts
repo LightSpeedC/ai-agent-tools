@@ -6,6 +6,7 @@
 	実行系は bun と node の両方で回す (あるものだけ)。
 	本物のプロジェクトには触らない。tmp/ の下に小さなプロジェクトを作る。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

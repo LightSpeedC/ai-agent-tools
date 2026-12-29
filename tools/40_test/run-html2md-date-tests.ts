@@ -5,6 +5,7 @@
 	英語を主にした資料を並べるプロジェクトがあるため。認めるのはこの 2 つの形だけで、
 	日本語と英語の混在や大小の違いは認めない（書き方が揺れないようにする）。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

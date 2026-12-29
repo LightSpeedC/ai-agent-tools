@@ -19,6 +19,7 @@
 	テスト自身は bun で走ってよい（中で node を spawn する）。
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';

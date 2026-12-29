@@ -8,6 +8,7 @@
 	期待値は、計画と旧 HTML の形から先に手で書いた (実装の出力から作っていない)。
 	本物のプロジェクトには触らない。tmp/ の下に、ケースごとの小さなプロジェクトを作る。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

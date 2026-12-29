@@ -8,6 +8,7 @@
 
 	止める相手は、このテストが起動する node の子（眠るだけ）。本物の試験には触らない。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

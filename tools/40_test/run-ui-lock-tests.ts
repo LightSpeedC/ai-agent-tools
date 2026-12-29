@@ -13,6 +13,7 @@
 	取り合えることも見る (同じ名前のロックを、別の実装どうしで守れること)。
 */
 
+import './test-mark.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';

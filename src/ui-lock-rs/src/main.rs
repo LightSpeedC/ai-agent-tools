@@ -180,6 +180,18 @@ fn lock_name() -> String {
 	std::env::var("UI_LOCK_NAME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "Local\\ai-interactive-desktop".into())
 }
 
+/// 試験中の印があるのに、記録の置き場かロックの名前の指定が無ければ、止める文 (i261227-01 の決定 370-A。TS 版の src/lib/test-place.ts と同じ判定)
+fn test_place_problem() -> Option<String> {
+	if std::env::var("AI_AGENT_TOOLS_TESTING").as_deref() != Ok("1") {
+		return None;
+	}
+	let lacking: Vec<&str> = ["UI_LOCK_DIR", "UI_LOCK_NAME"].into_iter().filter(|n| std::env::var_os(n).map_or(true, |v| v.is_empty())).collect();
+	if lacking.is_empty() {
+		return None;
+	}
+	Some(format!("試験中の印 (AI_AGENT_TOOLS_TESTING) があるのに、置き場の指定 ({}) が無い。本物の置き場に書かないよう止めた", lacking.join(" ・ ")))
+}
+
 fn owner_dir() -> PathBuf {
 	if let Some(d) = std::env::var_os("UI_LOCK_DIR").filter(|s| !s.is_empty()) {
 		return PathBuf::from(d);
@@ -785,6 +797,10 @@ fn main() -> ExitCode {
 	if argv.is_empty() || argv[0] == "--help" || argv[0] == "-h" {
 		println!("{}", USAGE);
 		return ExitCode::from(if argv.is_empty() { EXIT_BAD_ARGS } else { 0 });
+	}
+	if let Some(problem) = test_place_problem() {
+		eprintln!("[NG] {}", problem);
+		return ExitCode::from(EXIT_BAD_ARGS);
 	}
 	let r = match argv[0].as_str() {
 		"status" => Ok(status()),

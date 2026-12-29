@@ -11,7 +11,7 @@ import {
 	DecisionIdPattern, DecisionNamePattern, DecisionRefPattern, DecisionStatuses, DecisionsRel, LegacyIdPattern, OptionLine, ParentPattern, SlugMax, SlugPattern, listMdNames,
 } from './check.ts';
 import { splitIssue } from './meta.ts';
-import { Failure, UsageError, compareId, lineMatcher, numbersBaseFor, singleLine, slugFromTitle, todayJst, writeText } from './ops.ts';
+import { Failure, UsageError, compareId, lineMatcher, numbersBaseFor, requireNumbersPlace, singleLine, slugFromTitle, todayJst, writeText } from './ops.ts';
 import { maxReserved, reserve } from './numbers.ts';
 
 /** 案の字。--option を書いた順に振る */
@@ -90,6 +90,7 @@ export function newDecision(root: string, o: DecideOptions): { id: string; rel: 
 	if ([...slug].length > SlugMax) throw new UsageError(`--slug が ${SlugMax} 文字を超えている: ${slug}`);
 
 	if (o.decided !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(o.decided)) throw new UsageError(`決めた日の形が違う: ${o.decided}`);
+	requireNumbersPlace();
 	const today = o.decided ?? todayJst();
 	const dir = decisionsDirOf(root);
 	// 同時に足されても、別の worktree から足されても重ならないよう、課題と同じ共有の置き場に予約を取る (p261109-01)
@@ -99,7 +100,7 @@ export function newDecision(root: string, o: DecideOptions): { id: string; rel: 
 	for (let n = Math.max(maxNumber(root, o.parent), reservedMax) + 1, tries = 0; tries < 1000; n++, tries++) {
 		const id = `${o.parent}-d${n}`;
 		if (hasFileWithId(root, id)) continue;
-		if (!reserve(base, 'ids', id, { kind: 'decision', title })) continue;
+		if (!reserve(base, 'ids', id, { kind: 'decision', title, root: path.resolve(root) })) continue;
 		{
 			if (hasFileWithId(root, id)) continue;
 			const lines = ['schema: 1', `id: ${id}`, `title: ${title}`, `parent: ${o.parent}`, `decided: ${today}`, `chosen: ${o.chosen}`];

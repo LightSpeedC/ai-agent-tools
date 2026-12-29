@@ -5,6 +5,7 @@
 	区切り行は記法そのものなので、表の外でも引用の中でも、付け足しの文言とみなさない
 	(i260917-01-less の「HTML に無い文言 1 件」。品質レビュー q261031-01 の K-02)。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

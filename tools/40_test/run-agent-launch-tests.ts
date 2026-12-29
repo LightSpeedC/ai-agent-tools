@@ -16,6 +16,7 @@
 	ここでは「英数字以外はすべて - にする」と仮定した試験を置く。
 */
 
+import './test-mark.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';

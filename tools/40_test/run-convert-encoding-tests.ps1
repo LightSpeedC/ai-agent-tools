@@ -19,6 +19,11 @@ param(
 	[string]$Target
 )
 
+# 試験中の印 (i261227-01 の決定 370-A)。どう終わっても元へ戻すため、最後までを try で囲む。囲みの中は字下げしていない
+. (Join-Path $PSScriptRoot 'test-mark.ps1')
+$TestMark = Set-TestMark
+try {
+
 $ErrorActionPreference = 'Stop'
 
 # tools/40_test/ に置くため、2 階層上がプロジェクトルート
@@ -1015,3 +1020,5 @@ if ($script:Fail -eq 0) {
 	Write-Host ('=== ' + $script:Fail + ' 件失敗（成功 ' + $script:Pass + ' 件）===') -ForegroundColor Red
 	exit 1
 }
+
+} finally { Restore-TestMark $TestMark }

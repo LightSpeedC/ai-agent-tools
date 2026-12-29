@@ -10,6 +10,7 @@
 	アプリを実際に開かないよう、環境変数 ISSUE_TEST_OPEN_LOG (開くパスを追記するファイル) と
 	ISSUE_TEST_OPEN_FAIL (1 なら、開けなかった扱い) で差し替える。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

@@ -24,6 +24,11 @@ param(
 	[switch]$Install
 )
 
+# 試験中の印 (i261227-01 の決定 370-A)。どう終わっても元へ戻すため、最後までを try で囲む。囲みの中は字下げしていない
+. (Join-Path $PSScriptRoot 'test-mark.ps1')
+$TestMark = Set-TestMark
+try {
+
 # コンソールのコードページは変えない（窓に残り、隣のプロセスを化けさせる）。
 # リダイレクトされている分だけ、UTF-8 で読み書きするよう個別に差し替える
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -99,3 +104,5 @@ if ($code -eq 0) {
 
 Write-Host '=== 型チェックに失敗しました ===' -ForegroundColor Red
 exit 1
+
+} finally { Restore-TestMark $TestMark }

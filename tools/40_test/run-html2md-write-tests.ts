@@ -5,6 +5,7 @@
 	git status で M になり、git update-index --refresh でも消えないことがあった（i261009-02）。
 	書き出す前に既存のファイルとバイト列を比べ、同じならファイルに触らない。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

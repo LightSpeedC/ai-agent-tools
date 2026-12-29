@@ -7,6 +7,7 @@
 
 	期待値は、決めた仕様から先に手で書いた (実装の出力から作っていない)。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

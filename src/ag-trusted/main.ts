@@ -7,6 +7,7 @@
 	書く先は ~/.gemini/antigravity-cli/settings.json の trustedWorkspaces。
 	試験が差し替えられるよう、環境変数 AG_TRUSTED_TEST_FILE で設定ファイルを指せる。
 	設定ファイルが無い・壊れている・更新され続けているときは、書かずに終了コード 3 で止まる。
+	試験中の印があるのに AG_TRUSTED_TEST_FILE が無いときも、3 で止まる (i261227-01 の決定 370-A)。
 	それ以外の終了コードは agy のものをそのまま返す。
 
 	計画: notes/10_plan/i261101-02-ag-cmdと起動の共通部.html (83-B)
@@ -16,6 +17,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ensureTrusted } from './trust.ts';
+import { missingTestPlace } from '../lib/test-place.ts';
 
 const ExitStopped = 3;
 
@@ -24,6 +26,11 @@ function settingsFile(): string {
 }
 
 function main(args: string[]): number {
+	const problem = missingTestPlace(['AG_TRUSTED_TEST_FILE']);
+	if (problem !== null) {
+		console.error('[NG] ' + problem);
+		return ExitStopped;
+	}
 	const dir = process.cwd();
 	const file = settingsFile();
 	const r = ensureTrusted(file, dir);

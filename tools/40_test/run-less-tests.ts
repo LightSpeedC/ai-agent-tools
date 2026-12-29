@@ -7,6 +7,7 @@
 	手動で確認する（計画 notes/10_plan/i260917-01-less.html を参照）。
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';

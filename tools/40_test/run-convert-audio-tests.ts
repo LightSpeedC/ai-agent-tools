@@ -5,6 +5,7 @@
 	どこでも回る。ffmpeg を要るものは _vendor/ffmpeg/ が無ければ ⬜ 未実施として飛ばす
 	（Git の管理外なので、ほかの PC ・ クラウドには無い）。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

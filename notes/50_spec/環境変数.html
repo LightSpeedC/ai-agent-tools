@@ -136,7 +136,7 @@
 	<div class="inner">
 		<h1>環境変数の仕様 (ai-agent-tools)</h1>
 		<p class="lead">このプロジェクトの道具が、読む ・ 設定する ・ 消す環境変数の一覧。試験用は後半の章に分けてある。</p>
-		<p class="date">📅 作成: 2026-11-01 / 更新: 2026-12-27</p>
+		<p class="date">📅 作成: 2026-11-01 / 更新: 2026-12-30</p>
 	</div>
 </div>
 
@@ -207,6 +207,11 @@
 	<table>
 		<thead><tr><th>変数</th><th>読む場所</th><th>役目</th><th>未設定のとき</th><th>読む側</th></tr></thead>
 		<tbody>
+			<tr><td class="nowrap"><code>AI_AGENT_TOOLS_TESTING</code></td><td><code>src/lib/test-place.ts</code> ・ <code>src/ui-lock-rs</code></td><td>「試験中」の印。<code>1</code> で、本物の置き場に書く道具 (<code>issue</code> ・ <code>cc-register</code> ・ <code>ag-trusted</code> ・ <code>ui-lock</code>) が、置き場の指定が無いとき、何も書かずに止まる (決定 370-A)。下の「試験中の印」を参照</td><td>止めない (ふだんの動き)</td><td>本番の道具が読む (試験の入口)</td></tr>
+			<tr><td class="nowrap"><code>AI_AGENT_TOOLS_NUMBERS_DIR</code></td><td><code>src/issue/numbers.ts</code></td><td>番号の予約の置き場の根</td><td><code>~/.ai-agent-tools/numbers</code> (<code>ISSUE_TEST_TODAY</code> があれば、プロジェクトの <code>_numbers/</code>)</td><td>本番の道具が読む</td></tr>
+			<tr><td class="nowrap"><code>UI_LOCK_DIR</code> ・ <code>UI_LOCK_NAME</code></td><td><code>src/ui-lock</code> ・ <code>src/ui-lock-rs</code></td><td>持ち主の記録の置き場 ・ ロックの名前</td><td><code>%LOCALAPPDATA%\ai-interactive-desktop</code> ・ <code>Local\ai-interactive-desktop</code></td><td>本番の道具が読む (試験の入口)</td></tr>
+			<tr><td class="nowrap"><code>UI_LOCK_NO_TOAST</code> ・ <code>UI_LOCK_TOAST_SEC</code> ・ <code>UI_LOCK_TOAST_LOG</code></td><td><code>src/ui-lock</code> ・ <code>src/ui-lock-rs</code></td><td><code>1</code> でトーストを出さない ・ 間隔の秒 ・ 出す代わりに 1 行足すファイル</td><td><code>--toast</code> のとき、300 秒ごとに出す</td><td>本番の道具が読む</td></tr>
+			<tr><td class="nowrap"><code>UI_LOCK_HELD</code></td><td><code>src/ui-lock</code> ・ <code>src/ui-lock-rs</code></td><td><code>ui-lock run</code> が子に渡す、持ち主の pid。包まれた中の <code>run</code> が、取らずに流すかの判断に使う</td><td>ふつうに取る</td><td>本番の道具の内部の受け渡し</td></tr>
 			<tr><td class="nowrap"><code>AGENT_LAUNCH_TEST_ROOT</code></td><td><code>src/agent-launch/main.ts</code> (<code>cc</code> ・ <code>cx</code> ・ <code>ag</code> 共通)</td><td>プロジェクトを作る置き場。試験は <code>tmp/</code> の下へ差し替える</td><td><code>C:\work\</code></td><td>本番の道具が読む</td></tr>
 			<tr><td class="nowrap"><code>CC_REGISTER_TEST_CLAUDE_JSON</code></td><td><code>src/cc-register</code></td><td>フォルダを登録する先の <code>.claude.json</code></td><td>ホームの <code>.claude.json</code></td><td>本番の道具が読む</td></tr>
 			<tr><td class="nowrap"><code>CC_TEST_STUB_OUT</code></td><td><code>tools/40_test/run-cc-tests.ts</code> が作る代役の <code>claude</code></td><td>受けた引数と <code>CLAUDE</code> で始まる変数の書き出し先</td><td>何も書かない</td><td>試験の側だけ</td></tr>
@@ -219,7 +224,7 @@
 			<tr><td class="nowrap"><code>CONVERT_AUDIO_TEST_VENDOR</code></td><td><code>src/convert-audio</code></td><td>ffmpeg の置き場。同上</td><td><code>_vendor/ffmpeg</code></td><td>本番の道具が読む</td></tr>
 			<tr><td class="nowrap"><code>RUN_ALL_TESTS_TIME_FACTOR</code></td><td><code>tools/40_test/run-safe-push-tests.ts</code></td><td>試験の中の待ち ・ 眠り ・ 判定の時間に掛ける倍率 (1〜4)。<code>run-all-tests.ps1</code> が、始めに測った起動の時間から決めて、試験 1 本ごとに渡す</td><td>1 (延ばさない)</td><td>試験の側だけ</td></tr>
 			<tr><td class="nowrap"><code>SAFE_PUSH_TEST_HOSTNAME</code></td><td><code>src/safe-push</code></td><td>ロックに書くホスト名。別のホストのロックを試す</td><td><code>os.hostname()</code></td><td>本番の道具が読む</td></tr>
-				<tr><td class="nowrap"><code>ISSUE_TEST_TODAY</code></td><td><code>src/issue</code></td><td>今日の日付 (<code>yyyy-mm-dd</code>)。<code>issue new</code> の id の日付と <code>created</code>、<code>issue render</code> のタイトルバーの日付に使う。試験が固定する</td><td>JST の今日</td><td>本番の道具が読む</td></tr>
+				<tr><td class="nowrap"><code>ISSUE_TEST_TODAY</code></td><td><code>src/issue</code></td><td>今日の日付 (<code>yyyy-mm-dd</code>)。<code>issue new</code> の id の日付と <code>created</code>、<code>issue render</code> のタイトルバーの日付に使う。試験が固定する。これがあり <code>AI_AGENT_TOOLS_NUMBERS_DIR</code> が無いと、番号の予約の置き場がプロジェクトの <code>_numbers/</code> になる</td><td>JST の今日</td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_OPEN_LOG</code></td><td><code>src/issue</code></td><td><code>issue view</code> が開くファイルのパスを、アプリを開く代わりに追記するファイル。試験が、窓を開かずに確かめるために使う</td><td>空 (既定のアプリで開く)</td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_OPEN_FAIL</code></td><td><code>src/issue</code></td><td><code>1</code> なら、<code>issue view</code> が「開けなかった」扱いにする (パスを出して終了コード 0)。試験用</td><td>空 (開こうとする)</td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_NOW</code></td><td><code>src/issue</code></td><td>作った日時 (<code>yyyy/mm/dd hh:mm:ss</code>)。<code>issue render</code> が、HTML の末尾に書く日時に使う。試験が固定する</td><td>JST の今</td><td>本番の道具が読む</td></tr>
@@ -240,6 +245,15 @@
 		</tbody>
 	</table>
 	</div>
+	<h2>試験中の印</h2>
+	<p>試験が置き場を渡し忘れると、道具は本物の置き場に書く。それを止めるための印 (課題 <code>i261227-01</code> の決定 370-A ・ 371-A)。</p>
+	<ul>
+		<li><strong>付け方</strong>: ts の試験は、最初の <code>import</code> を <code>./test-mark.ts</code> にする。ps1 の試験は、<code>test-mark.ps1</code> の <code>Set-TestMark</code> で付け、<code>finally</code> で元へ戻す。一括実行も、1 本ごとに子へ渡す。付け忘れは <code>run-test-place-tests.ts</code> が見つける</li>
+		<li><strong>付けるときに、窓に残っている置き場の指定を消す</strong>。残っていると、渡し忘れても「指定がある」と見えるため</li>
+		<li><strong>止まるときの終了コード</strong>: <code>issue</code> は 1 (予約を使う <code>new</code> ・ <code>decide new</code> ・ <code>choice next</code> ・ <code>init --new-id</code> だけ) ・ <code>cc-register</code> と <code>ag-trusted</code> は 3 ・ <code>ui-lock</code> は 5 (<code>UI_LOCK_DIR</code> と <code>UI_LOCK_NAME</code> の両方が要る)。どれも、足りない変数の名前を標準エラーに出す</li>
+		<li><strong>一括実行は、1 本ごとに本物の番号の置き場を前後で比べる</strong>。このリポジトリの <code>tmp/</code> から書かれた予約が増えたら、その試験を不合格にする。ほかの場所からの分は、表示だけ (<code>numbers-guard.ps1</code>)</li>
+		<li><strong>ほかのプロジェクトの試験</strong>は、<code>AI_AGENT_TOOLS_TESTING=1</code> を自分で付けると、同じように守られる</li>
+	</ul>
 	<h2>試験が子に渡す環境</h2>
 	<ul>
 		<li><code>run-cc-tests.ts</code> と <code>run-xx-tests.ts</code> は、子の <code>PATH</code> の先頭に代役の置き場を足す。<code>run-cc-tests.ts</code> は、<code>cc</code> が <code>CLAUDE</code> で始まる変数を消すことを確かめるため、<code>CLAUDECODE</code> ・ <code>CLAUDE_CODE_SESSION_ID</code> 等を子に渡す</li>

@@ -11,6 +11,7 @@
 	- 試験で見られない部分: 別のユーザの同名のプロセス・昇格したプロセス (昇格した ping.exe のコピーは、計画の実測の項目)・PID の再利用
 */
 
+import './test-mark.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

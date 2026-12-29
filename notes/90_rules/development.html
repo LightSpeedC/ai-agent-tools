@@ -151,7 +151,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools の開発の手順</h1>
 		<p class="lead">ツールを直すときに回すテスト、期待値の作り直し、ビルド。使い方は <a href="../../TOOLS-USAGE.html">TOOLS-USAGE</a> を見る。</p>
-		<p class="date">📅 作成: 2026-09-29 / 更新: 2026-11-15</p>
+		<p class="date">📅 作成: 2026-09-29 / 更新: 2026-12-30</p>
 	</div>
 </div>
 
@@ -208,6 +208,10 @@
 PSH_TEST_TARGET="$(pwd -W)/src/psh-rs/target/release/psh.exe" node tools/40_test/run-psh-tests.ts
 # ui-lock の Rust 版に当てる (TS 版とロックを取り合えることも見る)
 UI_LOCK_TEST_TARGET="$(pwd -W)/src/ui-lock-rs/target/release/ui-lock.exe" node tools/40_test/run-ui-lock-tests.ts</code></pre>
+
+	<h2>新しい試験には、始めに印を付ける</h2>
+
+	<p><strong>ts の試験は、最初の <code>import</code> を <code>import './test-mark.ts';</code> にする。</strong>「試験中」の印が付き、置き場を渡し忘れた道具が、本物の置き場に書く前に止まる。ps1 の試験は <code>test-mark.ps1</code> を使う。付け忘れは <code>run-test-place-tests.ts</code> が不合格にする。くわしくは <a href="../50_spec/環境変数.html">環境変数</a> の「試験中の印」。</p>
 
 	<h2>オプションの書式</h2>
 

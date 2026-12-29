@@ -6,6 +6,7 @@
 	本物のプロジェクトには触らない。tmp/ の下に、ケースごとの小さなプロジェクトを作る。
 	日付は、環境変数 ISSUE_TEST_TODAY で固定する。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';

@@ -8,6 +8,7 @@
 	答え合わせの相手は convertFile: 同じ中身を body に持つファイルを convertFile に渡した結果と、
 	convertFragment の結果が一致すること。加えて、単純なものは期待値を手で書く。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

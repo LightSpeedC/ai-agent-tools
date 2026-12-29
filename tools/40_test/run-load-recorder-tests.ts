@@ -9,6 +9,7 @@
 
 	置き場は tmp/。本物の _load-logs には触れない。止める相手は、この試験が起動した番号だけ。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';

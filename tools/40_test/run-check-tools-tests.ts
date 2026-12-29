@@ -18,6 +18,7 @@
 	bun でも node でも走る。中で呼ぶ側の処理系も、いま走っているものに合わせる。
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

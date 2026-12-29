@@ -3,6 +3,7 @@
 	期待値は、利用者に示した形から先に手で書いた (実装の出力から作っていない)。
 	本物のプロジェクトには触らない。tmp/ の下に、ケースごとの小さなプロジェクトを作り、終わったら消す。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

@@ -9,6 +9,7 @@
 	bun でも node でも走る。
 */
 
+import './test-mark.ts';
 import { findBgIssues, fixBgCss, fixBgHtml } from './html-bg-lib.ts';
 
 let pass = 0;

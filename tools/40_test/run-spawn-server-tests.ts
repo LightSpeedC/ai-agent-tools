@@ -5,6 +5,7 @@
 	ファイルを 1 つ書いて終わる短いコマンドにする。窓は一瞬開いて閉じる。
 	立てたサーバーと起動したものは、最後に必ず止める（残ると窓とメモリを食う）。
 */
+import './test-mark.ts';
 import { spawn, spawnSync, execFileSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';

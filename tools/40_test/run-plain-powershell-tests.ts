@@ -4,6 +4,7 @@
 	(試験が子の出力を窓のエンコーディング = CP932 で読み、UTF-8 の日本語を化けさせていた)。
 	素は、bun の入口 (既定) と node の入口 (runners/*-node.cmd) の両方、psh は既定の入口で見る。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

@@ -13,7 +13,7 @@ import { Folders, ItemsRel, NamePattern, SlugMax, TodoHeadRe, isPostReviewHead, 
 import { bodyStart, fenceLines, scanTodos, skipPrefix, startsWithSkip, toWordForm, withMark } from './todo.ts';
 import { FieldKeys, KeyOrder, StampKeys, fieldLines, isRealClosed, isRealDateTime, splitIssue } from './meta.ts';
 import { writeAtomic } from '../lib/write-atomic.ts';
-import { OldIdFileName, UuidFileName, mainFolderName, copyUuid, maxReserved, numbersBaseOf, prune, readProjectFile, reserve, uuidFileText } from './numbers.ts';
+import { OldIdFileName, UuidFileName, mainFolderName, copyUuid, maxReserved, numbersBaseOf, numbersPlaceProblem, prune, readProjectFile, reserve, uuidFileText } from './numbers.ts';
 
 /** 引数の誤り。終了コード 5 */
 export class UsageError extends Error {}
@@ -102,6 +102,7 @@ export function compareId(a: string, b: string): number {
  * 古い project-id.txt があれば、乱数を変えずに project-uuid.txt へ移し、古いほうを消す (moved)
  */
 export function initProject(root: string, newId: boolean): { rel: string; result: 'created' | 'exists' | 'replaced' | 'moved' } {
+	if (newId) requireNumbersPlace();
 	const rel = ItemsRel + '/' + UuidFileName;
 	const file = path.join(itemsDirOf(root), UuidFileName);
 	const oldFile = path.join(itemsDirOf(root), OldIdFileName);
@@ -121,6 +122,12 @@ export function initProject(root: string, newId: boolean): { rel: string; result
 	// 前の uuid の予約を、新しい uuid の名前に写す (222-A)
 	if (current?.uuid) copyUuid(root, current.uuid, uuid, projectId);
 	return { rel, result: current !== null ? 'replaced' : 'created' };
+}
+
+/** 予約を使う操作は、何かを書く前にこれを呼ぶ。試験中の印があるのに置き場の指定が無ければ、失敗にする (i261227-01 の決定 370-A) */
+export function requireNumbersPlace(): void {
+	const problem = numbersPlaceProblem();
+	if (problem !== null) throw new Failure(problem);
 }
 
 /** 番号の予約の置き場。キーを決められなければ (project-uuid.txt を作ったあとなので、ふつうは起きない) 失敗にする */
@@ -199,6 +206,7 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 
 	// 保管 (archived/) は、グループに課題を立てる妨げにしない (i261109-04-d4。112-A ・ 215-A を改めた)
 
+	requireNumbersPlace();
 	// 無いときだけ作る。古い project-id.txt を移すのは issue init の役目 (同時の new で移し合わないため)
 	const createdProjectId = readProjectFile(root) === null && initProject(root, false).result === 'created';
 
@@ -213,7 +221,7 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 	for (let n = Math.max(1, Math.floor(maxNumber(root, date6)) + 1, Math.floor(reservedMax) + 1); n <= NumberMax; n++) {
 		const id = `i${date6}-${nnOf(n)}`;
 		if (hasFileWithId(root, id)) continue;
-		if (!reserve(base, 'ids', id, { kind: 'issue', title })) continue;
+		if (!reserve(base, 'ids', id, { kind: 'issue', title, root: path.resolve(root) })) continue;
 		{
 			// 予約を取る間に、別の new が作り終えていないかを、もう一度見る
 			if (hasFileWithId(root, id)) continue;

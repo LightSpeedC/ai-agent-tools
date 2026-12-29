@@ -9,6 +9,7 @@
 	本物の記録 (_run-all-times.json 等) には触れない。止める相手は、この試験が起動した番号だけ。
 	bun でも node でも走る。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -52,7 +53,7 @@ function recorderPids(): number[] {
 // 写しを作る
 fs.mkdirSync(copy, { recursive: true });
 fs.mkdirSync(path.join(work, 'bin'), { recursive: true });
-for (const f of ['suite-runner.ps1', 'load-recorder.ps1', 'load-recorder-start.ps1', 'invoke-with-timeout.ps1', 'run-with-log.ps1']) fs.copyFileSync(path.join(here, f), at(f));
+for (const f of ['suite-runner.ps1', 'test-mark.ps1', 'numbers-guard.ps1', 'load-recorder.ps1', 'load-recorder-start.ps1', 'invoke-with-timeout.ps1', 'run-with-log.ps1']) fs.copyFileSync(path.join(here, f), at(f));
 // 起動の時間は、すぐ返す代役にする (本当に測ると、下の待ちの中に入る)。測った回数を残す
 fs.writeFileSync(at('startup-factor.ps1'), '\ufeff' + fs.readFileSync(path.join(here, 'startup-factor.ps1'), 'utf8').replace(/^\ufeff/, '')
 	+ "\r\nfunction Measure-StartupMs { [System.IO.File]::AppendAllText((Join-Path $PSScriptRoot 'measured.txt'), 'x'); 45, 60, 50 }\r\n", 'utf8');

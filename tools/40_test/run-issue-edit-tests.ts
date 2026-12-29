@@ -9,6 +9,7 @@
 
 	人を表す値は example.com のような仮の値にする（共通ルール「テストのルール」）。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

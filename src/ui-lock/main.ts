@@ -24,6 +24,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../lib/write-atomic.ts';
+import { missingTestPlace } from '../lib/test-place.ts';
 
 const EXIT_BUSY = 1;
 const EXIT_WAIT_TIMEOUT = 3;
@@ -515,6 +516,9 @@ async function release(args: string[]): Promise<number> {
 
 async function main(argv: string[]): Promise<number> {
 	if (argv.length === 0 || argv[0] === '--help' || argv[0] === '-h') { console.log(USAGE); return argv.length === 0 ? EXIT_BAD_ARGS : 0; }
+	// 試験中の印があるのに、記録の置き場かロックの名前の指定が無ければ、ロックを取る前に止まる (i261227-01 の決定 370-A)
+	const problem = missingTestPlace(['UI_LOCK_DIR'], ['UI_LOCK_NAME']);
+	if (problem !== null) { console.error('[NG] ' + problem); return EXIT_BAD_ARGS; }
 	try {
 		if (argv[0] === 'status') return await status();
 		if (argv[0] === 'run') return await run(argv.slice(1));

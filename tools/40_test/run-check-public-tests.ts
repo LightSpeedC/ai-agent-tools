@@ -11,6 +11,7 @@
 	**伏せるための道具が漏らす側にまわってはいけない。**
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

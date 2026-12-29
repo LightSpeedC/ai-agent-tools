@@ -8,6 +8,7 @@
 	whisper は無音から「ご視聴ありがとうございました」のような文を作るため、
 	合成した無音では書き起こしの中身を確かめられない。ファイルが出たことだけを見る。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

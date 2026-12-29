@@ -16,6 +16,11 @@ param(
 	[string]$Target
 )
 
+# 試験中の印 (i261227-01 の決定 370-A)。どう終わっても元へ戻すため、最後までを try で囲む。囲みの中は字下げしていない
+. (Join-Path $PSScriptRoot 'test-mark.ps1')
+$TestMark = Set-TestMark
+try {
+
 $ErrorActionPreference = 'Stop'
 
 # コンソールのコードページは変えない（窓に残り、隣のプロセスを化けさせる）。
@@ -399,3 +404,5 @@ Assert-Equal 'med: --lines 無しの digest が一致（末尾改行）' 0 $r.Co
 Write-Host ''
 Write-Host ('結果: ' + $script:Pass + ' 件成功 / ' + $script:Fail + ' 件失敗')
 if ($script:Fail -gt 0) { exit 1 } else { exit 0 }
+
+} finally { Restore-TestMark $TestMark }

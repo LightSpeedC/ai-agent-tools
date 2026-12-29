@@ -11,6 +11,7 @@
 	  ・失敗（ファイルが無い・壊れている）は登録を飛ばして終了コード 0。飛ばしたことを 1 行出す
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';

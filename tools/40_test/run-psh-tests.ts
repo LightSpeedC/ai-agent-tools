@@ -12,6 +12,7 @@
 	（Rust 版。計画 p260929-01）。同じケースを両方に当てて、動きが同じことを見る。
 */
 
+import './test-mark.ts';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';

@@ -3,6 +3,7 @@
 	握られたフォルダ (子の作業フォルダ) を、待って消せること。握られたまま上限を超えたら、エラーを投げること。bun ・ node で同じ。
 	本物のプロジェクトには触らない。tmp/ の下に作り、終わったら消す。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';

@@ -17,6 +17,7 @@
 
 	終了コードは 0（外れなし）・ 1（外れあり）。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';

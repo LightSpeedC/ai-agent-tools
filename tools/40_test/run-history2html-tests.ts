@@ -10,6 +10,7 @@
 	伏せ字は、書き出した後の全体をもう一度検査する 2 段目まで確かめる。
 	1 段目をわざと外す（HISTORY2HTML_TEST_NO_MASK）と、2 段目が止めること。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

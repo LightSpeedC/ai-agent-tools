@@ -5,6 +5,7 @@
 	本物のプロジェクトには触らない。tmp/ の下に、ケースごとの小さなプロジェクトを作る。
 	時刻は環境変数 ISSUE_TEST_NOW (yyyy-mm-dd hh:mm、JST) で固定する。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

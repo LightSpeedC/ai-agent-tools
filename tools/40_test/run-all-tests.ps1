@@ -122,6 +122,8 @@ $Suites = @(
 	@{ Name = '試験の時間の上限'; Script = 'run-timeout-tests.ts' },
 	# 一括実行の部品: 起動に失敗しても残りを続ける ・ 失敗した回を足していく (決定 324-A ・ 329-A)
 	@{ Name = '一括実行の部品'; Script = 'run-suite-runner-tests.ts' },
+	# 試験中の印があるのに置き場の指定が無ければ、道具が止まる ・ 印の付け忘れ (i261227-01 の決定 370-A)
+	@{ Name = '試験中の印と置き場'; Script = 'run-test-place-tests.ts' },
 	# 起動の時間から倍率を決め、上限と待ちを延ばす (i261226-01 の決定 341-A)
 	@{ Name = '起動の時間と倍率'; Script = 'run-startup-factor-tests.ts' },
 	# 夜の全件の途中で親が止められたら、本体も止まり、中断と記録する (i261221-01 の決定 339-A)。写しを tmp/ に作って流す

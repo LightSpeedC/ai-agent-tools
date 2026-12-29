@@ -7,6 +7,7 @@
 	期待値は、決めた仕様から先に手で書いた (実装の出力から作っていない)。
 	process.execPath で src/check-markdown/main.ts を動かすので、bun でも node でも流せる。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';

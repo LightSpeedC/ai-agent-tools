@@ -8,6 +8,7 @@
 	環境変数 XX_TEST_TARGET に exe のパスがあればそれを試す。無ければ src/xx/target/release/xx.exe。
 */
 
+import './test-mark.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';

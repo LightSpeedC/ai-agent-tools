@@ -1,6 +1,6 @@
 /** 基本の操作: check・init・new・show・choice */
 import { SincePattern, checkProject, findProjectRoot } from './check.ts';
-import { Failure, UsageError, initProject, newIssue, showIssue, todayJst } from './ops.ts';
+import { Failure, UsageError, initProject, newIssue, requireNumbersPlace, showIssue, todayJst } from './ops.ts';
 import { nextChoice } from './numbers.ts';
 import { ExitOk, ExitFailed } from './exit.ts';
 import { parseOptions, resolveExistingDir, existingRoot, bodyOf } from './args.ts';
@@ -109,6 +109,7 @@ export function runChoice(rest: string[]): number {
 	if (sub !== 'next') throw new UsageError(sub === undefined ? 'choice の操作が要る (next)' : '知らない choice の操作: ' + sub);
 	const o = parseOptions(rest.slice(1), { valued: ['--root'], flags: ['--json'], positionals: 0 });
 	const root = existingRoot(o);
+	requireNumbersPlace();
 	const n = nextChoice(root, todayJst());
 	if (n === null) throw new Failure('選択肢の番号を取れなかった (project-uuid.txt が無いなら issue init で作る)');
 	if (o.flags.has('--json')) console.log(JSON.stringify({ number: n }));

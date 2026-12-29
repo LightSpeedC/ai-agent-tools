@@ -11,6 +11,9 @@
 . (Join-Path $PSScriptRoot 'load-recorder-start.ps1')
 # 起動の時間と倍率 (Measure-StartupMs ・ Get-TimeFactor)
 . (Join-Path $PSScriptRoot 'startup-factor.ps1')
+# 試験中の印 (Set-TestMark ・ Restore-TestMark) と、本物の番号の置き場の前後の比べ (i261227-01 の決定 370-A ・ 371-A)
+. (Join-Path $PSScriptRoot 'test-mark.ps1')
+. (Join-Path $PSScriptRoot 'numbers-guard.ps1')
 
 # 1 本ごとの上限に掛ける倍率。決めるまでは 1 (今までの上限のまま)
 $script:TimeFactor = 1.0
@@ -58,24 +61,31 @@ function Invoke-Suite($suite, [string]$file, [string]$argLine, [string]$label) {
 	$limit = if ($suite.ContainsKey('TimeoutSec')) { $suite.TimeoutSec } else { $DefaultTimeoutSec }
 	$limit = [int][math]::Ceiling([math]::Round($limit * $script:TimeFactor, 6))
 	Write-Progress-File $label
+	# 所要時間に混ざらないよう、一覧は計る前と計った後に取る。見る置き場は、印を付けて指定を消す前に決める
+	$numbersTop = Get-NumbersTop
+	$numbersBefore = Get-NumbersSnapshot $numbersTop
+	$numbersSince = Get-Date
 	$sw = [System.Diagnostics.Stopwatch]::StartNew()
 	$startError = $null
 	$code = 0
 	# 試験の中の待ちも同じ倍率で延ばせるよう、子に渡す。どう終わっても消し、窓に残さない
 	$env:RUN_ALL_TESTS_TIME_FACTOR = [string]$script:TimeFactor
+	$mark = Set-TestMark
 	try {
 		& $Invoke -FilePath $file -ArgumentLine $argLine -TimeoutSec $limit -Name $label
 		$code = $LASTEXITCODE
 	} catch {
 		$startError = $_.Exception.Message
 		Write-Host ('❌ ' + $label + ': 実行できませんでした（次へ進みます）: ' + $startError) -ForegroundColor Red
-	} finally { $env:RUN_ALL_TESTS_TIME_FACTOR = $null }
+	} finally { $env:RUN_ALL_TESTS_TIME_FACTOR = $null; Restore-TestMark $mark }
 	# 親が居なくなった間に流れていた 1 本は、出力先が切れて落ちることがあるので、結果に数えない
 	Exit-IfInterrupted ($label + ' の途中')
 	$script:Times[$label] = [math]::Round($sw.Elapsed.TotalSeconds, 1)
 	if ($null -ne $startError) { $script:failed += ($label + ' (実行できず)') }
 	elseif ($code -eq 124) { $script:failed += ('⏱️ ' + $label) }
 	elseif ($code -ne 0) { $script:failed += $label }
+	# 試験の失敗と重なったら、両方を足す
+	if (Test-NumbersWritten $numbersTop $numbersBefore $label $numbersSince) { $script:failed += ($label + ' (本物の番号の置き場に書いた)') }
 }
 
 # 失敗した回を、1 行 1 件の JSON で足していく（i261119-01 の決定 329-A）。失敗が無い回は足さない。

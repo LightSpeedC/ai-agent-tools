@@ -5,6 +5,7 @@
 	  todo-log: やるこの行が [未] ・ [着手] で、字数が上限 (既定 200) を超え、日時 (yyyy-mm-dd ・ hh:mm) を含むと警告 (行番号を出す)。todo-long とは重ねない。
 	本物のプロジェクトには触らない。tmp/ の下に、ケースごとの小さなプロジェクトを作り、終わったら消す。
 */
+import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
