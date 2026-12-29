@@ -23,6 +23,12 @@ if ([Console]::IsInputRedirected) {
 
 $ErrorActionPreference = "Stop"
 
+# 試験中の印があれば、必ず止まる (i261227-01 の決定 372-A)。書く先を差し替える変数が無く、試験から呼ぶと本物に書くため
+if ($env:AI_AGENT_TOOLS_TESTING -eq '1') {
+	[Console]::Error.WriteLine('[NG] 試験中の印 (AI_AGENT_TOOLS_TESTING) があるので、止めた。codex-trusted は本物の設定 (~/.codex/config.toml) に書くため、試験では代役を使う')
+	exit 3
+}
+
 function Get-CanonicalProjectPaths {
 	param([string]$InputPath)
 

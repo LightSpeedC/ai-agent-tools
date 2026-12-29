@@ -16,7 +16,7 @@ function Set-MarkVariable([string]$name, $value) {
 
 function Set-TestMark {
 	$saved = @{}
-	foreach ($name in 'AI_AGENT_TOOLS_TESTING', 'AI_AGENT_TOOLS_NUMBERS_DIR', 'ISSUE_TEST_TODAY', 'CC_REGISTER_TEST_CLAUDE_JSON', 'AG_TRUSTED_TEST_FILE', 'UI_LOCK_DIR', 'UI_LOCK_NAME') {
+	foreach ($name in 'AI_AGENT_TOOLS_TESTING', 'AI_AGENT_TOOLS_NUMBERS_DIR', 'ISSUE_TEST_TODAY', 'CC_REGISTER_TEST_CLAUDE_JSON', 'AG_TRUSTED_TEST_FILE', 'UI_LOCK_DIR', 'UI_LOCK_NAME', 'AGENT_LAUNCH_TEST_ROOT') {
 		$saved[$name] = [Environment]::GetEnvironmentVariable($name)
 		Set-MarkVariable $name $null
 	}

@@ -8,7 +8,8 @@
 	窓のタイトルは <入口のコマンド名> <フォルダ名>。
 
 	試験が差し替えられる環境変数 (本番では指定しない):
-	  AGENT_LAUNCH_TEST_ROOT   置き場。未設定のとき C:\work\
+	  AGENT_LAUNCH_TEST_ROOT   置き場。未設定のとき C:\work\。
+	                           試験中の印があるのに未設定なら、終了コード 3 で止まる (i261227-01 の決定 372-A)
 	  AGENT_LAUNCH_TEST_HOME   履歴の置き場 (ホーム)。未設定のとき本物のホーム
 	  AGENT_LAUNCH_TEST_HIDE   1 のとき、窓を作らず、非表示のまま番人を動かす (共通ルール
 	                           「窓が要る試験は、非表示で裏に回す」)
@@ -25,6 +26,7 @@ import { hasHistory, type Agent } from './history.ts';
 import { keeperCommand, keeperEnv, launchSpec, startArgs, windowTitle, type Env } from './launch.ts';
 import { pickFolder } from './pick.ts';
 import { launch } from '../spawn-server-ts/create-process.ts';
+import { missingTestPlace } from '../lib/test-place.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const keeperPath = path.join(here, 'keeper.cmd');
@@ -33,6 +35,7 @@ const Agents: Agent[] = ['cc', 'cx', 'ag'];
 
 const ExitBadArgs = 2;
 const ExitNoRoot = 1;
+const ExitNoTestPlace = 3;
 
 /** claude 用: フォルダを ~/.claude.json に登録する (初回の信頼の確認を出さない)。失敗しても起動する */
 function registerForClaude(dir: string): void {
@@ -68,6 +71,12 @@ async function main(argv: string[]): Promise<number> {
 	if (name == null || name === '') {
 		console.error('[NG] プロジェクト名を指定してください。(例: ' + agent + ' 名前)');
 		return ExitBadArgs;
+	}
+	// 指定を忘れると、本物の置き場にフォルダを作り、エージェントまで起こす。何かを作る前に止める
+	const problem = missingTestPlace(['AGENT_LAUNCH_TEST_ROOT']);
+	if (problem !== null) {
+		console.error('[NG] ' + problem);
+		return ExitNoTestPlace;
 	}
 	const root = process.env.AGENT_LAUNCH_TEST_ROOT ?? 'C:\\work\\';
 	if (!fs.existsSync(root)) {

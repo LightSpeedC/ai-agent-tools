@@ -1,7 +1,8 @@
 /*
 	「試験中」の印と、置き場の指定の試験 (i261227-01 の決定 370-A)。
 
-	・印があって指定が無ければ、本物の置き場に書く道具 (issue ・ cc-register ・ ag-trusted ・ ui-lock) が、何も書かずに止まる
+	・印があって指定が無ければ、本物の置き場に書く道具 (issue ・ cc-register ・ ag-trusted ・ ui-lock ・
+	  agent-launch ・ codex-trusted。後の 2 つは決定 372-A) が、何も書かずに止まる
 	・印が無いときの動きは変わらない
 	・印が、env を渡さない子にも、cmd を挟んだ子にも届く
 	・試験のファイルの全部が、始めに印を付けている (付け忘れの検査)
@@ -175,6 +176,50 @@ const ag = src('ag-trusted', 'main.ts');
 	check('印が無いときの空の指定は、今までどおり 3 で止まる (本物に書かない)', e.code === 3 && snapshot(p.home) === before, e);
 	ts(ag, [], p.dir, p.env(noAgy));
 	check('印が無ければ、設定に信頼を書き足す (今までどおり)', snapshot(p.home) !== before, snapshot(p.home));
+}
+
+console.log('--- agent-launch (cc ・ cx ・ ag の入口)');
+{
+	const main = src('agent-launch', 'main.ts');
+	// 置き場は、ホームでなく固定の場所 (C:\\work) なので、偽にできない。判定が無い版を流すと、本物に書いてエージェントを起こすので、流さない
+	const guarded = fs.readFileSync(main, 'utf8').includes("missingTestPlace(['AGENT_LAUNCH_TEST_ROOT'])");
+	check('置き場の指定を見る判定がある (無ければ、本物に書くので流さない)', guarded);
+	if (guarded) {
+		const p = place('launch');
+		// 判定が効かなくなっても害が小さいように、既にあるフォルダの名前を渡し、窓を出さず、PATH を空にする
+		const empty = path.join(p.dir, 'empty');
+		fs.mkdirSync(empty);
+		const safe: Env = { PATH: empty, Path: empty, AGENT_LAUNCH_TEST_HIDE: '1', AGENT_LAUNCH_TEST_HOME: p.home };
+		for (const agent of ['cc', 'cx', 'ag']) {
+			const r = ts(main, [agent, path.basename(root)], p.dir, p.env({ ...Mark, ...safe }));
+			check(agent + ': 印があって指定が無ければ、3 で止まり、起動しない', stopped(r, 3, 'AGENT_LAUNCH_TEST_ROOT') && !r.out.includes('で起動します') && snapshot(p.home) === '', r);
+		}
+		const e = ts(main, ['cx', path.basename(root)], p.dir, p.env({ ...Mark, ...safe, AGENT_LAUNCH_TEST_ROOT: '' }));
+		check('空の指定は、印があるとき、指定が無いとみなす', stopped(e, 3, 'AGENT_LAUNCH_TEST_ROOT'), e);
+		const n = ts(main, ['cx', path.basename(root)], p.dir, p.env({ ...safe, AGENT_LAUNCH_TEST_ROOT: '' }));
+		check('印が無いときの空の指定は、今までどおり 1 で止まる (本物に書かない)', n.code === 1 && !n.out.includes('で起動します'), n);
+		const b = ts(main, ['xx', 'a'], p.dir, p.env(Mark));
+		check('引数の誤りは、印があっても今までどおり 2', b.code === 2, b);
+	}
+}
+
+console.log('--- codex-trusted');
+{
+	const p = place('codex');
+	const script = path.join(root, 'bin', 'codex-trusted.ps1');
+	const shell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+	// 本物の codex を起こさないよう、PATH を代役のフォルダだけにする
+	const stub = path.join(p.dir, 'stub');
+	fs.mkdirSync(stub);
+	fs.writeFileSync(path.join(stub, 'codex.cmd'), '@exit /b 7\r\n');
+	const codex = (more: Env): Result => run(shell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], p.dir, p.env({ PATH: stub, Path: stub, ...more }));
+	const config = path.join(p.home, '.codex');
+	const r = codex(Mark);
+	check('印があれば、必ず 3 で止まる (置き場を差し替える変数が無いため)。~/.codex を作らず、codex を起こさない', stopped(r, 3, '~/.codex/config.toml') && !fs.existsSync(config), r);
+	if (/^(?:c:\\work|w:)\\/i.test(p.dir)) {
+		const n = codex({});
+		check('印が無ければ、設定に信頼を書き足して codex を起こす (今までどおり)', n.code === 7 && fs.existsSync(path.join(config, 'config.toml')), n);
+	} else console.log('  ⬜ このリポジトリが codex-trusted の対象の場所に無いので、印が無いときの動きは確かめていない');
 }
 
 // ui-lock は、ts 版と、ビルドしてあれば Rust 版の両方を見る
