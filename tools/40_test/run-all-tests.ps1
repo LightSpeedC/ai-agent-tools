@@ -106,7 +106,8 @@ $Suites = @(
 	# 課題管理ツール issue の済にした日 (closed) ・ 着手にした日 (started): set の書き込み ・ check ・ archive --closed-before ・ stats ・ backfill-closed (i261120-01。決定 287-D)
 	@{ Name = 'issue (done)'; Script = 'run-issue-done-tests.ts' },
 	# ps1 の試験 (html2md ・ text ・ convert-encoding) を、素の Windows PowerShell 5.1 (bun ・ node の入口) と psh の両方で流して、全件が通ること (i261119-01。夜 3 時のタスクが素で流す)
-	@{ Name = 'ps1 の試験 (素の PowerShell ・ psh)'; Script = 'run-plain-powershell-tests.ts'; TimeoutSec = 900 },
+	# 道具を bun と node の両方で起こす確かめは、この試験の中で行う。外側の処理系を変えても中は同じなので、1 周でよい (i261226-01 の 362)
+	@{ Name = 'ps1 の試験 (素の PowerShell ・ psh)'; Script = 'run-plain-powershell-tests.ts'; Once = $true; TimeoutSec = 900 },
 	# 課題管理ツール issue のフェーズ 3a: render (Markdown → HTML ・ 画像 ・ --standalone ・ 同じ中身なら書かない)
 	@{ Name = 'issue (render)'; Script = 'run-issue-render-tests.ts' },
 	# 課題管理ツール issue のフェーズ 3b: view (開く) ・ 更新の操作の最後の自動の作り直し ・ check の .gitignore の検査
@@ -364,7 +365,8 @@ foreach ($suite in $Suites) {
 			continue
 		}
 		# 入っている処理系すべてで回す。片方で通っても、もう片方で落ちうる。
-		# Once は、処理系に左右されない外の道具（ブラウザ等）を呼ぶだけのもの。1 周目だけ回す
+		# Once は、試験を流す処理系に左右されないもの。1 周目だけ回す。
+		# 外の道具（ブラウザ等）を呼ぶだけのものと、中で両方の処理系を起こすもの（ps1 の試験）が当たる
 		$runners = if ($suite.ContainsKey('Once')) { @($TsRunners[0]) } else { $TsRunners }
 		foreach ($runner in $runners) {
 			Write-Host ('--- ' + $suite.Name + '（' + $runner + '）') -ForegroundColor DarkGray
