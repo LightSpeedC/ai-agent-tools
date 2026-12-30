@@ -84,6 +84,8 @@ $Suites = @(
 	@{ Name = 'convert-audio'; Script = 'run-convert-audio-tests.ts' },
 	# 複数の場所から書き換えられるリポジトリの同期。裸のリポジトリと clone 2 つで、ロック ・ 衝突 ・ 時間切れまで見る
 	@{ Name = 'safe-push'; Script = 'run-safe-push-tests.ts'; TimeoutSec = 900 },
+	# 取り込みの途中で止まった後の次の回 (i261227-02 の 364-A)。半端な中身を送らないことと、誤って止めないことを見る
+	@{ Name = 'safe-push (途中で止まった後)'; Script = 'run-safe-push-stop-tests.ts'; TimeoutSec = 900 },
 	# src/ を直す前に試験を変えていなければ知らせるフック (i261111-04)。一時の git リポジトリで、知らせる・知らせない・壊れた入力・登録を見る
 	@{ Name = 'remind-test-first'; Script = 'run-remind-test-first-tests.ts' },
 	# 課題管理ツール issue のフェーズ 1: 課題ファイルの形と issue check。小さなプロジェクトを tmp/ に作って検査する
@@ -232,7 +234,7 @@ $failed = @()
 	上限は、ふつうにかかる時間の数倍にする。重い試験は、Suites の TimeoutSec で個別に決める。
 
 	実測 (2026-10-25。1 本の最長): ビューア 90 秒 ・ transcribe 80 秒 ・ safe-push 58 秒 ・ そのほか 25 秒以下。
-	既定 120 秒 (最長の約 5 倍)。ビューア 600 秒 ・ transcribe 300 秒 (どちらも 4 〜 7 倍) ・ safe-push 900 秒 (時間切れを待つ試験を足した。4 倍の PC で node 43 分 ・ bun 48 分。i261227-02)
+	既定 120 秒 (最長の約 5 倍)。ビューア 600 秒 ・ transcribe 300 秒 (どちらも 4 〜 7 倍) ・ safe-push 900 秒 (時間切れを待つ試験を足した。4 倍の PC で node 43 分 ・ bun 48 分。i261227-02) ・ safe-push (途中で止まった後) 900 秒 (4 倍の PC で 7 〜 9 分、1 倍で 2 分ほどの見込み。git の起動が 5 倍遅い夜でも、4 倍の PC で 41 分の見込み)
 	どれも速い PC での値。遅い PC では、始めに測った起動の時間から倍率を出して延ばす (startup-factor.ps1。決定 341-A)
 #>
 $DefaultTimeoutSec = 120

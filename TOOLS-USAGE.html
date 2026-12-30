@@ -1058,8 +1058,9 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		<li>上流の控え (<code>refs/remotes/…</code>) が手元に無いときは、送る件数を数えずに push を試し、出力に「push を試しました」と書く。強制はしないので、上流が先に進んでいれば拒否されて終了コード 4。GitHub 側で消されたブランチへ送ると、ブランチが作り直されることがある</li>
 		<li>git は 1 回ごとに 60 秒、一続き全体は 3 分で打ち切る。<strong>reset --hard ・ stash ・ checkout -- は使わない。git の設定は書き換えない</strong>（読むだけ）</li>
 		<li><strong>打ち切ったときは、その回が残した index.lock と rebase の途中の状態を、その場で片付ける。</strong>前の回やほかのプロセスの残り、自分のものと確かめられないものは、消さずに知らせる</li>
-		<li>取り込みの間だけ、git の動きの記録を <code>.git/safe-push-trace.txt</code> に置く。safe-push が強制終了されると残ることがあるが、次の取り込みで消える</li>
+		<li>取り込みの間だけ、印 (<code>.git/safe-push-pull.json</code>) と、git の動きの記録 (<code>.git/safe-push-trace.txt</code>) を置く。取り込みが途中で止まると残り、次の回が、作業フォルダが半端かを確かめるのに使う</li>
 		<li><strong>始めに rebase の途中の状態が残っていれば、何もせずに止まる</strong>（終了コード 3）。add も commit も取り消しもしない。出力の手順のとおり、人が片付ける</li>
+		<li><strong>前の取り込みが途中で止まり、作業フォルダが半端なら、何もせずに止まる</strong>（終了コード 3。「取り込みの途中で止まったとき」）</li>
 		<li>出力は 1 行。件数とファイル名だけを出し、<strong>ホスト名も中身も出さない</strong>。成功は標準出力、失敗は標準エラー</li>
 		<li><strong>Bash から直接呼んでよい</strong>。UTF-8 で出すため化けない。<code>psh</code> で包まない</li>
 	</ul>
@@ -1080,6 +1081,18 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 	<div class="callout callout-important">
 		<p><strong>終了コードに 2 を使わない。</strong>Stop フックは終了コード 2 を「終わらずに続ける」と読む。ほかのツールは引数の誤りを 2 にしているが、このツールはフックから呼ばれるので変えてある。</p>
 	</div>
+
+	<h2>取り込みの途中で止まったとき</h2>
+	<p>取り込みが途中で止まると、一部のファイルだけが新しくなった、半端な作業フォルダが残ることがある。そのまま送ると、半端な中身や、手元で書いた変更を打ち消す中身が送られるので、<strong>safe-push は、何も送らずに終了コード 3 で止まる</strong>。出力に「取り込みの途中で止まり、作業フォルダが半端です」と出る。</p>
+	<div class="callout callout-important">
+		<p><strong>ファイルを消したり戻したりせず、出力の 1 行をそのまま、利用者か ai-agent-tools に知らせる。</strong>自分が書いた分が、対象のファイルに混ざっていることがある。<code>.git</code> の中の印 ・ 記録 ・ 一覧 ・ <code>index.lock</code> も消さない。</p>
+	</div>
+	<ul>
+		<li><strong>止まる条件</strong>: 前の取り込みが無事に終わっておらず、取り込みで変わるはずのファイルに、いま違いがあるとき。強制終了されたときのほか、書き換えるファイルを別のアプリが開いていて、取り込みが失敗したときにも起きる</li>
+		<li><strong>止まらないとき</strong>: 取得 (回線) の失敗、ぶつかって取り消した回、取り込みの間に同じファイルへ書かれて git が始める前に断った回、取り込みと関係ないファイルへの書き込みだけのとき。次の回は、ふつうに同期する</li>
+		<li>止まった後に、取り込みで変わるファイルへ書いた正しい変更があっても、見分けられないので止まる</li>
+		<li>対象の名前は、<code>.git/safe-push-restore.txt</code> (取り込む前へ戻すファイル) と <code>.git/safe-push-remove.txt</code> (取り込みで出来たファイル) にある。作業フォルダが元どおりになれば、次の回が印も一覧も消して同期する</li>
+	</ul>
 
 	<h2>同期の間に書いた変更が消えることがある</h2>
 	<div class="callout callout-warning">
