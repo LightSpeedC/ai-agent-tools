@@ -1055,7 +1055,11 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		<li><strong>名指しのときは、名指し以外の変更を載せない。</strong>名指し以外の<strong>追跡しているファイルの書きかけ</strong>が残っているときは、<strong>取り込まず</strong>、commit と push だけを試す。別の clone が先に push していれば、push が拒否されて終了コード 4（書きかけが commit されるか無くなってから、取り込まれて送られる）</li>
 		<li>commit のメッセージは <code>safe-push yyyy/mm/dd hh:mm:ss</code>（JST）で固定</li>
 		<li><strong>push は、やり直さない。</strong>失敗したらエラーで、commit は手元に残り、次の回が送る。浅い clone で取り込みが失敗したときだけ、<code>fetch --unshallow</code> のあと 1 回やり直す</li>
+		<li>上流の控え (<code>refs/remotes/…</code>) が手元に無いときは、送る件数を数えずに push を試し、出力に「push を試しました」と書く。強制はしないので、上流が先に進んでいれば拒否されて終了コード 4。GitHub 側で消されたブランチへ送ると、ブランチが作り直されることがある</li>
 		<li>git は 1 回ごとに 60 秒、一続き全体は 3 分で打ち切る。<strong>reset --hard ・ stash ・ checkout -- は使わない。git の設定は書き換えない</strong>（読むだけ）</li>
+		<li><strong>打ち切ったときは、その回が残した index.lock と rebase の途中の状態を、その場で片付ける。</strong>前の回やほかのプロセスの残り、自分のものと確かめられないものは、消さずに知らせる</li>
+		<li>取り込みの間だけ、git の動きの記録を <code>.git/safe-push-trace.txt</code> に置く。safe-push が強制終了されると残ることがあるが、次の取り込みで消える</li>
+		<li><strong>始めに rebase の途中の状態が残っていれば、何もせずに止まる</strong>（終了コード 3）。add も commit も取り消しもしない。出力の手順のとおり、人が片付ける</li>
 		<li>出力は 1 行。件数とファイル名だけを出し、<strong>ホスト名も中身も出さない</strong>。成功は標準出力、失敗は標準エラー</li>
 		<li><strong>Bash から直接呼んでよい</strong>。UTF-8 で出すため化けない。<code>psh</code> で包まない</li>
 	</ul>
@@ -1066,8 +1070,8 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		<thead><tr><th>コード</th><th>意味</th></tr></thead>
 		<tbody>
 			<tr><td class="num">0</td><td>同期した、載せるものも取り込むものも無かった、またはロックが取れず飛ばした（出力で区別する）</td></tr>
-			<tr><td class="num">1</td><td>そのほかの失敗（commit の失敗 ・ git が時間切れ ・ 取り込みの失敗 ・ 一続き全体の上限）</td></tr>
-			<tr><td class="num">3</td><td>取り込みでぶつかった。ぶつかったファイル名を出す。手元の commit と変更は残してある（人の対応が要る）</td></tr>
+			<tr><td class="num">1</td><td>そのほかの失敗（commit の失敗 ・ git が時間切れ ・ 取り込みの失敗 ・ 一続き全体の上限 ・ 送るものを数えられない）</td></tr>
+			<tr><td class="num">3</td><td>人の対応が要る。取り込みでぶつかった（ぶつかったファイル名を出す） ・ rebase や取り込みの途中の状態が残っている</td></tr>
 			<tr><td class="num">4</td><td>push に失敗した（認証 ・ 回線 ・ 拒否）</td></tr>
 			<tr><td class="num">5</td><td>引数や置き場の誤り（clone の最上位でない ・ 上流が無い ・ detached ・ パスが外 ・ 存在しない）</td></tr>
 		</tbody>
@@ -1076,6 +1080,16 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 	<div class="callout callout-important">
 		<p><strong>終了コードに 2 を使わない。</strong>Stop フックは終了コード 2 を「終わらずに続ける」と読む。ほかのツールは引数の誤りを 2 にしているが、このツールはフックから呼ばれるので変えてある。</p>
 	</div>
+
+	<h2>同期の間に書いた変更が消えることがある</h2>
+	<div class="callout callout-warning">
+		<p><strong>取り込みの間に、追跡しているファイルへ書いた変更は、消えることがある。</strong>ぶつかったとき ・ 取り込みが打ち切られたときに、<code>git rebase --abort</code> で取り込む前の状態へ戻すため。取り込みは、ふつう数秒、長くて 60 秒。</p>
+	</div>
+	<ul>
+		<li><strong>取り出せるもの</strong>: safe-push が commit した分。<code>git reflog</code> で「commit: safe-push …」の行を探し、<code>git show &lt;commit&gt;:&lt;ファイル&gt;</code> で読む</li>
+		<li><strong>取り出せないもの</strong>: commit していない変更。取り込みが始まった後に書いた分がこれに当たり、reflog にも残らない</li>
+		<li>rebase の途中の状態を手で取り消すときも同じ。<strong>先に、書いたファイルをリポジトリの外へ控える</strong></li>
+	</ul>
 </section>
 
 <section class="ch15" id="ch15">

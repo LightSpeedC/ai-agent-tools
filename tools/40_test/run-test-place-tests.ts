@@ -268,8 +268,8 @@ console.log('--- 印が子に届く');
 
 console.log('--- 付け忘れの検査');
 {
-	// Leo の側が足すまで除く (m261230-17)。足したら、この行の名前を消す
-	const later = ['run-safe-push-tests.ts'];
+	// 印を後から足す試験があれば、足すまでここに名前を書いて除く
+	const later: string[] = [];
 	const read = (f: string): string => fs.readFileSync(path.join(here, f), 'utf8');
 	const all = fs.readdirSync(here);
 	const suites = [...read('run-all-tests.ps1').matchAll(/Script = '([^']+)'/g)].map((m) => m[1]);
