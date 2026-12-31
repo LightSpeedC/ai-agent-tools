@@ -9,8 +9,9 @@
 import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { issueInProcess } from './issue-in-process.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -65,10 +66,10 @@ function envOf(): Record<string, string> {
 }
 
 function run(args: string[], cwd: string): Result {
-	const r = spawnSync(process.execPath, [main, ...args], { cwd, env: envOf(), encoding: 'utf8', timeout: 60000 });
-	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
+	return issueInProcess(work, args, cwd, envOf());
 }
 
+/** 同時に走らせるもの。同じプロセスでは同時にならないので、子で起こす */
 function runAsync(args: string[], cwd: string): Promise<Result> {
 	return new Promise((resolve) => {
 		const child = spawn(process.execPath, [main, ...args], { cwd, env: envOf() });

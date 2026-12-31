@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { issueInProcess } from './issue-in-process.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -85,6 +86,11 @@ function std(name: string, files: Record<string, string> = {}): string {
 type Result = { code: number; out: string; err: string };
 
 function run(args: string[], cwd: string): Result {
+	return issueInProcess(work, args, cwd, { ...process.env, AI_AGENT_TOOLS_NUMBERS_DIR: numbers });
+}
+
+/** 子で起こす。作業フォルダが置き場の外か、親をたどると本物の課題に当たるので、同じプロセスでは呼ばないもの */
+function runChild(args: string[], cwd: string): Result {
 	const r = spawnSync(process.execPath, [main, ...args], { cwd, env: { ...process.env, AI_AGENT_TOOLS_NUMBERS_DIR: numbers }, encoding: 'utf8', timeout: 60000 });
 	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
@@ -617,7 +623,7 @@ console.log('--- 呼び方 ・ 出力');
 {
 	const lonely = fs.mkdtempSync(path.join(os.tmpdir(), 'issue-tests-'));
 	try {
-		const r = run(['check'], lonely);
+		const r = runChild(['check'], lonely);
 		check('プロジェクトが見つからなければ終了コード 5', r.code === 5, 'code=' + r.code);
 	} finally {
 		fs.rmSync(lonely, { recursive: true, force: true });
@@ -654,7 +660,7 @@ console.log('--- 呼び方 ・ 出力');
 }
 {
 	// 課題ファイルの形を、help が教える (使い始めるときに読むため)
-	const h = run(['--help'], work);
+	const h = runChild(['--help'], work);
 	check('--help が、課題ファイルの形 (frontmatter の鍵 ・ ## やること ・ - [未] ・ フォルダが状態) を教える', h.code === 0 && ['schema: 1', 'group:', 'confirmed: false', 'closed:', '## やること', '- [未]', '[着手]', 'doing|', '鍵の順は', 'issue todo --done', '字下げした'].every((s) => h.out.includes(s)), h.out.slice(-600));
 	// i261205-01 (決定 298-1-A ・ 298-2-A ・ 299-1-B): 読む側の 5 形と、書き換えるたびに全行を語の形に直すこと
 	check('--help が、やることの読む側の 5 形 (- [未] ・ - [着手] ・ - [済] ・ - [ ] ・ - [x] ・ - [X]) を教える', h.code === 0 && ['- [ ]', '- [x]', '- [X]', '空白は 1 つだけ'].every((s) => h.out.includes(s)), h.out.slice(-900));
@@ -678,7 +684,7 @@ console.log('--- 呼び方 ・ 出力');
 	check('--help の「状態の語の二重」は、印を「issue check が警告 todo-double。済の判定でも止まる」とし、- [済] [未] は済の判定では止まらないので警告で知らせることを教える', flowText.includes('issue check が警告 todo-double。済の判定でも止まる') && flowText.includes('- [済] [未]') && flowText.includes('済として数え止まらない') && !flowText.includes('二重書きの検査なし'), flowText.slice(-900));
 	check('--help の「やってはいけない書き方」が、長い行 (todo-long。--todo-max) ・ ## やること (form-todo-missing ・ form-order。--since) の検査も教える', ['todo-long', '--todo-max', 'form-todo-missing', 'form-order', '--since'].every((s) => flowText.includes(s)) && h.out.includes('issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]'), flowText.slice(-900));
 	check('--help の confirm の行 (8) は長くせず、括弧の補足を次の行 (2 段目と同じ字下げ) に置く', flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).every((l) => l.length <= 90 && !l.includes('報告元が確かめて')) && flowText.includes('\n                          (報告元が確かめて OK と返したら'), flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).join(' | ').slice(0, 300));
-	const bad = run(['frobnicate'], work);
+	const bad = runChild(['frobnicate'], work);
 	check('誤りの出力には、使う流れも出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('使う流れ') && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
 }
 {

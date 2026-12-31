@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { issueInProcess } from './issue-in-process.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -78,10 +79,16 @@ function envOf(env: Record<string, string>): Record<string, string> {
 }
 
 function run(args: string[], cwd: string, env: Record<string, string> = {}): Result {
-	const r = spawnSync(process.execPath, [main, ...args], { cwd, env: envOf(env), encoding: 'utf8', timeout: 60000 });
+	return issueInProcess(work, args, cwd, envOf(env));
+}
+
+/** 子で起こす。作業フォルダが置き場の外か、親をたどると本物の課題に当たるので、同じプロセスでは呼ばないもの */
+function runChild(args: string[], cwd: string): Result {
+	const r = spawnSync(process.execPath, [main, ...args], { cwd, env: envOf({}), encoding: 'utf8', timeout: 60000 });
 	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 
+/** 同時に走らせるもの。同じプロセスでは同時にならないので、子で起こす */
 function runAsync(args: string[], cwd: string): Promise<Result> {
 	return new Promise((resolve) => {
 		const child = spawn(process.execPath, [main, ...args], { cwd, env: envOf({}) });
@@ -138,7 +145,7 @@ console.log('--- init');
 {
 	const lonely = fs.mkdtempSync(path.join(os.tmpdir(), 'issue-ops-'));
 	try {
-		const r = run(['init'], lonely);
+		const r = runChild(['init'], lonely);
 		check('--root が無く、プロジェクトが見つからなければ、作業フォルダに作る', r.code === 0 && exists(lonely, Items + 'project-uuid.txt'), r.out + r.err);
 	} finally {
 		fs.rmSync(lonely, { recursive: true, force: true });
@@ -306,7 +313,7 @@ console.log('--- new');
 {
 	const lonely = fs.mkdtempSync(path.join(os.tmpdir(), 'issue-ops-'));
 	try {
-		const r = run(['new', ...Basic], lonely);
+		const r = runChild(['new', ...Basic], lonely);
 		check('--root が無く、プロジェクトが見つからなければ終了コード 5 (init を促す)', r.code === 5 && (r.err + r.out).includes('init'), r.err + r.out);
 	} finally {
 		fs.rmSync(lonely, { recursive: true, force: true });

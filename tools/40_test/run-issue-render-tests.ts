@@ -11,13 +11,12 @@
 import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { issueInProcess } from './issue-in-process.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const work = path.join(root, 'tmp', 'issue-render-tests');
-const main = path.join(root, 'src', 'issue', 'main.ts');
 
 let pass = 0;
 let fail = 0;
@@ -83,8 +82,7 @@ type Result = { code: number; out: string; err: string };
 
 function run(args: string[], dir: string, env: Record<string, string> = {}): Result {
 	const e = { ...process.env, ISSUE_TEST_TODAY: '2026-11-05', ISSUE_TEST_NOW: Now1, ...env } as Record<string, string>;
-	const r = spawnSync(process.execPath, [main, ...args, '--root', dir], { cwd: dir, env: e, encoding: 'utf8', timeout: 60000 });
-	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
+	return issueInProcess(work, [...args, '--root', dir], dir, e);
 }
 
 function render(dir: string, extra: string[] = [], env: Record<string, string> = {}): Result {

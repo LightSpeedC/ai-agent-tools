@@ -4,12 +4,13 @@
 	期待値は tools/40_test/golden/issue-output/ の保存ファイル。分ける前の版 (git の HEAD の src/issue) で --update して保存した。
 	  保存のしかた: git archive HEAD src/issue で取り出し、ISSUE_MAIN にその main.ts を指定して --update を流す。
 	実行系は bun と node の両方で回す (あるものだけ)。
+	予期しない例外の出方と、入口の bin/issue.cmd も、ここで見る。ほかの issue の試験の多くは、同じプロセスで呼んで入口を通らないため (i261226-01 の 362-A)。
 	本物のプロジェクトには触らない。tmp/ の下に小さなプロジェクトを作る。
 */
 import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -96,6 +97,46 @@ for (const rt of runtimes()) {
 		const want = fs.readFileSync(file, 'utf8');
 		check(rt + ' ' + c.name, want === got, want === got ? '' : '出力が期待値と違う: ' + file);
 		if (c.exit5) check(rt + ' ' + c.name + ' の終了コード 5', r.status === 5, '実際は ' + String(r.status));
+	}
+}
+
+/** 予期しない例外を起こす引数: --out に、在るフォルダを渡すと、HTML を置き換えられない */
+function brokenArgs(proj: string): string[] {
+	fs.mkdirSync(path.join(proj, 'out'), { recursive: true });
+	return ['render', '--out', path.join(proj, 'out'), '--root', proj];
+}
+/** 処理系が落ちたときの最後の行 (node は「Node.js v…」、bun は「Bun v…」)。どちらで動いたかも分かる */
+const crashedBy = (rt: string, err: string): boolean => (rt === 'bun' ? /^Bun v\d/m : /^Node\.js v\d/m).test(err);
+
+if (!update) {
+	for (const rt of runtimes()) {
+		const proj = makeProject('crash');
+		const r = spawnSync(rt, [main, ...brokenArgs(proj)], { encoding: 'utf8', cwd: root });
+		// 文はパスと処理系で違うので、丸ごとは固定しない
+		check(rt + ' 予期しない例外は、終了コード 1 で、標準エラーに理由と呼び出しの跡を出し、標準出力には何も出さない',
+			r.status === 1 && r.stdout === '' && /EPERM|EISDIR|ENOTEMPTY/.test(r.stderr) && r.stderr.includes('render.ts') && crashedBy(rt, r.stderr), 'exit ' + r.status + ' ' + r.stdout + r.stderr);
+	}
+	if (process.platform === 'win32') {
+		const cmd = path.join(root, 'bin', 'issue.cmd');
+		const system = path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32');
+		/** PATH に rt だけがある窓から、入口を起こす。無ければ null */
+		const entry = (rt: string, args: string[]): SpawnSyncReturns<string> | null => {
+			const found = spawnSync('where.exe', [rt], { encoding: 'utf8' }).stdout.split(/\r?\n/).find((l) => l.toLowerCase().endsWith(rt + '.exe'));
+			if (found === undefined) return null;
+			const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
+			const line = '"' + [cmd, ...args].map((a) => '"' + a + '"').join(' ') + '"';
+			return spawnSync(path.join(system, 'cmd.exe'), ['/d', '/s', '/c', line], { encoding: 'utf8', cwd: root, env: { ...env, PATH: path.dirname(found) + ';' + system }, windowsVerbatimArguments: true });
+		};
+		for (const rt of runtimes()) {
+			const proj = makeProject('entry');
+			const ok = entry(rt, ['show', 'i261101-01', '--root', proj]);
+			const want = fs.readFileSync(path.join(goldenDir, 'show.txt'), 'utf8');
+			check('bin/issue.cmd から ' + rt + ' で起こしても、出力が main.ts を直に起こしたときと同じで、終了コード 0', ok !== null && ok.status === 0 && want === ['exit: 0', '--- stdout ---', scrub(ok.stdout), '--- stderr ---', scrub(ok.stderr)].join('\n'), 'exit ' + ok?.status + ' ' + ok?.stdout + ok?.stderr);
+			const bad = entry(rt, ['no-such-command']);
+			check('bin/issue.cmd から ' + rt + ' で起こしても、引数の誤りの終了コード 5 が返る', bad?.status === 5, 'exit ' + bad?.status);
+			const crash = entry(rt, brokenArgs(proj));
+			check('bin/issue.cmd から ' + rt + ' で起こしても、予期しない例外は終了コード 1 で、標準エラーに出る (動いたのが ' + rt + ' であることも見る)', crash !== null && crash.status === 1 && crash.stdout === '' && crashedBy(rt, crash.stderr), 'exit ' + crash?.status + ' ' + crash?.stderr);
+		}
 	}
 }
 

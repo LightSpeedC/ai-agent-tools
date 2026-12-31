@@ -10,11 +10,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { issueInProcess } from './issue-in-process.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const work = path.join(root, 'tmp', 'issue-done-tests');
-const main = path.join(root, 'src', 'issue', 'main.ts');
 
 let pass = 0;
 let fail = 0;
@@ -54,8 +54,7 @@ function std(name: string, files: Record<string, string> = {}): string {
 
 type Result = { code: number; out: string; err: string };
 function run(args: string[], dir: string, env: Record<string, string> = {}): Result {
-	const r = spawnSync(process.execPath, [main, ...args, '--root', dir], { cwd: dir, env: { ...process.env, ISSUE_TEST_TODAY: '2026-11-20', ISSUE_TEST_NOW: Now1, ...env } as Record<string, string>, encoding: 'utf8', timeout: 60000 });
-	return { code: r.status ?? -1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
+	return issueInProcess(work, [...args, '--root', dir], dir, { ...process.env, ISSUE_TEST_TODAY: '2026-11-20', ISSUE_TEST_NOW: Now1, ...env });
 }
 const GitEnv = { GIT_AUTHOR_NAME: 'tester', GIT_AUTHOR_EMAIL: 'tester@example.com', GIT_COMMITTER_NAME: 'tester', GIT_COMMITTER_EMAIL: 'tester@example.com' };
 function git(dir: string, args: string[], env: Record<string, string> = {}): string {
