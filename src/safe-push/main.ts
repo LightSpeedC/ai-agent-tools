@@ -4,6 +4,8 @@
 
 		safe-push "<リポジトリ>" --all               変更をすべて載せる
 		safe-push "<リポジトリ>" <パス> [<パス> …]    名指しのパスだけ載せる
+		safe-push "<リポジトリ>" --recover            途中で止まった取り込みの、戻す対象を表示する (何も変えない)
+		safe-push "<リポジトリ>" --recover=<合言葉>    表示に出た合言葉を渡すと、控えてから、取り込む前へ戻す
 
 	終了コード（2 は使わない。Stop フックが 2 を「続ける」と読むため）
 		0 同期した ・ 載せるものも取り込むものも無かった ・ ロックが取れず飛ばした（出力で区別する）
@@ -13,8 +15,8 @@
 		5 引数や置き場の誤り
 
 	使わない操作: reset --hard ・ stash ・ checkout -- 。git の設定は書き換えない（読むだけ）。
-	土台は git.ts、半端な取り込みの見分けは half.ts に置く。
-	出力は 1 行。件数とファイル名だけで、中身もホスト名も出さない。
+	土台は git.ts、半端な取り込みの見分けは half.ts、戻す処理は recover.ts に置く。
+	出力は、--recover のほかは 1 行。件数とファイル名だけで、中身もホスト名も出さない。
 */
 
 import fs from 'node:fs';
@@ -29,12 +31,13 @@ import {
 	stopIfHalf, stopIfRebasing, traceFile, untouchedByTrace, writeMark,
 } from './half.ts';
 import type { Half, TraceEvent } from './half.ts';
+import type { Guard } from './recover.ts';
 
 // ---- 出力 ----
 
-function emit(code: number, mark: string, text: string): void {
+function emit(code: number, mark: string, text: string, toOut: boolean = code === ExitOk): void {
 	const line = mark + jst(Date.now()) + ' ' + text;
-	const stream = code === ExitOk ? process.stdout : process.stderr;
+	const stream = toOut ? process.stdout : process.stderr;
 	stream.write(line + '\n', () => process.exit(code));
 }
 
@@ -43,6 +46,8 @@ function usage(): void {
 	console.log('');
 	console.log('  safe-push "<リポジトリ>" --all               変更をすべて載せる');
 	console.log('  safe-push "<リポジトリ>" <パス> [<パス> …]    名指しのパスだけ載せる');
+	console.log('  safe-push "<リポジトリ>" --recover            途中で止まった取り込みの、戻す対象を表示する (何も変えない)');
+	console.log('  safe-push "<リポジトリ>" --recover=<合言葉>    表示に出た合言葉を渡すと、控えてから、取り込む前へ戻す');
 	console.log('');
 	console.log('  -h, --help   この使い方を出す');
 	console.log('');
@@ -52,27 +57,39 @@ function usage(): void {
 
 // ---- 引数 ----
 
-type Args = { repo: string; all: boolean; paths: string[]; help: boolean };
+/** recover は、null ならふつうの同期、空なら表示だけ、ほかは合言葉 */
+type Args = { repo: string; all: boolean; paths: string[]; help: boolean; recover: string | null };
 
 function parseArgs(argv: string[]): Args | string {
 	const positional: string[] = [];
 	let all = false;
 	let help = false;
 	let rest = false;
+	let recover: string | null = null;
 	for (const token of argv) {
 		if (rest) { positional.push(token); continue; }
 		if (token === '--') { rest = true; continue; }
 		if (token === '-h' || token === '--help') { help = true; continue; }
 		if (token === '--all') { all = true; continue; }
+		if (token === '--recover') { recover = ''; continue; }
+		if (token.startsWith('--recover=')) {
+			recover = token.slice('--recover='.length);
+			if (!/^[0-9a-f]{8}$/.test(recover)) { return '合言葉の形が違います。まず safe-push "<リポジトリ>" --recover で表示してください。'; }
+			continue;
+		}
 		if (token.startsWith('-')) { return '知らないオプションです: ' + token; }
 		positional.push(token);
 	}
-	if (help) { return { repo: '', all, paths: [], help: true }; }
+	if (help) { return { repo: '', all, paths: [], help: true, recover: null }; }
 	if (positional.length === 0) { return 'リポジトリを最初の引数に渡してください。'; }
 	const paths = positional.slice(1);
+	if (recover != null) {
+		if (all || paths.length > 0) { return '--recover は、リポジトリだけと一緒に渡してください。'; }
+		return { repo: positional[0], all, paths, help: false, recover };
+	}
 	if (all && paths.length > 0) { return '--all とパスは、どちらか一方だけを渡してください。'; }
 	if (!all && paths.length === 0) { return '載せる対象がありません。--all か、パスを渡してください。'; }
-	return { repo: positional[0], all, paths, help: false };
+	return { repo: positional[0], all, paths, help: false, recover: null };
 }
 
 // ---- 本体 ----
@@ -404,11 +421,19 @@ async function main(): Promise<void> {
 	// ---- ロック ----
 	const locked = await acquire(path.join(gitDir, 'safe-push.lock'));
 	if (locked == null) {
+		// 飛ばして 0 にすると、戻ったと読まれる
+		if (parsed.recover != null) { emit(ExitFailed, '❌', '別の同期が動いています。何も変えていません。終わってから、もう一度流してください'); return; }
 		const waited = Math.round(((LockAttempts - 1) * LockIntervalMs) / 1000);
 		emit(ExitOk, '⬜', '別の同期が動いているため、飛ばしました (約 ' + waited + ' 秒待ちました)');
 		return;
 	}
-	const onSignal = (): void => { locked.release(); process.exit(ExitFailed); };
+	// 戻す git が書いている間は、終わりを待ってからロックを放す
+	const guard: Guard = { busy: false, asked: false };
+	const onSignal = (): void => {
+		if (guard.busy) { guard.asked = true; return; }
+		locked.release();
+		process.exit(ExitFailed);
+	};
 	process.on('SIGINT', onSignal);
 	process.on('SIGTERM', onSignal);
 
@@ -419,13 +444,23 @@ async function main(): Promise<void> {
 	let code = ExitOk;
 	let mark = '✅';
 	let text = '';
+	let toOut: boolean | undefined;
 	try {
 		// ブランチより先に見る。載せ直しの途中の残りは、HEAD がブランチを指していない
 		stopIfRebasing(context);
-		await locate(context);
-		const done = await sync(context);
-		text = (locked.notice !== '' ? locked.notice + '。' : '') + done;
-		if (locked.notice !== '') { mark = '⚠️'; }
+		if (parsed.recover != null) {
+			// ふつうの同期の起動を重くしないように、使うときだけ読む
+			const { recover } = await import('./recover.ts');
+			const r = await recover(context, parsed.recover, guard);
+			({ code, mark, toOut } = r);
+			text = r.text + (locked.notice !== '' ? '\n' + locked.notice : '');
+		}
+		else {
+			await locate(context);
+			const done = await sync(context);
+			text = (locked.notice !== '' ? locked.notice + '。' : '') + done;
+			if (locked.notice !== '') { mark = '⚠️'; }
+		}
 	}
 	catch (e) {
 		code = e instanceof Fail ? e.code : ExitFailed;
@@ -446,11 +481,11 @@ async function main(): Promise<void> {
 	}
 	finally {
 		// 印が残る間は、次の回が見るので、記録も残す
-		if (!hasMark(context)) { removeTrace(context); }
+		if (parsed.recover == null && !hasMark(context)) { removeTrace(context); }
 		// どの終わり方でも、自分のロックを放す
 		locked.release();
 	}
-	emit(code, mark, text);
+	emit(code, mark, text, toOut);
 }
 
 main().catch((e) => {

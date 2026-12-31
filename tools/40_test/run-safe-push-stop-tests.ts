@@ -10,195 +10,24 @@
 
 	SAFE_PUSH_TESTS_MAIN で、試す本体を替えられる (既定は src/safe-push/main.ts)。
 
+	材料と道具は safe-push-stop-scenes.ts にある (戻すコマンドの試験と共用)。
+
 	使い方: node run-safe-push-stop-tests.ts [番号,番号]
 */
 import './test-mark.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { removeDirRetry } from './remove-dir-retry.ts';
+import { Before, Files, Half, NewName, Ordinary, WithTheirs, ask, busy, check, copy, cut, day, exec, fresh, fwd, git, half, head0, heads, left, list, play, put, read, run, scaled, unlock } from './safe-push-stop-scenes.ts';
+import type { Run, Scene } from './safe-push-stop-scenes.ts';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..', '..');
-const part = (process.argv[2] ?? '').replace(/[^0-9]+/g, '-');
-const work = path.join(root, 'tmp', 'safe-push-stop-tests' + (part === '' ? '' : '-' + part) + (process.versions.bun == null ? '-node' : '-bun'));
-const main = path.resolve(process.env.SAFE_PUSH_TESTS_MAIN || path.join(root, 'src', 'safe-push', 'main.ts'));
 /** 半端な取り込みで止めたことを言う文。戻し方の案内は決まっていないので、ここだけを見る */
 const StopText = '取り込みの途中で止ま';
-/** 同時に流す場面の数。待ちの多くは git の起動 */
-const Lanes = 3;
-
-const given = Number(process.env.RUN_ALL_TESTS_TIME_FACTOR);
-const Factor = given >= 1 && given <= 4 ? given : 1;
-const scaled = (ms: number): number => Math.ceil(ms * Factor);
-const fwd = (p: string): string => p.split('\\').join('/');
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
-const Env: NodeJS.ProcessEnv = {
-	...process.env,
-	GIT_AUTHOR_NAME: 'Tester One', GIT_AUTHOR_EMAIL: 'tester1@example.com',
-	GIT_COMMITTER_NAME: 'Tester One', GIT_COMMITTER_EMAIL: 'tester1@example.com',
-	GIT_TERMINAL_PROMPT: '0',
-	SAFE_PUSH_TEST_LOCK_INTERVAL_MS: '150', SAFE_PUSH_TEST_CALL_MS: String(scaled(60 * 1000)), SAFE_PUSH_TEST_RUN_MS: String(scaled(3 * 60 * 1000)),
-	SAFE_PUSH_TEST_LOCK_STALE_MS: String(scaled(5 * 60 * 1000)), SAFE_PUSH_TEST_KILL_MS: String(scaled(15 * 1000)),
-};
-
-type Result = { code: number; out: string; err: string };
-/** 起動して終わりを待つ。場面を並べて流すので、同期の API は使わない */
-function exec(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = Env): Promise<Result> {
-	return new Promise((resolve) => {
-		const c = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-		let out = '';
-		let err = '';
-		c.stdout.setEncoding('utf8').on('data', (d: string) => { out += d; });
-		c.stderr.setEncoding('utf8').on('data', (d: string) => { err += d; });
-		const timer = setTimeout(() => { spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); }, scaled(5 * 60 * 1000));
-		c.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out, err: String(e) }); });
-		c.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out, err }); });
-	});
-}
-/** 材料を作る git。失敗したら場面ごと止める */
-async function git(cwd: string, ...args: string[]): Promise<string> {
-	const r = await exec('git', args, cwd);
-	if (r.code !== 0) { throw new Error('git ' + args.join(' ') + ' (終了コード ' + r.code + ') ' + r.err.trim()); }
-	return r.out.trimEnd();
-}
-/** 名前と中身を見るだけの git。無ければ空 */
-const ask = async (cwd: string, ...args: string[]): Promise<string> => (await exec('git', args, cwd, { ...Env, GIT_OPTIONAL_LOCKS: '0' })).out.trimEnd();
-
-const put = (repo: string, f: string, t: string): void => fs.writeFileSync(path.join(repo, f), t);
-const read = (p: string): string => { try { return fs.readFileSync(p, 'utf8'); } catch { return '(読めない)'; } };
-
-// ---- 材料 ----
-
-/** 空白 ・ かっこ ・ 日本語の入った名前。一覧が、名前をそのまま書くかを見る */
-const NewName = '新 しい [1].md';
-const NewText = '上流の新しい\n二行目\n';
-const day = (first: string, last: string = ''): string => first + '\n' + Array.from({ length: 8 }, (_, i) => '行 ' + (i + 2) + '\n').join('') + last;
-const base = path.join(work, 'base');
-let head0 = '';
-let head1 = '';
-
-/** 手元は 1 つ目の commit、リモートは 2 つ目まで進んだ形。2 つ目は、書き換え ・ 削除 ・ 新しいファイルを含む */
-async function build(): Promise<void> {
-	fs.mkdirSync(base, { recursive: true });
-	await git(base, 'init', '-q', '--bare', '-b', 'develop', 'o.git');
-	await git(base, 'clone', '-q', '-c', 'core.autocrlf=false', fwd(path.join(base, 'o.git')), 'a');
-	const a = path.join(base, 'a');
-	for (const f of ['c.md', 's.md', 'd.md', 'z.md', 'other.md']) { put(a, f, f + ' 1\n'); }
-	put(a, 'day.md', day('行 1'));
-	await git(a, 'add', '-A'); await git(a, 'commit', '-qm', '1'); await git(a, 'push', '-qu', 'origin', 'develop');
-	head0 = await git(a, 'rev-parse', 'HEAD');
-	for (const f of ['c.md', 's.md', 'z.md']) { put(a, f, f + ' 2 上流\n'); }
-	put(a, 'day.md', day('行 1 上流')); put(a, NewName, NewText); put(a, 'b-new.md', '上流の b\n'); fs.rmSync(path.join(a, 'd.md'));
-	await git(a, 'add', '-A'); await git(a, 'commit', '-qm', '2'); await git(a, 'push', '-q');
-	head1 = await git(a, 'rev-parse', 'HEAD');
-	await git(a, 'switch', '-qC', 'develop', head0); await git(a, 'branch', '-q', '-u', 'origin/develop');
-	await git(a, 'update-ref', 'refs/remotes/origin/develop', head0);
-	// 取得と上流の控えの跡を消す。前の取得の値が残ると、この回で分かったのかを見分けられない
-	fs.rmSync(path.join(a, '.git', 'logs', 'refs', 'remotes'), { recursive: true, force: true });
-	fs.rmSync(path.join(a, '.git', 'FETCH_HEAD'), { force: true });
-}
-
-type Scene = { dir: string; a: string; git: string; common: string; log: string[] };
-let pass = 0;
-let fail = 0;
-function check(s: Scene, name: string, ok: boolean, detail: unknown = ''): void {
-	if (ok) { pass++; s.log.push('  ✅ [OK] ' + name); }
-	else { fail++; s.log.push('  ❌ [NG] ' + name + '  ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 700)); }
-}
-/** 材料か、止めた後の置き場を写す。写す元の場所を、設定に 1 つも残さない */
-function copy(name: string, from: string = base): Scene {
-	const dir = path.join(work, name);
-	fs.cpSync(from, dir, { recursive: true, preserveTimestamps: true });
-	const a = path.join(dir, 'a');
-	const cfg = path.join(a, '.git', 'config');
-	fs.writeFileSync(cfg, read(cfg).replaceAll(fwd(from) + '/', () => fwd(dir) + '/'));
-	return { dir, a, git: path.join(a, '.git'), common: path.join(a, '.git'), log: [] };
-}
-
-// ---- 流す ・ 止める ----
-
-type Run = Result & { git: string[] };
-/** safe-push を流す。直に起動した git の名前も並べる。本体が使う GIT_TRACE2_EVENT とは別の口で数える */
-let runs = 0;
-async function run(s: Scene, args: string[] = ['--all']): Promise<Run> {
-	const perf = path.join(s.dir, 'perf-' + (++runs) + '.txt');
-	const r = await exec(process.execPath, [main, s.a, ...args], work, { ...Env, GIT_TRACE2_PERF: perf, GIT_TRACE2_PERF_BRIEF: '1' });
-	const lines = fs.existsSync(perf) ? read(perf).split('\n').map((l) => l.split('|').map((c) => c.trim())) : [];
-	// 引数の中にも | があるので、最後の欄でなく、git で始まる最初の欄を見る
-	return { ...r, git: lines.filter((c) => c[0] === 'd0' && c[2] === 'start').map((c) => (c.slice(3).find((v) => /^\S*git(\.exe)?\s/i.test(v)) ?? '').split(/\s+/)[1] ?? '?') };
-}
-
-/** 止める所。どれも、最長 5 分 × 倍率で自分で進む */
-type Stage = 'smudge' | 'fetch' | 'ref' | 'pre-rebase';
-/** 狙った所まで進めて、safe-push ごと子孫まで強制終了する */
-async function cut(s: Scene, stage: Stage, filterOn: string = 's.md'): Promise<void> {
-	const f = fwd(path.join(s.dir, 'hold-' + stage));
-	fs.rmSync(f + '-stop', { force: true }); fs.rmSync(f + '-reached', { force: true });
-	const hold = 'if [ ! -e "' + f + '-stop" ]; then echo x > "' + f + '-reached"; i=0; while [ ! -e "' + f + '-stop" ] && [ $i -lt ' + 150 * Factor + ' ]; do sleep 2; i=$((i+1)); done; fi\n';
-	const hook = (name: string, text: string): void => fs.writeFileSync(path.join(s.common, 'hooks', name), '#!/bin/sh\n' + text + 'exit 0\n');
-	if (stage === 'smudge') {
-		fs.writeFileSync(f, hold + 'cat\n');
-		await git(s.a, 'config', 'filter.h.smudge', 'sh "' + f + '"');
-		fs.mkdirSync(path.join(s.common, 'info'), { recursive: true });
-		fs.writeFileSync(path.join(s.common, 'info', 'attributes'), filterOn + ' filter=h\n');
-	}
-	if (stage === 'fetch') { fs.writeFileSync(f, hold + 'exec git-upload-pack "$@"\n'); await git(s.a, 'config', 'remote.origin.uploadpack', 'sh "' + f + '"'); }
-	// 早送りの最後。作業フォルダと index は新しく、ブランチだけが古い
-	if (stage === 'ref') { hook('reference-transaction', 'if [ "$1" = prepared ] && grep -q refs/heads/develop; then\n' + hold + 'fi\n'); }
-	if (stage === 'pre-rebase') { hook('pre-rebase', hold); }
-	const c = spawn(process.execPath, [main, s.a, '--all'], { cwd: work, env: Env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-	let out = '';
-	c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
-	let gone = false;
-	const exited = new Promise<void>((r) => { c.on('exit', () => { gone = true; r(); }); });
-	const end = Date.now() + scaled(3 * 60 * 1000);
-	while (!fs.existsSync(f + '-reached') && !gone && Date.now() < end) { await sleep(50); }
-	const reached = fs.existsSync(f + '-reached') && !gone;
-	if (reached) { await sleep(300); }
-	if (!gone) { await exec('taskkill', ['/pid', String(c.pid), '/T', '/F'], work); }
-	await exited;
-	fs.writeFileSync(f + '-stop', 'x');
-	if (!reached) { throw new Error('狙った所 (' + stage + ') まで届かない: ' + out.trim()); }
-	await sleep(1500);
-}
-
-/** z.md を別のプロセスが開いたまま流す。取り込みが、書き換えの途中でふつうに失敗する */
-async function busy(s: Scene): Promise<Run> {
-	const f = path.join(s.dir, 'busy');
-	const script = "$h = [IO.File]::Open('" + path.join(s.a, 'z.md') + "', 'Open', 'Read', 'Read'); Set-Content -LiteralPath '" + f + "-held' x; $end = (Get-Date).AddMinutes(" + 5 * Factor + "); while (-not (Test-Path -LiteralPath '" + f + "-stop') -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 100 }; $h.Close()";
-	const holder = exec('powershell', ['-NoProfile', '-Command', script], s.dir);
-	const end = Date.now() + scaled(60 * 1000);
-	while (!fs.existsSync(f + '-held')) { if (Date.now() > end) { throw new Error('z.md を開けない'); } await sleep(50); }
-	const r = await run(s);
-	fs.writeFileSync(f + '-stop', 'x');
-	await holder;
-	return r;
-}
-
-// ---- 見る ----
-
-const Files = { mark: 'safe-push-pull.json', restore: 'safe-push-restore.txt', remove: 'safe-push-remove.txt', trace: 'safe-push-trace.txt' };
-const left = (s: Scene): string[] => Object.values(Files).filter((f) => fs.existsSync(path.join(s.git, f)));
-const list = (s: Scene, f: 'restore' | 'remove'): string => read(path.join(s.git, Files[f])).split('\n').filter(Boolean).sort().join(' ・ ');
-/** 上流の中身が揃っているか。except は、人が書いたので見ない名前 */
-function fresh(s: Scene, except: string[] = []): boolean {
-	const want: Record<string, string> = { 'c.md': 'c.md 2 上流\n', 's.md': 's.md 2 上流\n', 'z.md': 'z.md 2 上流\n', 'day.md': day('行 1 上流'), 'b-new.md': '上流の b\n', [NewName]: NewText, 'd.md': '(読めない)' };
-	return Object.entries(want).every(([f, t]) => except.includes(f) || read(path.join(s.a, f)) === t);
-}
-const heads = async (s: Scene): Promise<string> => await ask(s.a, 'rev-parse', 'refs/heads/develop') + ' ' + await ask(s.dir, '--git-dir', 'o.git', 'rev-parse', 'refs/heads/develop');
-/** 置き場とブランチを調べる分。どの回でも起動する */
-const Before = ['rev-parse', 'config'];
-const Ordinary = [...Before, 'add', 'diff', 'commit', 'status', 'rev-parse', 'pull', 'rev-parse', 'rev-list', 'push'];
-/** 相手の commit があった回は、取り込んだ数を数える 1 回が増える */
-const WithTheirs = [...Before, 'add', 'diff', 'commit', 'status', 'rev-parse', 'pull', 'rev-parse', 'rev-list', 'rev-list', 'push'];
 
 /** 何もせずに 3 で止まり、そう書いて、一覧を残したか。judged は、判定に使ってよい git の数 */
 async function stopped(s: Scene, name: string, before: string, r: Run, restore: string[], remove: string[], judged: number = 6): Promise<boolean> {
 	const same = await heads(s) === before;
 	check(s, name + ': 終了コード 3 で、取り込みの途中で止まったと書く', r.code === 3 && r.err.includes(StopText), { code: r.code, out: r.out, err: r.err });
+	check(s, name + ': 戻し方の案内に、--recover を書く', r.err.includes('--recover'), r.err);
 	check(s, name + ': commit も push もしない', same && !r.git.includes('add'), { same, git: r.git });
 	const lists = [list(s, 'restore'), list(s, 'remove')];
 	const ok = lists[0] === [...restore].sort().join(' ・ ') && lists[1] === [...remove].sort().join(' ・ ');
@@ -222,15 +51,6 @@ async function removeNew(s: Scene): Promise<void> {
 }
 
 // ---- 場面 ----
-
-const Half = { restore: ['c.md', 'd.md', 'day.md', 's.md'], remove: ['b-new.md'] };
-/** 早送りの途中で止めた置き場。1 度だけ作り、いくつかの場面が写して使う */
-let halfDir: Promise<string> | null = null;
-function half(name: string): Promise<Scene> {
-	halfDir ??= (async () => { const s = copy('half'); await cut(s, 'smudge'); return s.dir; })();
-	return halfDir.then((d) => copy(name, d));
-}
-const unlock = (s: Scene): void => fs.rmSync(path.join(s.git, 'index.lock'), { force: true });
 
 const Scenes: [number, string, () => Promise<Scene>][] = [
 	[40, 'ふつうの回は、git の起動が増えない ・ 取り込むものが無い。印の無い古い一覧に迷わない', async () => {
@@ -478,45 +298,4 @@ const Scenes: [number, string, () => Promise<Scene>][] = [
 	}],
 ];
 
-// ---- 流す ----
-
-const clean = (): void => removeDirRetry(work, Math.ceil(20 * Factor));
-console.log('=== safe-push が途中で止まった後のテスト ===');
-if (process.platform !== 'win32') {
-	console.log('  ⬜ Windows だけで流します (強制終了を taskkill で作るため)');
-	process.exit(0);
-}
-if (Factor > 1) { console.log('  (遅い PC なので、待ちの時間を ' + Factor + ' 倍にしています)'); }
-const only = (process.argv[2] ?? '').split(',').filter((v) => v !== '').map(Number);
-const queue = Scenes.filter(([n]) => only.length === 0 || only.includes(n));
-if (queue.length === 0) {
-	console.log('  1 件も流れませんでした (番号: ' + only.join(',') + ')');
-	process.exit(1);
-}
-const started = Date.now();
-clean();
-await build();
-await Promise.all(Array.from({ length: Lanes }, async () => {
-	for (let next = queue.shift(); next != null; next = queue.shift()) {
-		const [n, title, body] = next;
-		const from = Date.now();
-		let log: string[];
-		try { log = (await body()).log; }
-		catch (e) { fail++; log = ['  ❌ [NG] 場面が最後まで流れない  ' + (e instanceof Error ? e.message : String(e))]; }
-		console.log('\n[' + n + ' ' + title + '] ' + Math.round((Date.now() - from) / 1000) + ' 秒\n' + log.join('\n'));
-	}
-}));
-
-console.log('\n[試験の材料]');
-const end: Scene = { dir: work, a: '', git: '', common: '', log: [] };
-check(end, '写す元のリモートは、作った直後のまま', await ask(base, '--git-dir', 'o.git', 'rev-parse', 'refs/heads/develop') === head1);
-console.log(end.log.join('\n'));
-
-console.log('\n=== 結果 === (' + Math.round((Date.now() - started) / 1000) + ' 秒)');
-if (fail === 0) {
-	clean();
-	console.log('=== ' + pass + ' 件すべて成功' + (only.length > 0 ? ' (' + only.join(',') + ' 番だけ)' : '') + ' ===');
-	process.exit(0);
-}
-console.log('  成功 ' + pass + ' 件 ・ 失敗 ' + fail + ' 件（材料は tmp/' + path.basename(work) + ' に残してあります）');
-process.exit(1);
+await play('safe-push が途中で止まった後のテスト', Scenes);

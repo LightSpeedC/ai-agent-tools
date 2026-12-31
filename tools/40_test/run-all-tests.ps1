@@ -86,6 +86,8 @@ $Suites = @(
 	@{ Name = 'safe-push'; Script = 'run-safe-push-tests.ts'; TimeoutSec = 900 },
 	# 取り込みの途中で止まった後の次の回 (i261227-02 の 364-A)。半端な中身を送らないことと、誤って止めないことを見る
 	@{ Name = 'safe-push (途中で止まった後)'; Script = 'run-safe-push-stop-tests.ts'; TimeoutSec = 900 },
+	# 途中で止まった取り込みを戻すコマンド --recover (i261227-02 の 366-A)。控える前に書き換えないことと、分からないときに止まることを見る
+	@{ Name = 'safe-push (戻すコマンド)'; Script = 'run-safe-push-recover-tests.ts'; TimeoutSec = 900 },
 	# src/ を直す前に試験を変えていなければ知らせるフック (i261111-04)。一時の git リポジトリで、知らせる・知らせない・壊れた入力・登録を見る
 	@{ Name = 'remind-test-first'; Script = 'run-remind-test-first-tests.ts' },
 	# 課題管理ツール issue のフェーズ 1: 課題ファイルの形と issue check。小さなプロジェクトを tmp/ に作って検査する

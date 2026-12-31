@@ -38,7 +38,8 @@ export const MarkFile = 'safe-push-pull.json';
 export const RestoreFile = 'safe-push-restore.txt';
 export const RemoveFile = 'safe-push-remove.txt';
 export type Mark = { startedMs: number; head: string; upstream: string };
-export type Half = { restore: string[]; remove: string[] };
+/** targets は、取り込もうとした先の commit。まだ取り込んでいないものだけ */
+export type Half = { restore: string[]; remove: string[]; targets: string[] };
 
 export function writeMark(c: Context): void {
 	const mark: Mark = { startedMs: c.pullMs, head: c.head, upstream: upstreamOf(c) };
@@ -129,9 +130,11 @@ export async function findHalf(c: Context, mark: Mark | null, deadline: number):
 		}
 	}
 	const changing = new Set<string>();
+	const ahead: string[] = [];
 	for (const t of targets) {
 		// もう取り込み済みの先は見ない (人が先へ進めた後の書きかけで、止めないため)
 		if ((await ask(['merge-base', '--is-ancestor', t, 'HEAD'], [0, 1])).code === 0) { continue; }
+		ahead.push(t);
 		for (const n of names(await ask(['diff', '--name-only', '--no-renames', '-z', 'HEAD', t]))) { changing.add(n); }
 	}
 	if (changing.size === 0) { return null; }
@@ -140,20 +143,22 @@ export async function findHalf(c: Context, mark: Mark | null, deadline: number):
 	const there = (n: string): boolean => { try { fs.lstatSync(path.join(c.top, n)); return true; } catch { return false; } };
 	// 取り込みで出来た名前は、.gitignore に当たっていると status に出ないので、実体も見る
 	const half = [...changing].filter((n) => dirty.has(n) || (!inHead.has(n) && there(n))).sort();
-	return half.length === 0 ? null : { restore: half.filter((n) => inHead.has(n)), remove: half.filter((n) => !inHead.has(n)) };
+	return half.length === 0 ? null : { restore: half.filter((n) => inHead.has(n)), remove: half.filter((n) => !inHead.has(n)), targets: ahead };
+}
+
+/** 半端かを見るだけ。何も書かず、消さない。ふつうの同期と --recover の答えが食い違わないように、条件はここだけに置く */
+export async function look(c: Context, mark: Mark | null, deadline: number): Promise<Half | null> {
+	// 前に半端と分かった回は、記録で決めずに、いまの作業フォルダを見る
+	const known = [RestoreFile, RemoveFile].some((f) => fs.existsSync(path.join(c.gitDir, f)));
+	return mark == null || known || !untouchedByTrace(c, mark) ? await findHalf(c, mark, deadline) : null;
 }
 
 /** 半端なら一覧を書いて返す。半端でなければ、印を消して null。判定できなければ、印を残して投げる */
 export async function judge(c: Context, deadline: number): Promise<Half | null> {
-	const mark = readMark(c);
-	// 前に半端と分かった回は、記録で決めずに、いまの作業フォルダを見る
-	const known = [RestoreFile, RemoveFile].some((f) => fs.existsSync(path.join(c.gitDir, f)));
-	if (mark == null || known || !untouchedByTrace(c, mark)) {
-		const half = await findHalf(c, mark, deadline);
-		if (half != null) {
-			for (const [f, list] of [[RestoreFile, half.restore], [RemoveFile, half.remove]] as [string, string[]][]) { fs.writeFileSync(path.join(c.gitDir, f), list.map((n) => n + '\n').join('')); }
-			return half;
-		}
+	const half = await look(c, readMark(c), deadline);
+	if (half != null) {
+		for (const [f, list] of [[RestoreFile, half.restore], [RemoveFile, half.remove]] as [string, string[]][]) { fs.writeFileSync(path.join(c.gitDir, f), list.map((n) => n + '\n').join('')); }
+		return half;
 	}
 	dropMark(c);
 	return null;
@@ -162,8 +167,9 @@ export async function judge(c: Context, deadline: number): Promise<Half | null> 
 export function halfText(half: Half): string {
 	const all = [...half.restore, ...half.remove];
 	const more = all.length > NamesShown ? ' ほか ' + (all.length - NamesShown) + ' 件' : '';
-	return '取り込みの途中で止まり、作業フォルダが半端です。何も送っていません。ファイルを消したり戻したりせず、利用者か ai-agent-tools に知らせてください。戻すファイル '
-		+ half.restore.length + ' 件 ・ 除くファイル ' + half.remove.length + ' 件: ' + all.slice(0, NamesShown).join(' ・ ') + more + '。一覧は .git/' + RestoreFile + ' と ' + RemoveFile;
+	return '取り込みの途中で止まり、作業フォルダが半端です。何も送っていません。手で消したり戻したりせず、利用者に知らせてください。'
+		+ '戻すには、まず safe-push "<リポジトリ>" --recover を流します (対象を表示するだけで、何も変えません)。戻すファイル '
+		+ half.restore.length + ' 件 ・ 除くファイル ' + half.remove.length + ' 件: ' + all.slice(0, NamesShown).join(' ・ ') + more;
 }
 
 /** 始めに見る。前の回の取り込みが途中で止まっていて、作業フォルダが半端なら、add も commit もせずに止まる */

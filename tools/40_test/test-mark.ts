@@ -8,7 +8,7 @@
 */
 export const MarkName = 'AI_AGENT_TOOLS_TESTING';
 /** 本物の置き場の代わりを指す変数。ps1 の側は test-mark.ps1 に同じ一覧がある (同じかは試験が見る) */
-export const PlaceNames = ['AI_AGENT_TOOLS_NUMBERS_DIR', 'ISSUE_TEST_TODAY', 'CC_REGISTER_TEST_CLAUDE_JSON', 'AG_TRUSTED_TEST_FILE', 'UI_LOCK_DIR', 'UI_LOCK_NAME', 'AGENT_LAUNCH_TEST_ROOT'];
+export const PlaceNames = ['AI_AGENT_TOOLS_NUMBERS_DIR', 'ISSUE_TEST_TODAY', 'CC_REGISTER_TEST_CLAUDE_JSON', 'AG_TRUSTED_TEST_FILE', 'UI_LOCK_DIR', 'UI_LOCK_NAME', 'AGENT_LAUNCH_TEST_ROOT', 'AI_AGENT_TOOLS_RECOVER_DIR'];
 
 process.env[MarkName] = '1';
 for (const name of PlaceNames) delete process.env[name];

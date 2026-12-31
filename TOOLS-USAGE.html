@@ -1045,11 +1045,13 @@ history2html --title "紙芝居" --lead "紙芝居アニメを作る"  # 題と 
 	<h1>リポジトリを壊さずに GitHub と同期する（safe-push）</h1>
 
 	<pre><code class="language-powershell">safe-push "&lt;リポジトリ&gt;" --all                 # 変更をすべて載せて同期する
-safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパスだけを載せて同期する</code></pre>
+safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパスだけを載せて同期する
+safe-push "&lt;リポジトリ&gt;" --recover             # 途中で止まった取り込みの、戻す対象を表示する (何も変えない)
+safe-push "&lt;リポジトリ&gt;" --recover=1a2b3c4d    # 表示に出た合言葉を渡すと、控えてから、取り込む前へ戻す</code></pre>
 
 	<p><strong>複数のセッション ・ PC ・ クラウドから書き換えられるリポジトリ</strong>（Obsidian Vault ・ 共通ルール等）を、<code>commit → pull --rebase → push</code> の一続きで同期する。Stop フックや cron から呼ぶ前提で作ってある。</p>
 	<ul>
-		<li><strong>リポジトリは最初の引数に必ず渡す。</strong>リポジトリの最上位のフォルダを指す。カレントは見ない。<strong>載せ方は <code>--all</code> か、パスのどちらか一方</strong>（どちらも無い ・ 両方、は誤り）</li>
+		<li><strong>リポジトリは最初の引数に必ず渡す。</strong>リポジトリの最上位のフォルダを指す。カレントは見ない。<strong>載せ方は <code>--all</code> か、パスのどちらか一方</strong>（どちらも無い ・ 両方、は誤り）。<code>--recover</code> は、リポジトリだけと一緒に渡す</li>
 		<li><strong>同じ clone に同時に来ても、一続きは重ならない。</strong><code>.git/safe-push.lock</code> でロックを取る。取れなければ 3 秒おきに 4 回（約 9 秒）取り直し、それでも取れなければ飛ばす（終了コード 0。出力に「飛ばしました」と出る）</li>
 		<li>残ったロックは、持ち主（同じホストの pid）が居なければすぐ、居るかどうか分からなければ 5 分を過ぎたら取り除き、出力に報告する。放すのは自分のロックだけ</li>
 		<li><strong>名指しのときは、名指し以外の変更を載せない。</strong>名指し以外の<strong>追跡しているファイルの書きかけ</strong>が残っているときは、<strong>取り込まず</strong>、commit と push だけを試す。別の clone が先に push していれば、push が拒否されて終了コード 4（書きかけが commit されるか無くなってから、取り込まれて送られる）</li>
@@ -1061,7 +1063,7 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		<li>取り込みの間だけ、印 (<code>.git/safe-push-pull.json</code>) と、git の動きの記録 (<code>.git/safe-push-trace.txt</code>) を置く。取り込みが途中で止まると残り、次の回が、作業フォルダが半端かを確かめるのに使う</li>
 		<li><strong>始めに rebase の途中の状態が残っていれば、何もせずに止まる</strong>（終了コード 3）。add も commit も取り消しもしない。出力の手順のとおり、人が片付ける</li>
 		<li><strong>前の取り込みが途中で止まり、作業フォルダが半端なら、何もせずに止まる</strong>（終了コード 3。「取り込みの途中で止まったとき」）</li>
-		<li>出力は 1 行。件数とファイル名だけを出し、<strong>ホスト名も中身も出さない</strong>。成功は標準出力、失敗は標準エラー</li>
+		<li>出力は 1 行 (<code>--recover</code> は複数行)。件数とファイル名だけを出し、<strong>ホスト名も中身も出さない</strong>。成功は標準出力、失敗は標準エラー。<code>--recover</code> の 1 回目の表示は、コードが 3 でも標準出力</li>
 		<li><strong>Bash から直接呼んでよい</strong>。UTF-8 で出すため化けない。<code>psh</code> で包まない</li>
 	</ul>
 
@@ -1078,20 +1080,46 @@ safe-push "&lt;リポジトリ&gt;" common-rules.md rules  # 名指しのパス�
 		</tbody>
 	</table>
 	</div>
+	<p><code>--recover</code> のときは、次の意味になる (4 は出ない)。<strong>書き換えを始める前に止まったときは、対象のファイルもロックも変わっていない。</strong></p>
+	<div class="tablewrap">
+	<table>
+		<thead><tr><th>コード</th><th><code>--recover</code> のときの意味</th></tr></thead>
+		<tbody>
+			<tr><td class="num">0</td><td>戻し終えた、または戻すものが無い</td></tr>
+			<tr><td class="num">1</td><td>もう一度流せば進みうる失敗（別の同期や、残った git が動いている ・ 控えを作れない ・ 控えた後に書き換わった ・ 時間切れ ・ 途中まで戻した）。途中まで戻したときは、そう出る</td></tr>
+			<tr><td class="num">3</td><td>人の判断が要る（対象を表示した ・ 合言葉が合わない ・ 止まった回のものと言えないロックがある ・ 自動では戻せない名前がある ・ 止まった後にブランチが動いた ・ 印を読めない ・ rebase の途中 ・ 戻した後も半端）</td></tr>
+			<tr><td class="num">5</td><td>引数や置き場の誤り（<code>--all</code> やパスと一緒 ・ 合言葉の形が違う ・ 上流が無い ・ detached ・ 控えの置き場がリポジトリの中）</td></tr>
+		</tbody>
+	</table>
+	</div>
 	<div class="callout callout-important">
 		<p><strong>終了コードに 2 を使わない。</strong>Stop フックは終了コード 2 を「終わらずに続ける」と読む。ほかのツールは引数の誤りを 2 にしているが、このツールはフックから呼ばれるので変えてある。</p>
 	</div>
 
 	<h2>取り込みの途中で止まったとき</h2>
 	<p>取り込みが途中で止まると、一部のファイルだけが新しくなった、半端な作業フォルダが残ることがある。そのまま送ると、半端な中身や、手元で書いた変更を打ち消す中身が送られるので、<strong>safe-push は、何も送らずに終了コード 3 で止まる</strong>。出力に「取り込みの途中で止まり、作業フォルダが半端です」と出る。</p>
+	<ol>
+		<li><strong>表示する。</strong><code>safe-push "&lt;リポジトリ&gt;" --recover</code>。戻すファイル ・ 除くファイル ・ 消すロックと、自分で書いた分があるかもしれないファイル (★) が出る。何も変わらない</li>
+		<li><strong>戻す。</strong>表示の最後に出たコマンドを、そのまま流す。対象をリポジトリの外へ控え、中身が同じことを確かめてから戻す。1 件でも控えられなければ、何も変えずに止まる</li>
+		<li><strong>同期する。</strong>いつもと同じ形で流す</li>
+		<li><strong>書き足す。</strong>★ のファイルがあれば、控えから、自分が書いた所だけを写す。丸ごと上書きしない</li>
+	</ol>
 	<div class="callout callout-important">
-		<p><strong>ファイルを消したり戻したりせず、出力の 1 行をそのまま、利用者か ai-agent-tools に知らせる。</strong>自分が書いた分が、対象のファイルに混ざっていることがある。<code>.git</code> の中の印 ・ 記録 ・ 一覧 ・ <code>index.lock</code> も消さない。</p>
+		<p><strong>AI エージェントは、1 の表示を利用者に見せ、指示を受けてから 2 を流す。</strong>手で消したり戻したりしない。<code>.git</code> の中の印 ・ 記録 ・ 一覧 ・ <code>index.lock</code> も手で消さない。道具は流した人を見分けられないので、この決まりは使う側が守る。</p>
 	</div>
+	<ul>
+		<li>フックや自動の同期からは、2 まで進まない。合言葉は、表示した対象から作るので、決まった文字列では通らない</li>
+		<li>控えは <code>~/.ai-agent-tools/safe-push-recover/</code> に出来る。自分の書いた中身が入り、自動では消えない。確かめ終わったら消してよい</li>
+		<li>途中で失敗しても、もう一度 1 から流せば続きから戻る。前の回の控えも残り、場所が表示に出る</li>
+		<li><strong>戻す間は、対象のファイルを開いたり書いたりしない。</strong>戻す直前の確かめから git が書くまでの短い間 (遅い PC では数秒) に書かれた分は、控えに入らない</li>
+		<li>止まったころ (前後 5 分) に始まった git が動いていると、ほかのリポジトリのものでも、終わるまで進まない。どのリポジトリの git かを見分けられないため。こちらからは止めない</li>
+	</ul>
+	<h3>止まる条件と、止まらないとき</h3>
 	<ul>
 		<li><strong>止まる条件</strong>: 前の取り込みが無事に終わっておらず、取り込みで変わるはずのファイルに、いま違いがあるとき。強制終了されたときのほか、書き換えるファイルを別のアプリが開いていて、取り込みが失敗したときにも起きる</li>
 		<li><strong>止まらないとき</strong>: 取得 (回線) の失敗、ぶつかって取り消した回、取り込みの間に同じファイルへ書かれて git が始める前に断った回、取り込みと関係ないファイルへの書き込みだけのとき。次の回は、ふつうに同期する</li>
 		<li>止まった後に、取り込みで変わるファイルへ書いた正しい変更があっても、見分けられないので止まる</li>
-		<li>対象の名前は、<code>.git/safe-push-restore.txt</code> (取り込む前へ戻すファイル) と <code>.git/safe-push-remove.txt</code> (取り込みで出来たファイル) にある。作業フォルダが元どおりになれば、次の回が印も一覧も消して同期する</li>
+		<li>対象の名前は、<code>.git/safe-push-restore.txt</code> (取り込む前へ戻すファイル) と <code>.git/safe-push-remove.txt</code> (取り込みで出来たファイル) にもある。<code>--recover</code> は、これを使わずに、いまの状態から作り直して出す。作業フォルダが元どおりになれば、次の回が印も一覧も消して同期する</li>
 	</ul>
 
 	<h2>同期の間に書いた変更が消えることがある</h2>
