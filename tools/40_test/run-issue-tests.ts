@@ -99,14 +99,19 @@ function checkRun(dir: string, extra: string[] = []): Result {
 	return run(['check', '--root', dir, ...extra], dir);
 }
 
-/** エラーで止まり、指定の種別が出ていること */
+/** 印で始まり、語を全部含む行があること。語を出力の全体から別々に探すと、集計の行など、別の行の同じ語に当たる (i261231-01) */
+function hasLine(out: string, mark: string, ...words: string[]): boolean {
+	return out.split('\n').some((l) => l.startsWith(mark + ' ') && words.every((w) => l.includes(w)));
+}
+
+/** エラーで止まり、指定の種別が (file を渡せば、そのファイルの指摘として) 出ていること */
 function errorWith(r: Result, code: string, file: string = ''): boolean {
-	return r.code === 1 && r.out.includes('[NG] ') && r.out.includes('[' + code + ']') && (file === '' || r.out.includes(file));
+	return r.code === 1 && hasLine(r.out, '[NG]', '[' + code + ']', file);
 }
 
 /** エラーは無く、警告に指定の種別が出ていること */
 function warnWith(r: Result, code: string): boolean {
-	return r.code === 0 && r.out.includes('[警告] ') && r.out.includes('[' + code + ']');
+	return r.code === 0 && hasLine(r.out, '[警告]', '[' + code + ']');
 }
 
 // ---- ケース ----
@@ -180,7 +185,7 @@ console.log('--- project-id.txt');
 {
 	const dir = mkProject('puid-both', { [Items + 'project-uuid.txt']: uuidText('puid-both'), [Items + 'project-id.txt']: ProjectIdText });
 	const r = checkRun(dir);
-	check('project-uuid.txt があるのに古い project-id.txt も残っていれば、警告 (エラーにしない)', r.code === 0 && r.out.includes('[警告]') && r.out.includes('project-id.txt'), r.out);
+	check('project-uuid.txt があるのに古い project-id.txt も残っていれば、警告 (エラーにしない)', r.code === 0 && hasLine(r.out, '[警告]', 'project-id.txt [project-uuid]'), r.out);
 }
 {
 	const dir = mkProject('pid-bad', { [Items + 'project-id.txt']: 'schema: 1\nproject_id: ZZZ\n' });
@@ -462,7 +467,8 @@ console.log('--- やること ・ 報告元の確認 (済は done/ ・ archived/
 {
 	// 旧 HTML から移した本文には、リンクの列挙 (- [文](先)) がある。やることの行と読み違えない
 	const dir = std('todo-link', { [Name1]: issueText({}, '\n- [第1部 基礎編](docs/01.html)\n- [別の資料](../x.md#a)\n') });
-	check('- [文](先) はリンクの列挙で、やることの行として検査しない', !errorWith(checkRun(dir), 'todo'), JSON.stringify(checkRun(dir)));
+	const r = checkRun(dir);
+	check('- [文](先) はリンクの列挙で、やることの行として検査しない', r.code === 0 && !r.out.includes('[todo]'), JSON.stringify(r));
 }
 {
 	const dir = std('todo-fine', { [Name1]: issueText({}, '\n## やること\n- [未] a\n- [着手] b\n- [済] c\n') });

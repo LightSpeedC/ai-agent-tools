@@ -94,6 +94,11 @@ function html(dir: string, rel: string = Out): string {
 	try { return fs.readFileSync(path.join(dir, rel), 'utf8').replace(/^\uFEFF/, ''); } catch { return ''; }
 }
 
+/** 印で始まり、語を全部含む行があること。render は保管の HTML の行も出すので、出力の全体から探すと、そちらの同じ語に当たる (i261231-01) */
+function hasLine(text: string, mark: string, ...words: string[]): boolean {
+	return text.split('\n').some((l) => l.startsWith(mark + ' ') && words.every((w) => l.includes(w)));
+}
+
 /** 生成した HTML の CSS に、そのセレクタの宣言があるか */
 function html2cssHas(h: string, selector: string): boolean {
 	return h.includes(selector + '{');
@@ -130,7 +135,7 @@ console.log('--- 基本');
 	const r = render(dir);
 	const h = html(dir);
 	check('render は、notes/40_issues/_issues.html を作る (終了コード 0)', r.code === 0 && h !== '', r.out + r.err);
-	check('出力に、相対パスと課題の件数が出る (絶対パスは出ない)', r.out.includes('notes/40_issues/_issues.html') && r.out.includes('課題 3 件') && !r.out.includes(dir) && !r.out.includes(fwd(dir)), r.out);
+	check('出力に、相対パスと課題の件数が出る (絶対パスは出ない)', hasLine(r.out, '[OK]', Out, '課題 3 件') && !r.out.includes(dir) && !r.out.includes(fwd(dir)), r.out);
 	let bytes: Buffer = Buffer.alloc(0);
 	try { bytes = fs.readFileSync(path.join(dir, Out)); } catch { /* 実装が無いとき。下で失敗にする */ }
 	check('HTML は BOM 付き UTF-8 ・ LF', bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf && !bytes.includes(0x0d));
@@ -279,7 +284,7 @@ console.log('--- 画像 (128-A ・ 129-A)');
 {
 	const dir = std('img-missing', { [Todo + A]: issueText({}, '\n![図 1](../images/無い.png)\n') });
 	const r = render(dir);
-	check('画像が見つからなければ、文字に置き換えて警告を出す (終了コードは 0)', r.code === 0 && html(dir).includes('[画像が見つからない: 無い.png]') && r.err.includes('[警告]'), r.out + r.err);
+	check('画像が見つからなければ、文字に置き換えて警告を出す (終了コードは 0)', r.code === 0 && html(dir).includes('[画像が見つからない: 無い.png]') && hasLine(r.err, '[警告]', Todo + A, '画像が見つからない'), r.out + r.err);
 }
 {
 	const dir = std('img-theme', { [Todo + A]: issueText({}, '\n![x](../images/a-light.png#gh-light-mode-only)\n![x](../images/a-dark.png#gh-dark-mode-only)\n') });
@@ -352,10 +357,10 @@ console.log('--- 同じ中身なら書かない');
 	const first = render(dir, [], { ISSUE_TEST_NOW: Now1 });
 	const before = html(dir);
 	const second = render(dir, [], { ISSUE_TEST_NOW: Now2 });
-	check('1 回目は「作った」、同じ中身の 2 回目は「変更なし」で、ファイルを書き換えない (日時だけが違っても)', first.out.includes('作った') && second.out.includes('変更なし') && html(dir) === before && html(dir).includes(Now1) && !html(dir).includes(Now2), first.out + ' / ' + second.out);
+	check('1 回目は「作った」、同じ中身の 2 回目は「変更なし」で、ファイルを書き換えない (日時だけが違っても)', hasLine(first.out, '[OK]', Out, '作った') && hasLine(second.out, '[OK]', Out, '変更なし') && html(dir) === before && html(dir).includes(Now1) && !html(dir).includes(Now2), first.out + ' / ' + second.out);
 	fs.writeFileSync(path.join(dir, Todo + A), issueText({ id: 'i261103-01', title: '直した題', group: 'html2md' }));
 	const third = render(dir, [], { ISSUE_TEST_NOW: Now2 });
-	check('課題の中身が変われば「作り直した」で、日時も新しくなる', third.out.includes('作り直した') && html(dir).includes('直した題') && html(dir).includes(Now2), third.out);
+	check('課題の中身が変われば「作り直した」で、日時も新しくなる', hasLine(third.out, '[OK]', Out, '作り直した') && html(dir).includes('直した題') && html(dir).includes(Now2), third.out);
 }
 {
 	const dir = std('json', base);
@@ -367,7 +372,7 @@ console.log('--- 同じ中身なら書かない');
 {
 	const dir = std('broken', { [Todo + A]: issueText({ id: 'i261103-01' }), [Todo + B]: 'メタ情報が無い\n' });
 	const r = render(dir);
-	check('メタ情報が読めない課題は、飛ばして警告を出す (終了コードは 0)', r.code === 0 && html(dir).includes('id="i261103-01"') && r.err.includes('[警告]'), r.out + r.err);
+	check('メタ情報が読めない課題は、飛ばして警告を出す (終了コードは 0)', r.code === 0 && html(dir).includes('id="i261103-01"') && hasLine(r.err, '[警告]', Todo + B, 'メタ情報を読めない'), r.out + r.err);
 }
 {
 	const dir = std('args', base);
