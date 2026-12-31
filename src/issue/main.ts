@@ -3,7 +3,8 @@
 
 		issue check [--root <dir>] [--json]                    課題ファイルと project-uuid.txt を検査する (読み取り専用)
 		issue init [--root <dir>] [--new-id]                   project-uuid.txt を作る (あれば変えない。古い project-id.txt は移す。--new-id で振り直す)
-		issue choice next [--root <dir>] [--json]              選択肢の通し番号を 1 つ予約して出す (計画 p261109-01)
+		issue choice next [--no-range] [--root <dir>] [--json]   選択肢の通し番号を 1 つ予約して出す (計画 p261109-01)
+		issue choice next --from <始まり> --count <個数> [--root <dir>] [--json]   番号の範囲をまとめて予約する (i261227-04)
 	番号の予約は ~/.ai-agent-tools/numbers/<キー>/ に置き、worktree ・ 別の clone の間でも重ならない (計画 p261109-01)。
 		issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>]
 		          [--body <本文> | --body-file <ファイル>] [--state 未|保留] [--root <dir>] [--json]   todo/ (保留なら pending/) に課題を立てる

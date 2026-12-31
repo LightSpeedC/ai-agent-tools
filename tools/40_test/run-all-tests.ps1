@@ -123,6 +123,8 @@ $Suites = @(
 	@{ Name = 'issue (決定の移行)'; Script = 'run-issue-decide-migrate-tests.ts' },
 	# 課題管理ツール issue の番号の予約の共有 (p261109-01): project-uuid.txt ・ worktree の間の予約 ・ choice next ・ 古い予約の削除
 	@{ Name = 'issue (番号の予約)'; Script = 'run-issue-numbers-tests.ts' },
+	# 選択肢の番号の範囲の予約 (i261227-04): choice next --from --count ・ 範囲からの取り出し ・ 使い切り ・ --no-range
+	@{ Name = 'issue (番号の範囲の予約)'; Script = 'run-issue-choice-range-tests.ts' },
 	# 一括実行の時間の上限そのもの。止める相手は、このテストが起動する眠るだけの node
 	@{ Name = '試験の時間の上限'; Script = 'run-timeout-tests.ts' },
 	# 一括実行の部品: 起動に失敗しても残りを続ける ・ 失敗した回を足していく (決定 324-A ・ 329-A)

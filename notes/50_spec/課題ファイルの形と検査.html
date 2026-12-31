@@ -144,7 +144,7 @@
 	<div class="inner">
 		<h1>課題ファイルの形と検査の仕様 (ai-agent-tools)</h1>
 		<p class="lead">課題管理ツール <code>issue</code> が読み ・ 検査する、課題ファイルと <code>project-uuid.txt</code> の形と、番号の予約。いまは、読み込み ・ <code>issue check</code> ・ <code>init</code> ・ <code>new</code> ・ <code>show</code> ・ <code>list</code> ・ <code>search</code> ・ <code>set</code> ・ <code>todo</code> ・ <code>confirm</code> ・ <code>archive</code> ・ <code>unarchive</code> ・ <code>render</code> ・ <code>decide</code> ・ <code>choice</code> まで。</p>
-		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-30</p>
+		<p class="date">📅 作成: 2026-11-03 / 更新: 2026-12-31</p>
 	</div>
 </div>
 
@@ -289,6 +289,8 @@ project_id: ai-agent-tools</code></pre>
 		<li><strong>置き場</strong>: <code>ids/&lt;番号&gt;/</code> (課題 ・ 決定) と <code>choices/&lt;番号&gt;/</code> (選択肢)。中に <code>info.json</code> (いつ ・ どの作業フォルダから ・ どのプロジェクトの ・ 何のために)。置き場の根は環境変数 <code>AI_AGENT_TOOLS_NUMBERS_DIR</code> で差し替えられる。<code>ISSUE_TEST_TODAY</code> があって、この環境変数が無いとき (試験) は、プロジェクトの <code>_numbers/</code>。試験中の印 (<code>AI_AGENT_TOOLS_TESTING=1</code>) があって、どちらも無ければ、何も書かずに終了コード 1 で止まる (<a href="環境変数.html">環境変数</a>)</li>
 		<li><strong>取り方</strong>: 次の番号は、予約と手元のファイルの両方の最大 + 1。<code>mkdir</code> で予約し (既にあれば次の番号)、予約のあとにも同じ id のファイルが無いかをもう一度見る。空いた番号を後から埋めない</li>
 		<li><strong>残し方</strong> (205-A): 書き終えても予約を残す。予約するついでに、3 日より前の予約を消す。系列 (日付の番号は日付ごと、決定は親ごと、選択肢は 1 つ) の最大の 1 つは残す。ただし今日より前の日の日付の番号は、最大も消す</li>
+		<li><strong>選択肢の番号の範囲</strong> (i261227-04 の 373-A 〜 376-A): <code>ranges/&lt;始まり&gt;-&lt;終わり&gt;/</code> に <code>info.json</code> を置き、取り出した番号を <code>used/&lt;番号&gt;/</code> に残す。仮の名前 (<code>.tmp-</code> で始まる) で書き終えてから名前を変えるので、書きかけの範囲は見えない。範囲の記録も、範囲の中の <code>choices/</code> の印も、日が過ぎても消さず、「最大の 1 つ」にも数えない。<code>ranges/</code> を読めないときは、<code>choices/</code> を 1 つも消さない</li>
+		<li><strong>範囲のロック</strong>: <code>ranges.lock/</code> (<code>mkdir</code>)。範囲の予約と、範囲があるときの取り出しで、比べてから置くまで持つ。10 秒待って取れなければ終了コード 1。残ったロックは自動では外さない。範囲を予約していないプロジェクトでは取らない。uuid を変えたときの写しには、ロックと仮の名前を入れない</li>
 	</ul>
 	<h2><code>groups.txt</code></h2>
 	<p>グループ (章) の名前を、表示順に 1 行ずつ。空行は無視する。同じ名前を 2 度書くと誤り。課題の <code>group</code> がここに無ければ警告する。</p>
@@ -599,11 +601,15 @@ issue decide show &lt;id&gt; [--root &lt;dir&gt;] [--json]</code></pre>
 		<li><strong><code>--dry-run --recheck</code></strong> (218-A ・ 219-A): 移し済みの決定を数え直す。移すときは 1 字しか選べなかったため、両方を選んでいた決定が片方だけで残っているおそれがある。旧番号ごとに、資料 ・ 課題の本文で <strong>2 つ以上の字を並べて書いた所</strong> (<code>5-A と 5-B</code> ・ <code>8-A・B</code>。間に挟むのは と ・ <code>,</code> 、 <code>/</code> および だけ) と、決めたことの表の行の字を集め、決定の <code>chosen</code> に無い字があれば「見直しが要る」に出す。案の一覧 (<code>7-A: … 7-B: …</code>) のように、字と字の間に文が挟まるものは拾わない。<strong>一覧は候補</strong>で、案を「・」で並べた文や、決める前の文も拾うことがある。両方を選んでいたなら <code>issue decide new --chosen A,B --replaces &lt;id&gt;</code> で置き換える。<code>--json</code> では <code>recheck: [{ id, legacy, chosen, letters }]</code> を足す。<code>--apply</code> ・ <code>--undo</code> とは使えない (終了コード 5)</li>
 		<li>写しで試す道具は <code>tools/50_run/compare-migration/compare-decisions.ts</code> (課題がまだ移っていなければ、写しで先に課題を移す)</li>
 	</ul>
-	<h2><code>issue choice next [--root &lt;dir&gt;] [--json]</code> (選択肢の番号)</h2>
+	<h2><code>issue choice next [--no-range | --from &lt;始まり&gt; --count &lt;個数&gt;] [--root &lt;dir&gt;] [--json]</code> (選択肢の番号)</h2>
 	<ul>
 		<li>選択肢の通し番号 (<code>202-A</code> の <code>202</code>) を 1 つ予約して出す (計画 p261109-01 の 201-A)。出力は番号だけ、<code>--json</code> は <code>{ number }</code></li>
 		<li>次の番号は、予約 (<code>choices/</code>) の最大と、手元の決定の <code>legacy_ids</code> のうち自分のプロジェクト (<code>:&lt;project_id&gt;:</code>) の番号の最大と、手元の決定の題の頭の番号 (<code>243: …</code>。244-A) の最大の、いちばん大きいもの + 1。題の途中の数字 (<code>37 件の表</code>) は数えない</li>
 		<li>案を出す前に呼び、出た番号を使う。子セッションでも同じ</li>
+		<li><strong><code>--from</code> と <code>--count</code></strong> (373-A): 範囲をまとめて予約し、範囲だけを出す (<code>530-539</code>。<code>--json</code> は <code>{ from, to, count }</code>)。<code>choices/</code> ・ ほかの範囲 ・ 手元の決定の番号と 1 つでも重なれば、何も予約せず、重なった番号を標準エラーに出して終了コード 1。比べる前に古い予約を消さない。始まりが今の最大以下なら、予約して <code>[警告]</code> を出す。どちらも 1 以上の整数で、個数は 100 まで、終わりは 9999 まで。片方だけ ・ <code>--no-range</code> と一緒は終了コード 5</li>
+		<li><strong>範囲があるとき</strong> (374-A ・ 375-A): 使い残しの小さい番号から出す。<code>used/</code> ・ <code>choices/</code> ・ 手元の決定にある番号は飛ばし、飛ばしたことも <code>used/</code> に残す (決定は worktree ごとに違うため)。<code>choices/</code>、<code>used/</code> の順に置いてから番号を出す。使い切ったら、標準出力を空のまま終了コード 1 で止まり、次の範囲の予約を案内する</li>
+		<li><strong><code>--no-range</code></strong>: 範囲の終わりも含めた最大 + 1。範囲があって、それが 9999 を超えるなら、終了コード 1。範囲が無ければ、付けないときと同じ</li>
+		<li>見分けられないもの: 別の PC の予約と、予約が 3 日で消えて決定にも残っていない番号と、別の worktree だけが取り込んでいて、そこでまだ <code>issue choice next</code> を流していない決定の番号</li>
 	</ul>
 </section>
 

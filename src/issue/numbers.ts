@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { missingTestPlace } from '../lib/test-place.ts';
+import { NumbersError, inRange, isTransient, markUsed, rangesText, readRanges, usedOf, withRangeLock, writeRange, type Range } from './number-ranges.ts';
 
 const ItemsDirRel = ['notes', '40_issues', 'items'];
 const DecisionsDirRel = ['notes', '40_issues', 'decisions'];
@@ -152,6 +153,14 @@ function writeKeyJson(base: string, key: string, root: string, uuid: string, pro
 	try { fs.writeFileSync(path.join(base, 'key.json'), JSON.stringify(info, null, '\t') + '\n'); } catch { /* 書けなくても予約は使える */ }
 }
 
+/** 警告に足す、前の置き場の範囲 */
+function rangesNote(base: string): string {
+	try {
+		const ranges = readRanges(base);
+		return ranges.length === 0 ? '' : `。前の置き場には、まとめて予約した選択肢の番号の範囲 (${rangesText(ranges)}) がある`;
+	} catch { return ''; }
+}
+
 /**
  * プロジェクトの予約の置き場 (<根>/<キー>/) を返し、無ければ作る。
  * 名前が今のキーと違う (古い名前 ・ id が変わった) ときは付け直す。付け直せなければ、古い名前のまま使う (221-A)。
@@ -172,7 +181,7 @@ export function numbersBaseOf(root: string): string | null {
 		try { names = fs.readdirSync(top); } catch { /* まだ無い */ }
 		const others = names.filter((n) => n.startsWith('uuid_') && n.endsWith('_' + safeName(projectId)));
 		for (const n of others) {
-			process.stderr.write(`[警告] 同じプロジェクト id (${projectId}) の、別の uuid の予約の置き場がある: ${n}。project-uuid.txt を作り直したなら、前の予約は引き継がれない\n`);
+			process.stderr.write(`[警告] 同じプロジェクト id (${projectId}) の、別の uuid の予約の置き場がある: ${n}。project-uuid.txt を作り直したなら、前の予約は引き継がれない${rangesNote(path.join(top, n))}\n`);
 		}
 	}
 	if (found !== null && found !== key) {
@@ -202,10 +211,12 @@ export function copyUuid(root: string, oldUuid: string, newUuid: string, project
 	const base = path.join(top, key);
 	if (fs.existsSync(base)) return;
 	try {
-		fs.cpSync(path.join(top, found), base, { recursive: true });
+		const from = path.join(top, found);
+		fs.cpSync(from, base, { recursive: true, filter: (p) => !isTransient(from, p) });
 		writeKeyJson(base, key, root, newUuid, projectId);
-	} catch {
+	} catch (e) {
 		// 写せなければ、新しい uuid で新しく作る
+		process.stderr.write(`[警告] 前の uuid の番号の予約を写せなかった (${(e as NodeJS.ErrnoException).code ?? String(e)})。前の予約は引き継がれない${rangesNote(path.join(top, found))}\n`);
 	}
 }
 
@@ -278,8 +289,16 @@ export function prune(base: string, today: string, now: number = Date.now()): vo
 		}
 	}
 
-	// choices: 1 つの系列
-	const choices = names(base, 'choices').filter((n) => /^\d+$/.test(n));
+	// choices: 1 つの系列。まとめて予約した範囲の中の番号は消さず、最大にも数えない (376-A)。
+	// 一覧を先に、範囲を後に読む (逆にすると、間にできた範囲の番号を消しうる)
+	let choices = names(base, 'choices').filter((n) => /^\d+$/.test(n));
+	try {
+		const ranges = readRanges(base);
+		choices = choices.filter((n) => !ranges.some((r) => inRange(r, Number(n))));
+	} catch {
+		// 範囲を読めなければ、消してよいか分からない。古い予約が残るだけなので、消さずに続ける
+		return;
+	}
 	if (choices.length > 0) {
 		const max = Math.max(...choices.map(Number));
 		for (const n of choices) {
@@ -291,38 +310,102 @@ export function prune(base: string, today: string, now: number = Date.now()): vo
 
 // ---- 選択肢の番号 (201-A) ----
 
-/** 手元の決定の legacy_ids (:<id>:150-A ・ :<id>:p261001-01/7-B ・ :<id>:206) と、題の頭の番号 (243: …) から、自分のプロジェクトの選択肢の番号の最大を拾う */
-function maxLegacyChoice(root: string, projectIds: string[]): number {
+/** 選択肢の番号の限り。決定の題の番号は、4 桁までしか数えない */
+export const ChoiceMax = 9999;
+
+/** 手元の決定の legacy_ids (:<id>:150-A ・ :<id>:p261001-01/7-B ・ :<id>:206) と、題の頭の番号 (243: …) から、自分のプロジェクトの選択肢の番号を拾う */
+function decidedChoices(root: string): Set<number> {
+	const file = readProjectFile(root);
+	const projectIds = [file?.projectId ?? mainFolderName(root), ...(file?.formerIds ?? [])];
 	const dir = path.join(root, ...DecisionsDirRel);
+	const found = new Set<number>();
 	let files: string[];
-	try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.md')); } catch { return 0; }
-	let max = 0;
+	try { files = fs.readdirSync(dir).filter((n) => n.endsWith('.md')); } catch { return found; }
 	for (const f of files) {
 		let text: string;
 		try { text = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; }
 		// 244-A: decide new の題に書いた番号 (NNN: で始まる) も、使った番号として数える
 		const title = /^title:[ \t]*["']?(\d{1,4}):/m.exec(text.replace(/\r/g, ''));
-		if (title !== null) max = Math.max(max, Number(title[1]));
+		if (title !== null) found.add(Number(title[1]));
 		const line = /^legacy_ids:[ \t]*(.*)$/m.exec(text.replace(/\r/g, ''));
 		if (line === null) continue;
 		for (const item of line[1].split(',').map((s) => s.trim())) {
 			const m = /^:([^:]+):(?:[^,\s/]+\/)?(\d+)(?:-[A-Z])?$/.exec(item);
-			if (m !== null && projectIds.includes(m[1])) max = Math.max(max, Number(m[2]));
+			if (m !== null && projectIds.includes(m[1])) found.add(Number(m[2]));
 		}
 	}
-	return max;
+	return found;
 }
 
-/** 選択肢の番号を 1 つ予約して返す。キーを決められなければ null */
-export function nextChoice(root: string, today: string): number | null {
-	const base = numbersBaseOf(root);
-	if (base === null) return null;
-	prune(base, today);
-	const file = readProjectFile(root);
-	const ids = [file?.projectId ?? mainFolderName(root), ...(file?.formerIds ?? [])];
-	const start = Math.max(maxReserved(base, 'choices', /^(\d+)$/, Number), maxLegacyChoice(root, ids)) + 1;
+const reservedChoices = (base: string): number[] => names(base, 'choices').filter((n) => /^\d+$/.test(n)).map(Number);
+const maxOf = (...lists: Iterable<number>[]): number => lists.reduce((max, list) => { for (const n of list) max = Math.max(max, n); return max; }, 0);
+
+/** start から上で、空いている最初の番号を予約する */
+function reserveFrom(base: string, root: string, start: number): number | null {
 	for (let n = start; n < start + 1000; n++) {
 		if (reserve(base, 'choices', String(n), { kind: 'choice', root: path.resolve(root) })) return n;
 	}
 	return null;
+}
+
+/**
+ * 選択肢の番号を 1 つ予約して返す。キーを決められなければ null。
+ * まとめて予約した範囲があれば、その使い残しの小さい番号から取る (374-A)。使い切っていれば投げる (375-A)。
+ * noRange なら、範囲の後ろから取る
+ */
+export function nextChoice(root: string, today: string, noRange: boolean = false): number | null {
+	const base = numbersBaseOf(root);
+	if (base === null) return null;
+	prune(base, today);
+	if (readRanges(base).length === 0) {
+		// 範囲を使わないプロジェクトは、ロックを取らない (残ったロックで止めないため)
+		const n = reserveFrom(base, root, maxOf(reservedChoices(base), decidedChoices(root)) + 1);
+		// 取る間にできた範囲の中の番号なら、取り出したことを残す
+		if (n !== null) for (const r of readRanges(base)) if (inRange(r, n)) markUsed(base, r, n);
+		return n;
+	}
+	return withRangeLock(base, () => {
+		const ranges = readRanges(base);
+		const reserved = new Set(reservedChoices(base));
+		const decided = decidedChoices(root);
+		const used = ranges.map((r) => usedOf(base, r));
+		// used/ に無い、使われた番号を写す。古い版の道具は choices/ にだけ置き、3 日で消す。
+		// 決定は worktree ごとに違うので、写さないと、取り込んでいない worktree が同じ番号を出す
+		ranges.forEach((r, i) => {
+			for (const n of [...reserved, ...decided]) if (inRange(r, n) && !used[i].has(n)) { markUsed(base, r, n); used[i].add(n); }
+		});
+		if (noRange) {
+			const start = maxOf(reserved, decided, ranges.map((r) => r.to)) + 1;
+			if (start > ChoiceMax) throw new NumbersError(`範囲の後ろに、空いた番号が無い (${ChoiceMax} まで)`);
+			return reserveFrom(base, root, start);
+		}
+		for (const [i, r] of ranges.entries()) {
+			for (let n = r.from; n <= r.to; n++) {
+				if (used[i].has(n)) continue;
+				// choices/ を先に置く (古い版の道具との排他)。取られていれば、その道具の分
+				const mine = reserve(base, 'choices', String(n), { kind: 'choice', root: path.resolve(root) });
+				markUsed(base, r, n);
+				if (mine) return n;
+			}
+		}
+		throw new NumbersError(`予約した範囲 (${rangesText(ranges)}) を使い切った。次の範囲を issue choice next --from <始まり> --count <個数> で予約する (別の PC と分けているなら、先に範囲を知らせ合う)。`
+			+ '範囲を使わずに取るなら --no-range (最大の次から取る。別の PC の範囲に入ることは防げない)');
+	});
+}
+
+/** 番号の範囲をまとめて予約する (373-A)。1 つでも使われていれば、何も予約せずに投げる。戻り値は、始まりが今の最大以下のときの、その最大。キーを決められなければ null */
+export function reserveChoices(root: string, range: Range): { notAfter: number | null } | null {
+	const base = numbersBaseOf(root);
+	if (base === null) return null;
+	// 古い予約を消さない (重なりの証拠が無くなる)
+	return withRangeLock(base, () => {
+		const ranges = readRanges(base);
+		const taken = new Set([...reservedChoices(base), ...decidedChoices(root)]);
+		const overlap: number[] = [];
+		for (let n = range.from; n <= range.to; n++) if (taken.has(n) || ranges.some((r) => inRange(r, n))) overlap.push(n);
+		if (overlap.length > 0) throw new NumbersError(`予約済みか使用済みの番号と重なる (何も予約していない): ${overlap.join(', ')}`);
+		writeRange(base, range, root);
+		const max = maxOf(taken, ranges.map((r) => r.to));
+		return { notAfter: range.from <= max ? max : null };
+	});
 }

@@ -136,7 +136,7 @@
 	<div class="inner">
 		<h1>環境変数の仕様 (ai-agent-tools)</h1>
 		<p class="lead">このプロジェクトの道具が、読む ・ 設定する ・ 消す環境変数の一覧。試験用は後半の章に分けてある。</p>
-		<p class="date">📅 作成: 2026-11-01 / 更新: 2026-12-30</p>
+		<p class="date">📅 作成: 2026-11-01 / 更新: 2026-12-31</p>
 	</div>
 </div>
 
@@ -228,6 +228,7 @@
 				<tr><td class="nowrap"><code>ISSUE_TEST_OPEN_LOG</code></td><td><code>src/issue</code></td><td><code>issue view</code> が開くファイルのパスを、アプリを開く代わりに追記するファイル。試験が、窓を開かずに確かめるために使う</td><td>空 (既定のアプリで開く)</td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_OPEN_FAIL</code></td><td><code>src/issue</code></td><td><code>1</code> なら、<code>issue view</code> が「開けなかった」扱いにする (パスを出して終了コード 0)。試験用</td><td>空 (開こうとする)</td><td>本番の道具が読む</td></tr>
 				<tr><td class="nowrap"><code>ISSUE_TEST_NOW</code></td><td><code>src/issue</code></td><td>作った日時 (<code>yyyy/mm/dd hh:mm:ss</code>)。<code>issue render</code> が、HTML の末尾に書く日時に使う。試験が固定する</td><td>JST の今</td><td>本番の道具が読む</td></tr>
+				<tr><td class="nowrap"><code>ISSUE_TEST_LOCK_WAIT_MS</code></td><td><code>src/issue/number-ranges.ts</code></td><td>選択肢の番号の範囲のロック (<code>ranges.lock</code>) を待つ長さ (ミリ秒)。<code>ISSUE_TEST_TODAY</code> があるときだけ読む</td><td>10000</td><td>本番の道具が読む</td></tr>
 			<tr><td class="nowrap"><code>SPAWN_SERVER_TEST_NO_FFI</code></td><td><code>src/spawn-server-ts</code></td><td><code>1</code> で、最初から <code>Start-Process</code> で起動する (代わりの道を通す)</td><td>FFI で起動し、読めなければ以後 <code>Start-Process</code></td><td>本番の道具が読む</td></tr>
 			<tr><td class="nowrap"><code>AGENT_LAUNCH_TEST_HOME</code></td><td><code>src/agent-launch/main.ts</code></td><td>履歴の置き場 (ホームのフォルダ)</td><td>本物のホーム</td><td>本番の道具が読む (試験の入口)</td></tr>
 			<tr><td class="nowrap"><code>AGENT_LAUNCH_TEST_HIDE</code></td><td><code>src/agent-launch/main.ts</code></td><td><code>1</code> で、窓を作らず非表示のまま番人を動かし、番人に「尋ねずに終わる」と渡す</td><td>見える窓で、尋ねる (本番)</td><td>本番の道具が読む (試験の入口)</td></tr>

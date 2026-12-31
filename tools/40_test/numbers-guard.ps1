@@ -14,7 +14,7 @@ function Get-NumbersTop {
 	return (Join-Path $env:USERPROFILE '.ai-agent-tools/numbers')
 }
 
-# キー ・ キー/ids/番号 ・ キー/choices/番号 の一覧。置き場が無ければ空、取れなければ $null (比べない)
+# キー ・ キー/ids/番号 ・ キー/choices/番号 ・ キー/ranges/範囲 の一覧。置き場が無ければ空、取れなければ $null (比べない)
 function Get-NumbersSnapshot([string]$top) {
 	if ($top -eq '') { return $null }
 	$set = New-Object 'System.Collections.Generic.HashSet[string]'
@@ -22,7 +22,7 @@ function Get-NumbersSnapshot([string]$top) {
 		if ([System.IO.Directory]::Exists($top)) {
 			foreach ($key in [System.IO.Directory]::GetDirectories($top)) {
 				$null = $set.Add($key)
-				foreach ($kind in 'ids', 'choices') {
+				foreach ($kind in 'ids', 'choices', 'ranges') {
 					$dir = [System.IO.Path]::Combine($key, $kind)
 					if ([System.IO.Directory]::Exists($dir)) { foreach ($d in [System.IO.Directory]::GetDirectories($dir)) { $null = $set.Add($d) } }
 				}

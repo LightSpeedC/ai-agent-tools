@@ -99,7 +99,7 @@ console.log('=== 一括実行の部品の試験 ===');
 		fs.writeFileSync(f, [
 			"import fs from 'node:fs';",
 			'fs.mkdirSync(' + JSON.stringify(dir) + ', { recursive: true });',
-			json === null ? '' : 'fs.writeFileSync(' + JSON.stringify(path.join(dir, dir.includes('ids') || dir.includes('choices') ? 'info.json' : 'key.json')) + ', ' + JSON.stringify(json) + ');',
+			json === null ? '' : 'fs.writeFileSync(' + JSON.stringify(path.join(dir, ['ids', 'choices', 'ranges'].some((k) => dir.includes(k)) ?'info.json' : 'key.json')) + ', ' + JSON.stringify(json) + ');',
 			more,
 		].join('\n'), 'utf8');
 		return f;
@@ -108,6 +108,7 @@ console.log('=== 一括実行の部品の試験 ===');
 	const cases: [string, string][] = [
 		['from', writer('from', path.join(key('a'), 'ids', 'i1'), J({ from: mine, title: '日本語の題' }))],
 		['root', writer('root', path.join(key('b'), 'ids', 'i1'), J({ from: 'D:\\dummy', root: mine.replace(/\\/g, '/').toUpperCase() }))],
+		['range', writer('range', path.join(key('l'), 'ranges', '530-539'), J({ from: mine }))],
 		['key', writer('key', key('c'), J({ root: mine }))],
 		['swap', writer('swap', path.join(key('d'), 'choices', '2'), J({ from: mine }), 'fs.rmSync(' + JSON.stringify(path.join(key('old'), 'choices', '1')) + ', { recursive: true });')],
 		['other', writer('other', path.join(key('e'), 'ids', 'i1'), J({ from: 'D:\\other-place\\tmp\\x', root: 'D:\\other-place' }))],
@@ -141,6 +142,7 @@ console.log('=== 一括実行の部品の試験 ===');
 	const detail = JSON.stringify({ got, r });
 	check('このプロジェクトの tmp/ から予約が増えたら (from)、その試験を不合格にする', wrote('from'), detail);
 	check('root が tmp/ の下でも不合格にする (区切りと大小は区別しない)', wrote('root'), detail);
+	check('番号の範囲の予約 (ranges/) が増えたときも不合格にする', wrote('range'), detail);
 	check('予約の無いキーのフォルダも、key.json の root が tmp/ の下なら不合格にする', wrote('key'), detail);
 	check('同じ数だけ消えていても、増えた分を見つける', wrote('swap'), detail);
 	check('ほかの場所からの予約は、不合格にせず表示する', !wrote('other') && r.out.includes('D:\\other-place'), detail);

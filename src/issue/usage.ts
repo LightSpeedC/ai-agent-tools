@@ -59,7 +59,8 @@ export const Usage = [
 	'  issue decide show <id> [--root <dir>] [--json]                 決定を 1 件読む',
 	'  issue decide migrate [--dry-run [--recheck] | --apply | --undo] [--pending <旧番号,…>] [--provisional <旧番号,…>] [--root <dir>] [--json]',
 	'                                                                 資料と課題の過去の決定 (96-A 等) を decisions/ へ移す (既定は --dry-run。--apply は書いたあとに確かめ、だめなら戻す)',
-	'  issue choice next [--root <dir>] [--json]                      選択肢の通し番号を 1 つ予約して出す (worktree の間でも重ならない)',
+	'  issue choice next [--no-range] [--root <dir>] [--json]         選択肢の通し番号を 1 つ予約して出す (worktree の間でも重ならない。まとめて予約した範囲があれば、その使い残しから出し、使い切ったら止まる。--no-range は範囲の後ろから取る)',
+	'  issue choice next --from <始まり> --count <個数> [--root <dir>] [--json]   番号の範囲をまとめて予約する (番号は取り出さない。1 つでも使われていれば、何も予約せずに断る。個数は 100 まで)',
 	'  issue migrate [--dry-run | --apply] [--root <dir>] [--json]    旧 issues.html の課題を読み、移す計画を出す (既定は --dry-run。--apply で items/ へ書く。すでにある番号は飛ばす。旧の記録が食い違うものは、--state-override で状態を決めるまで書かない)',
 ].join('\n');
 

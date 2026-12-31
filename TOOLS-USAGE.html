@@ -177,7 +177,7 @@
 	<div class="inner">
 		<h1>ai-agent-tools を他のプロジェクトから使う</h1>
 		<p class="lead">HTML と Markdown、文字コード、公開前の検査。自プロジェクトには何もインストールしない。</p>
-		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-30</p>
+		<p class="date">📅 作成: 2026-09-04 / 更新: 2026-12-31</p>
 	</div>
 </div>
 
@@ -1229,12 +1229,29 @@ refs: 番号, 番号      # issue new --refs のときだけ
 			<tr><td class="nowrap"><code>issue regroup &lt;旧&gt; &lt;新&gt;</code></td><td>グループ名を一括で付け替える (済 ・ 保管も含む全部の課題の <code>group:</code> の行と、<code>groups.txt</code>)。<code>&lt;新&gt;</code> が既にあれば、まとまる (元には戻せない)。<code>--dry-run</code> は件数と番号だけを出し、書かない。決定の記録は変えない。commit しない</td></tr>
 			<tr><td class="nowrap"><code>issue check</code></td><td>課題ファイルを検査する。commit の前に流す。<code>--todo-max</code> ・ <code>--since</code> で書き方の警告 7 種を調整する (上の「やってはいけない書き方」)。済でない課題が <code>closed</code> を持つ警告の code は <code>closed-folder</code> (<code>--json</code> の <code>findings[].code</code> を読む側は、この名前を見る)</td></tr>
 			<tr><td class="nowrap"><code>issue render</code> ・ <code>issue view</code></td><td>一覧の HTML を作る (<code>view</code> は作って開く)。<code>--out</code> ・ id ・ <code>--group</code> を渡さない <code>render</code> は、<code>_issues.html</code> と保管の <code>_issues-archive.html</code> の両方を作り直す (中身が同じなら書かない。240-A)。<code>--all</code> は <code>_issues.html</code> に保管も含める指定。決定は、親の課題の下と、最後の「課題の外の決定」の章に出る</td></tr>
-			<tr><td class="nowrap"><code>issue choice next</code></td><td>選択肢の通し番号 (<code>202-A</code> の <code>202</code>) を 1 つ予約して出す。案を出す前に呼び、出た番号を使う (子セッションでも重ならない)。予約のほか、決定の <code>legacy_ids</code> と、決定の題の頭の番号 (<code>243: …</code>) も、使った番号として数える</td></tr>
+			<tr><td class="nowrap"><code>issue choice next</code></td><td>選択肢の通し番号 (<code>202-A</code> の <code>202</code>) を 1 つ予約して出す。案を出す前に呼び、出た番号を使う (子セッションでも重ならない)。予約のほか、決定の <code>legacy_ids</code> と、決定の題の頭の番号 (<code>243: …</code>) も、使った番号として数える。番号を範囲で取っておく形は、下の「番号の範囲をまとめて予約する」</td></tr>
 			<tr><td class="nowrap"><code>issue decide migrate</code></td><td>資料と課題に散っている過去の決定を <code>decisions/</code> へ移す (既定は <code>--dry-run</code>。<code>--apply</code> は書いたあとに確かめ、だめなら戻す。<code>--undo</code> で戻せる)。<strong>先に課題を <code>issue migrate</code> で移しておく</strong></td></tr>
 		</tbody>
 	</table>
 	</div>
 	<p>引数の全体は <code>issue</code> を引数なしで呼ぶと出る。</p>
+
+	<h2>番号の範囲をまとめて予約する</h2>
+	<p>同じプロジェクトを 2 台の PC で触るときなど、選択肢の番号を範囲で分けて使うときは、始まりと個数を渡して予約する。予約は PC ごとなので、<strong>先に、使う範囲を相手と知らせ合う</strong>。別の PC の予約は、道具からは見えない。</p>
+<pre><code class="language-shell">issue choice next --from 530 --count 10
+issue choice next
+issue choice next --no-range</code></pre>
+	<table>
+		<thead>
+			<tr><th>呼び方</th><th>動き</th></tr>
+		</thead>
+		<tbody>
+			<tr><td class="nowrap"><code>--from 530 --count 10</code></td><td>530 〜 539 を予約し、範囲 (<code>530-539</code>) だけを出す。番号は取り出さない。範囲の中に、予約済み ・ 使用済みの番号が 1 つでもあれば、何も予約せずに終了コード 1 で断り、重なった番号を出す。個数は 100 まで、終わりは 9999 まで。始まりが今の最大以下のときは、予約したうえで警告する</td></tr>
+			<tr><td class="nowrap">引数なし</td><td>予約した範囲があれば、使い残しの小さい番号から 1 つ出す。使い残しは、日が過ぎても消えない。使い切ると、番号を出さずに終了コード 1 で止まるので、次の範囲を予約する。範囲を一度も予約していないプロジェクトでは、いつもどおり最大の次を出す</td></tr>
+			<tr><td class="nowrap"><code>--no-range</code></td><td>範囲を使わず、範囲の終わりも含めた最大の次を出す。別の PC の範囲に入ることは防げない</td></tr>
+		</tbody>
+	</table>
+	<p><code>--json</code> を付けると、予約は <code>{"from":530,"to":539,"count":10}</code>、取り出しは <code>{"number":530}</code> の形になる。範囲を打ち間違えたときに取り消すコマンドは無い。1 つも使っていなければ、<code>~/.ai-agent-tools/numbers/</code> の下の、そのプロジェクトの <code>ranges/530-539/</code> を消すと戻る。予約や取り出しの途中で強制終了すると、ロックが残り、次から終了コード 1 で止まることがある。ほかに動いている <code>issue choice next</code> が無ければ、文に出た <code>ranges.lock</code> のフォルダを消すと戻る。</p>
 
 	<h2>決定を記録する</h2>
 	<p>選択肢で決めたことは、<code>issue decide</code> で <code>notes/40_issues/decisions/</code> に 1 件 1 ファイルで残せる。id は、親 (その決定を採った課題 ・ 計画 ・ 調査) の番号に <code>-d</code> と連番を付けたもの (<code>p261108-01-d1</code>)。</p>

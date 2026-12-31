@@ -1,9 +1,10 @@
 /** 基本の操作: check・init・new・show・choice */
 import { SincePattern, checkProject, findProjectRoot } from './check.ts';
 import { Failure, UsageError, initProject, newIssue, requireNumbersPlace, showIssue, todayJst } from './ops.ts';
-import { nextChoice } from './numbers.ts';
+import { ChoiceMax, nextChoice, reserveChoices } from './numbers.ts';
+import { NumbersError, type Range } from './number-ranges.ts';
 import { ExitOk, ExitFailed } from './exit.ts';
-import { parseOptions, resolveExistingDir, existingRoot, bodyOf } from './args.ts';
+import { parseOptions, resolveExistingDir, existingRoot, bodyOf, type Options } from './args.ts';
 import { label } from './output.ts';
 import { autoRender } from './render-out.ts';
 
@@ -107,12 +108,45 @@ export function runShow(rest: string[]): number {
 export function runChoice(rest: string[]): number {
 	const sub = rest[0];
 	if (sub !== 'next') throw new UsageError(sub === undefined ? 'choice の操作が要る (next)' : '知らない choice の操作: ' + sub);
-	const o = parseOptions(rest.slice(1), { valued: ['--root'], flags: ['--json'], positionals: 0 });
+	const o = parseOptions(rest.slice(1), { valued: ['--root', '--from', '--count'], flags: ['--json', '--no-range'], positionals: 0 });
+	const range = rangeOf(o);
 	const root = existingRoot(o);
 	requireNumbersPlace();
-	const n = nextChoice(root, todayJst());
-	if (n === null) throw new Failure('選択肢の番号を取れなかった (project-uuid.txt が無いなら issue init で作る)');
-	if (o.flags.has('--json')) console.log(JSON.stringify({ number: n }));
-	else console.log(String(n));
-	return ExitOk;
+	const json = o.flags.has('--json');
+	const NotTaken = '選択肢の番号を取れなかった (project-uuid.txt が無いなら issue init で作る)';
+	try {
+		if (range !== null) {
+			const r = reserveChoices(root, range);
+			if (r === null) throw new Failure(NotTaken);
+			if (r.notAfter !== null) console.error(`[警告] 始まり ${range.from} は、今の最大 ${r.notAfter} 以下 (重なりは無いので、予約した)`);
+			console.log(json ? JSON.stringify({ ...range, count: range.to - range.from + 1 }) : `${range.from}-${range.to}`);
+			return ExitOk;
+		}
+		const n = nextChoice(root, todayJst(), o.flags.has('--no-range'));
+		if (n === null) throw new Failure(NotTaken);
+		console.log(json ? JSON.stringify({ number: n }) : String(n));
+		return ExitOk;
+	} catch (e) {
+		if (e instanceof NumbersError) throw new Failure(e.message);
+		throw e;
+	}
+}
+
+/** まとめて予約する個数の限り */
+const CountMax = 100;
+
+/** --from と --count の範囲。どちらも無ければ null */
+function rangeOf(o: Options): Range | null {
+	const from = o.values.get('--from');
+	const count = o.values.get('--count');
+	if (from === undefined && count === undefined) return null;
+	if (from === undefined || count === undefined) throw new UsageError('--from (始まり) と --count (個数) は、両方を渡す');
+	if (o.flags.has('--no-range')) throw new UsageError('--no-range は、--from ・ --count と一緒に渡せない');
+	for (const [name, value] of [['--from', from], ['--count', count]]) {
+		if (!/^[1-9]\d*$/.test(value)) throw new UsageError(`${name} は 1 以上の整数: ${value}`);
+	}
+	if (Number(count) > CountMax) throw new UsageError(`--count は ${CountMax} まで: ${count}`);
+	const to = Number(from) + Number(count) - 1;
+	if (to > ChoiceMax) throw new UsageError(`範囲の終わりは ${ChoiceMax} まで: ${to}`);
+	return { from: Number(from), to };
 }
