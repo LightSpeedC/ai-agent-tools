@@ -6,7 +6,7 @@ group: issue
 created: 2026-12-27
 closed: 2026-12-31 19:19
 from: ai-agent-rules
-confirmed: false
+confirmed: true
 refs: m261227-4t
 ---
 
