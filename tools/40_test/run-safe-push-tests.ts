@@ -540,7 +540,9 @@ if (want(12)) {
 	check('.git/config が変わらない', sha(cfg) === before);
 	check('stash が空', git(e.a, 'stash', 'list').out === '');
 	// 説明のコメントには、使わない操作の名前が出てくる。コメントを除いたコードだけを見る
-	const src = fs.readFileSync(main, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+	// 本体は、同じフォルダの .ts に分けてある
+	const srcDir = path.dirname(main);
+	const src = fs.readdirSync(srcDir).filter((n) => n.endsWith('.ts')).map((n) => fs.readFileSync(path.join(srcDir, n), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 	const forbidden = [/'stash'/, /--hard/, /'checkout'/, /'reset'/, /'clean'/];
 	const hits = forbidden.filter((re) => re.test(src)).map(String);
 	check('ソースに reset --hard ・ stash ・ checkout -- を呼ぶ記述が無い', hits.length === 0, hits.join(' '));
