@@ -438,7 +438,7 @@ if (want(8)) await (async () => {
 	write(e.a, 'f2.txt', '2\n');
 	const log = fwd(path.join(e.dir, 'hook-log.txt'));
 	hook(e.a, 'pre-push', 'echo start >> "' + log + '"\n' + hookSleep(1) + '\necho end >> "' + log + '"');
-	// 待ちの間隔を長くして、2 本目が 1 本目の終わりまで待てるようにする (1 本目は、ロックを持つ間に git を 9 回起動する)。
+	// 待ちの間隔を長くして、2 本目が 1 本目の終わりまで待てるようにする (1 本目は、ロックを持つ間に git を 10 回起動する)。
 	// 4 倍の PC で、16 秒おきの 3 回 (48 秒) では足りなかった (12/28)。1 倍で 4 秒、4 倍で 40 秒
 	const env = { SAFE_PUSH_TEST_LOCK_INTERVAL_MS: String(4000 + Math.ceil((Factor - 1) * 12000)) };
 	const [r1, r2] = await Promise.all([runAsync([e.a, 'f1.txt'], env), runAsync([e.a, 'f2.txt'], env)]);
@@ -565,22 +565,43 @@ if (want(13)) {
 	// 最上位でないフォルダ（親のリポジトリの中）を渡しても、親を同期してしまわないこと
 	const sub = path.join(e.a, 'sub-dir');
 	fs.mkdirSync(sub, { recursive: true });
-	const cases: [string, string[]][] = [
-		['引数なし', []],
-		['リポジトリが無い', [path.join(work, 'missing-dir'), '--all']],
-		['git の作業フォルダでない', [plain, '--all']],
-		['リポジトリの最上位でないフォルダ', [sub, '--all']],
-		['上流が無いブランチ', [noUp, '--all']],
-		['ブランチの先頭を指していない（detached）', [detached.a, '--all']],
-		['リポジトリの外のパス', [e.a, '../outside.txt']],
-		['存在せず、追跡もしていないパス', [e.a, 'nope.txt']],
-		['知らないオプション', [e.a, '--all', '--message', 'x']],
+	// 上流の片方だけがある ・ 値が無い形
+	const half = (name: string, key: string): string => {
+		const c = fresh(name);
+		git(c.a, 'config', '--unset', 'branch.develop.' + key);
+		return c.a;
+	};
+	// 正しい remote の後に、値の無い remote がある。最後の値を使うので、上流は無い
+	const noValue = fresh('t13v').a;
+	fs.appendFileSync(path.join(noValue, '.git', 'config'), '[branch "develop"]\n\tremote\n');
+	// 大文字と小文字だけが違う名前の上流を、取り違えない
+	const otherCase = half('t13c', 'remote');
+	git(otherCase, 'config', 'branch.Develop.remote', 'origin');
+	const NoUpstream = 'ブランチに上流がありません。';
+	const NotWorkTree = 'git の作業フォルダではありません。';
+	const cases: [string, string[], string][] = [
+		['引数なし', [], 'リポジトリを最初の引数に渡してください。'],
+		['リポジトリが無い', [path.join(work, 'missing-dir'), '--all'], 'リポジトリのフォルダがありません。'],
+		['git の作業フォルダでない', [plain, '--all'], ''],
+		['裸のリポジトリ', [e.origin, '--all'], NotWorkTree],
+		['.git の中', [path.join(e.a, '.git'), '--all'], NotWorkTree],
+		['リポジトリの最上位でないフォルダ', [sub, '--all'], 'リポジトリの最上位のフォルダを渡してください。'],
+		['上流が無いブランチ', [noUp, '--all'], NoUpstream],
+		['上流の remote だけが無い', [half('t13r', 'remote'), '--all'], NoUpstream],
+		['上流の merge だけが無い', [half('t13m', 'merge'), '--all'], NoUpstream],
+		['上流の remote に値が無い', [noValue, '--all'], NoUpstream],
+		['大文字と小文字だけが違う名前の上流', [otherCase, '--all'], NoUpstream],
+		['ブランチの先頭を指していない（detached）', [detached.a, '--all'], 'ブランチの先頭を指していません (detached HEAD)。'],
+		['リポジトリの外のパス', [e.a, '../outside.txt'], 'リポジトリの外のパスです: ../outside.txt'],
+		['存在せず、追跡もしていないパス', [e.a, 'nope.txt'], '存在せず、追跡もしていないパスです: nope.txt'],
+		['知らないオプション', [e.a, '--all', '--message', 'x'], '知らないオプションです: --message'],
 	];
 	const codes: number[] = [];
-	for (const [name, args] of cases) {
+	for (const [name, args, text] of cases) {
 		const r = run(args);
 		codes.push(r.code);
-		check(name + ' → 終了コード 5', r.code === 5, JSON.stringify(r));
+		// 文は、日時の後が全部同じかを見る。空のものは、置き場 (tmp が親のリポジトリの中か) で文が変わるので、終了コードだけを見る
+		check(name + ' → 終了コード 5' + (text === '' ? '' : ' と、決まった文'), r.code === 5 && r.out === '' && (text === '' || r.err.replace(/^❌\d\d\/\d\d \d\d:\d\d /, '') === text), JSON.stringify(r));
 		if (args.length > 0 && fs.existsSync(path.join(args[0], '.git'))) { check(name + ' → ロックが残らない', !fs.existsSync(lockPath(args[0]))); }
 	}
 	// 別の回が取り込んでいる間は、HEAD がブランチから外れる。誤りとせず、ロックを待つ
@@ -589,6 +610,44 @@ if (want(13)) {
 	check('別の回がロックを持っている間は、ブランチから外れていても飛ばす（終了コード 0）', busy.code === 0 && busy.out.includes('飛ばしました'), JSON.stringify(busy));
 	// Stop フックは 2 を「続ける」と読む。どの誤りでも 2 を返さないこと
 	check('どの場合も 2 を返さない', codes.every((code) => code !== 2), codes.join(','));
+}
+
+// ブランチと上流は、.git/HEAD と、上流の設定の一覧から調べる (i261230-01)
+if (want(13)) for (const [what, id, prepare, branch] of [
+	['名前に大文字 ・ 斜線 ・ ピリオド ・ 日本語がある', 'n', (a: string): void => {
+		git(a, 'checkout', '-b', 'Feature/a.b+c枝');
+		git(a, 'push', '-u', 'origin', 'Feature/a.b+c枝');
+	}, 'Feature/a.b+c枝'],
+	// ファイルから読めない形は、git に聞き直す
+	['.git/HEAD の行末が CRLF', 'c', (a: string): void => { fs.writeFileSync(path.join(a, '.git', 'HEAD'), 'ref: refs/heads/develop\r\n'); }, 'develop'],
+	['参照を reftable に置く', 'r', (a: string): void => {
+		// 古い git では、ここで失敗して、ふつうの置き場のまま残る。下の確かめで分かる
+		git(a, 'refs', 'migrate', '--ref-format=reftable');
+		// 上流の控えも移るので、そのまま同期できる
+	}, 'develop'],
+	['同じキーが複数あり、最後だけが正しい', 'k', (a: string): void => {
+		const cfg = path.join(a, '.git', 'config');
+		fs.writeFileSync(cfg, '[branch "develop"]\n\tremote = missing\n\tmerge = refs/heads/missing\n' + fs.readFileSync(cfg, 'utf8'));
+	}, 'develop'],
+	['ブランチと同じ名前のタグがある', 't', (a: string): void => { git(a, 'tag', 'develop'); }, 'develop'],
+	['まだ commit が無いブランチ', 'u', (a: string): void => {
+		git(a, 'checkout', '--orphan', 'fresh-start');
+		git(a, 'config', 'branch.fresh-start.remote', 'origin');
+		git(a, 'config', 'branch.fresh-start.merge', 'refs/heads/fresh-start');
+	}, ''],
+] as [string, string, (a: string) => void, string][]) {
+	const e = fresh('t13-' + id);
+	prepare(e.a);
+	if (id === 'r' && !read(e.a, '.git/HEAD').includes('.invalid')) { skip++; console.log('  ⬜ [確かめていない] ' + what + '  (この git では、reftable の置き場を作れません)'); continue; }
+	write(e.a, 'x.txt', 'x を変えた\n');
+	const r = run([e.a, '--all']);
+	if (branch === '') {
+		// 取り込む先が無いので失敗するが、ブランチも上流も見つけて、commit までは進む
+		check('上流を見つけて、commit まで進む（' + what + '）', r.code === 1 && r.err.includes('取り込みに失敗しました') && git(e.a, 'log', '-1', '--format=%s', 'refs/heads/fresh-start').out.startsWith('safe-push '), JSON.stringify(r));
+		continue;
+	}
+	const sent = git(e.dir, '--git-dir', e.origin, 'show', 'refs/heads/' + branch + ':x.txt').out;
+	check('上流を見つけて送る（' + what + '）', r.code === 0 && r.out.includes('push 済') && sent === 'x を変えた', sent + ' ' + JSON.stringify(r));
 }
 
 // ---- 14 ----
@@ -1028,13 +1087,21 @@ if (want(39) && process.platform === 'win32') {
 	f.stop();
 }
 
-console.log('\n[38 ロックの前の git が時間切れ]');
-if (want(38)) for (const [what, match] of [['最上位', '^rev-parse --show-toplevel$'], ['.git の場所', '^rev-parse --absolute-git-dir$']] as [string, string][]) {
-	const e = fresh('t38-' + (what === '最上位' ? 'top' : 'dir'));
+console.log('\n[38 置き場や上流を調べる git が時間切れ]');
+if (want(38)) {
+	const e = fresh('t38c');
 	write(e.a, 'x.txt', 'x を変えた\n');
-	const s = shim(e, 'sleep', match);
+	const s = shim(e, 'sleep', '^config -z --get-regexp ');
 	const r = run([e.a, '--all'], s.env);
-	check('置き場の誤り (5) と言わず、時間切れと書いて終了コード 1（' + what + '）', r.code === 1 && r.err.includes('時間切れ') && r.err.includes('まだ何もしていません') && s.hits() === 1 && !fs.existsSync(lockPath(e.a)), s.hits() + ' ' + JSON.stringify(r));
+	check('上流が無い (5) と言わず、時間切れと書いて終了コード 1', r.code === 1 && r.err.includes('時間切れ') && r.err.includes('(git config)') && s.hits() === 1 && !fs.existsSync(lockPath(e.a)), s.hits() + ' ' + JSON.stringify(r));
+}
+if (want(38)) {
+	const e = fresh('t38');
+	write(e.a, 'x.txt', 'x を変えた\n');
+	// 最上位と .git の場所を、1 回で調べる (i261230-01)
+	const s = shim(e, 'sleep', '^rev-parse --show-toplevel --absolute-git-dir$');
+	const r = run([e.a, '--all'], s.env);
+	check('置き場の誤り (5) と言わず、時間切れと書いて終了コード 1',r.code === 1 && r.err.includes('時間切れ') && r.err.includes('まだ何もしていません') && s.hits() === 1 && !fs.existsSync(lockPath(e.a)), s.hits() + ' ' + JSON.stringify(r));
 }
 
 console.log('\n[34 残り時間が無く、git を起動しない]');

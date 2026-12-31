@@ -845,6 +845,17 @@ async function sync(c: Context): Promise<string> {
 }
 
 /**
+ * HEAD が指すブランチの名前。ファイルから読めれば、git を起動しない。
+ * 読めない ・ ブランチを指していない ・ ファイルに書かない置き場 (reftable は .invalid と書く) なら空。git に聞き直す
+ */
+function headBranch(c: Context): string {
+	try {
+		const name = /^ref: refs\/heads\/(\S+)\n?$/.exec(fs.readFileSync(path.join(c.gitDir, 'HEAD'), 'utf8'))?.[1] ?? '';
+		return name === '.invalid' ? '' : name;
+	} catch { return ''; }
+}
+
+/**
  * ブランチと上流を調べ、前の取り込みの残りを見てから、名指しのパスを確かめる。ロックを取ってから呼ぶ。
  * 別の回が取り込んでいる間は、HEAD がブランチから外れ、ファイルも一時的に無いことがあるため
  */
@@ -854,13 +865,24 @@ async function locate(c: Context): Promise<void> {
 		if (r.timedOut != null) { throw timeoutFail(args[0], r, ChangeKept); }
 		return r;
 	};
-	const branch = await ask(['symbolic-ref', '--short', '-q', 'HEAD']);
-	if (branch.code !== 0 || branch.out === '') { throw new Fail(ExitBadArgs, 'ブランチの先頭を指していません (detached HEAD)。'); }
-	const remote = await ask(['config', '--get', 'branch.' + branch.out + '.remote']);
-	const merge = await ask(['config', '--get', 'branch.' + branch.out + '.merge']);
-	if (remote.code !== 0 || merge.code !== 0 || remote.out === '' || merge.out === '') { throw new Fail(ExitBadArgs, 'ブランチに上流がありません。'); }
-	c.remote = remote.out;
-	c.merge = merge.out;
+	let branch = headBranch(c);
+	if (branch === '') {
+		const r = await ask(['symbolic-ref', '--short', '-q', 'HEAD']);
+		if (r.code !== 0 || r.out === '') { throw new Fail(ExitBadArgs, 'ブランチの先頭を指していません (detached HEAD)。'); }
+		branch = r.out;
+	}
+	// remote と merge を 1 回で取る (git の起動は、遅い PC で 1 回 1.7 秒かかる)。
+	// 名前は正規表現に入れず、取った後に比べる。-z は「キー 改行 値」を NUL で区切る。値の無いキーには改行が無い
+	const found = await ask(['config', '-z', '--get-regexp', '^branch\\..*\\.(remote|merge)$']);
+	const upstream = new Map<string, string>();
+	// 同じキーが複数あれば、最後の値を使う (--get と同じ)
+	for (const item of found.code === 0 ? (found.raw ?? '').split('\0') : []) {
+		const at = item.indexOf('\n');
+		if (item !== '') { upstream.set(at < 0 ? item : item.slice(0, at), at < 0 ? '' : item.slice(at + 1).trim()); }
+	}
+	c.remote = upstream.get('branch.' + branch + '.remote') ?? '';
+	c.merge = upstream.get('branch.' + branch + '.merge') ?? '';
+	if (c.remote === '' || c.merge === '') { throw new Fail(ExitBadArgs, 'ブランチに上流がありません。'); }
 	// 名指しのパスより先に見る。半端な状態では、あるはずのファイルが無いことがある
 	await stopIfHalf(c);
 	for (const p of c.paths) {
@@ -891,19 +913,17 @@ async function main(): Promise<void> {
 
 	const slow = (sub: string): void => emit(ExitFailed, '❌', 'git が時間切れになりました (git ' + sub + ')。まだ何もしていません');
 
-	const topResult = await git(repo, ['rev-parse', '--show-toplevel']);
-	if (topResult.timedOut != null) { slow('rev-parse'); return; }
-	if (topResult.code !== 0 || topResult.out === '') { bad('git の作業フォルダではありません。'); return; }
-	const top = topResult.out;
+	// 1 行目が最上位、2 行目が .git の場所。作業フォルダでなければ、1 行も出さずに失敗する
+	const place = await git(repo, ['rev-parse', '--show-toplevel', '--absolute-git-dir']);
+	if (place.timedOut != null) { slow('rev-parse'); return; }
+	const [top, gitDir] = place.out.split('\n');
+	if (top === '') { bad('git の作業フォルダではありません。'); return; }
 	if (!samePath(top, repo)) { bad('リポジトリの最上位のフォルダを渡してください。'); return; }
 	for (const p of parsed.paths) {
 		const rel = path.relative(top, path.resolve(top, p));
 		if (rel.startsWith('..') || path.isAbsolute(rel)) { bad('リポジトリの外のパスです: ' + p); return; }
 	}
-	const gitDirResult = await git(top, ['rev-parse', '--absolute-git-dir']);
-	if (gitDirResult.timedOut != null) { slow('rev-parse'); return; }
-	if (gitDirResult.code !== 0 || gitDirResult.out === '') { bad('.git の場所を調べられませんでした。'); return; }
-	const gitDir = gitDirResult.out;
+	if (place.code !== 0 || gitDir == null) { bad('.git の場所を調べられませんでした。'); return; }
 
 	// ---- ロック ----
 	const locked = await acquire(path.join(gitDir, 'safe-push.lock'));

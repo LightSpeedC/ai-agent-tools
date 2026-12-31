@@ -127,7 +127,8 @@ async function run(s: Scene, args: string[] = ['--all']): Promise<Run> {
 	const perf = path.join(s.dir, 'perf-' + (++runs) + '.txt');
 	const r = await exec(process.execPath, [main, s.a, ...args], work, { ...Env, GIT_TRACE2_PERF: perf, GIT_TRACE2_PERF_BRIEF: '1' });
 	const lines = fs.existsSync(perf) ? read(perf).split('\n').map((l) => l.split('|').map((c) => c.trim())) : [];
-	return { ...r, git: lines.filter((c) => c[0] === 'd0' && c[2] === 'start').map((c) => (c.at(-1) ?? '').split(/\s+/)[1] ?? '?') };
+	// 引数の中にも | があるので、最後の欄でなく、git で始まる最初の欄を見る
+	return { ...r, git: lines.filter((c) => c[0] === 'd0' && c[2] === 'start').map((c) => (c.slice(3).find((v) => /^\S*git(\.exe)?\s/i.test(v)) ?? '').split(/\s+/)[1] ?? '?') };
 }
 
 /** 止める所。どれも、最長 5 分 × 倍率で自分で進む */
@@ -189,7 +190,7 @@ function fresh(s: Scene, except: string[] = []): boolean {
 }
 const heads = async (s: Scene): Promise<string> => await ask(s.a, 'rev-parse', 'refs/heads/develop') + ' ' + await ask(s.dir, '--git-dir', 'o.git', 'rev-parse', 'refs/heads/develop');
 /** 置き場とブランチを調べる分。どの回でも起動する */
-const Before = ['rev-parse', 'rev-parse', 'symbolic-ref', 'config', 'config'];
+const Before = ['rev-parse', 'config'];
 const Ordinary = [...Before, 'add', 'diff', 'commit', 'status', 'rev-parse', 'pull', 'rev-parse', 'rev-list', 'push'];
 /** 相手の commit があった回は、取り込んだ数を数える 1 回が増える */
 const WithTheirs = [...Before, 'add', 'diff', 'commit', 'status', 'rev-parse', 'pull', 'rev-parse', 'rev-list', 'rev-list', 'push'];
@@ -239,7 +240,7 @@ const Scenes: [number, string, () => Promise<Scene>][] = [
 		put(s.a, 'c.md', '人が書いた\n');
 		const r = await run(s);
 		check(s, '終了コード 0 で送る', r.code === 0 && await ask(s.dir, '--git-dir', 'o.git', 'show', 'develop:c.md') === '人が書いた', r);
-		check(s, '直に起動する git は、いつもの 14 回', r.git.join(' ') === Ordinary.join(' '), r.git);
+		check(s, '直に起動する git は、いつもの 11 回', r.git.join(' ') === Ordinary.join(' '), r.git);
 		check(s, '印も記録も、古い一覧も残らない', left(s).length === 0, left(s));
 		return s;
 	}],
@@ -248,7 +249,7 @@ const Scenes: [number, string, () => Promise<Scene>][] = [
 		put(s.a, 'other.md', '人が書いた\n');
 		const r = await run(s);
 		check(s, '終了コード 0 で、両方の変更が揃う', r.code === 0 && fresh(s) && await ask(s.dir, '--git-dir', 'o.git', 'show', 'develop:other.md') === '人が書いた', r);
-		check(s, '直に起動する git は、いつもの 15 回', r.git.join(' ') === WithTheirs.join(' '), r.git);
+		check(s, '直に起動する git は、いつもの 12 回', r.git.join(' ') === WithTheirs.join(' '), r.git);
 		check(s, '印も記録も残らない', left(s).length === 0, left(s));
 		return s;
 	}],
@@ -470,7 +471,7 @@ const Scenes: [number, string, () => Promise<Scene>][] = [
 		put(s.git, 'shallow', head0 + '\n');
 		const before = await heads(s);
 		const r = await busy(s);
-		check(s, '浅い clone で、作業フォルダが半端 (材料の確かめ)', r.git.filter((g) => g === 'rev-parse').length >= 4 && read(path.join(s.a, 'c.md')) === 'c.md 2 上流\n', { git: r.git, c: read(path.join(s.a, 'c.md')) });
+		check(s, '浅い clone で、作業フォルダが半端 (材料の確かめ)', /* 浅いと見なされなければ 4 回 */ r.git.filter((g) => g === 'rev-parse').length === 5 && read(path.join(s.a, 'c.md')) === 'c.md 2 上流\n', { git: r.git, c: read(path.join(s.a, 'c.md')) });
 		check(s, 'やり直さずに、終了コード 3 で、取り込みの途中で止まったと書く', r.code === 3 && r.err.includes(StopText) && !r.git.includes('fetch'), { code: r.code, err: r.err, git: r.git });
 		await stopped(s, '次の回', before, await run(s), Half.restore, [...Half.remove, NewName]);
 		return s;
