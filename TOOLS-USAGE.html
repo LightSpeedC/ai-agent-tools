@@ -1269,6 +1269,7 @@ refs: 番号, 番号      # issue new --refs のときだけ
 <pre><code class="language-shell">issue choice next --from 530 --count 10
 issue choice next
 issue choice next --no-range</code></pre>
+	<div class="tablewrap">
 	<table>
 		<thead>
 			<tr><th>呼び方</th><th>動き</th></tr>
@@ -1279,6 +1280,7 @@ issue choice next --no-range</code></pre>
 			<tr><td class="nowrap"><code>--no-range</code></td><td>範囲を使わず、範囲の終わりも含めた最大の次を出す。別の PC の範囲に入ることは防げない</td></tr>
 		</tbody>
 	</table>
+	</div>
 	<p><code>--json</code> を付けると、予約は <code>{"from":530,"to":539,"count":10}</code>、取り出しは <code>{"number":530}</code> の形になる。範囲を打ち間違えたときに取り消すコマンドは無い。1 つも使っていなければ、<code>~/.ai-agent-tools/numbers/</code> の下の、そのプロジェクトの <code>ranges/530-539/</code> を消すと戻る。予約や取り出しの途中で強制終了すると、ロックが残り、次から終了コード 1 で止まることがある。ほかに動いている <code>issue choice next</code> が無ければ、文に出た <code>ranges.lock</code> のフォルダを消すと戻る。</p>
 
 	<h2>決定を記録する</h2>
