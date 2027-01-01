@@ -163,9 +163,12 @@ function runMain(agent: string, name: string | null, extraEnv: Record<string, st
 	return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? ''), rec: readRecord() };
 }
 
+/** 年のフォルダ。本体 (pick.ts の datePart) と同じく、ローカル時刻の今年。固定すると、年が替わった日に別のフォルダになる */
+const yearRoot = (): string => path.join(projectsRoot, String(new Date().getFullYear()));
+
 function makeHistory(agent: string, dirName: string): void {
-	// 履歴を引くのは、試験の置き場 (tmp/ の下) の本当のパス。W:\2026\… の形ではない
-	const winDir = path.join(projectsRoot, '2026', dirName);
+	// 履歴を引くのは、試験の置き場 (tmp/ の下) の本当のパス。W:\<年>\… の形ではない
+	const winDir = path.join(yearRoot(), dirName);
 	if (agent === 'cc') {
 		const d = path.join(home, '.claude', 'projects', winDir.replace(/[^A-Za-z0-9]/g, '-'));
 		fs.mkdirSync(d, { recursive: true });
@@ -183,9 +186,14 @@ function makeHistory(agent: string, dirName: string): void {
 }
 
 function dirOf(dirName: string): string {
-	const d = path.join(projectsRoot, '2026', dirName);
+	const d = path.join(yearRoot(), dirName);
 	fs.mkdirSync(d, { recursive: true });
 	return d;
+}
+
+/** 同じフォルダかを比べる形。大小 ・ 区切り ・ 短い名前 (8.3) の違いを無くす。無いフォルダは、そのまま返す */
+function realDir(dir: string): string {
+	try { return fs.realpathSync.native(dir.trim()).toLowerCase(); } catch { return dir; }
 }
 
 console.log('');
@@ -244,12 +252,13 @@ try {
 		const created = runMain(agent, 'brandnew-' + agent);
 		assertEqual(agent + ': 新しいフォルダでは、' + cont + ' を付けない', false, created.rec == null ? null : hasCont(created.rec.args));
 		assertEqual(agent + ': 新しいフォルダは、年のフォルダの下に <yyyymmdd>-<名前> で作られ、そこで起動する', true,
-			created.rec != null && created.rec.cwd.toLowerCase().includes(path.join(projectsRoot, String(new Date().getFullYear())).toLowerCase()) && created.rec.cwd.endsWith('-brandnew-' + agent));
+			created.rec != null && created.rec.cwd.toLowerCase().includes(yearRoot().toLowerCase()) && created.rec.cwd.endsWith('-brandnew-' + agent));
 
-		dirOf('existing-' + agent);
+		const existingDir = dirOf('existing-' + agent);
 		const noHist = runMain(agent, 'existing-' + agent);
 		assertEqual(agent + ': 既存のフォルダでも、そのエージェントの履歴が無ければ、' + cont + ' を付けない (別のエージェントが先に作った場合)', false, noHist.rec == null ? null : hasCont(noHist.rec.args));
-		assertEqual(agent + ': 既存のフォルダを、そのまま使う', true, noHist.rec != null && noHist.rec.cwd.toLowerCase().endsWith('existing-' + agent));
+		// 末尾だけを見ると、新しく <yyyymmdd>-existing-<名前> が作られても通る (i270101-01)
+		assertEqual(agent + ': 既存のフォルダを、そのまま使う', realDir(existingDir), noHist.rec == null ? null : realDir(noHist.rec.cwd));
 
 		dirOf('withhist-' + agent);
 		makeHistory(agent, 'withhist-' + agent);
