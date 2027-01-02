@@ -667,11 +667,15 @@ console.log('--- 呼び方 ・ 出力');
 {
 	// 課題ファイルの形を、help が教える (使い始めるときに読むため)
 	const h = runChild(['--help'], work);
-	check('--help が、課題ファイルの形 (frontmatter の鍵 ・ ## やること ・ - [未] ・ フォルダが状態) を教える', h.code === 0 && ['schema: 1', 'group:', 'confirmed: false', 'closed:', '## やること', '- [未]', '[着手]', 'doing|', '鍵の順は', 'issue todo --done', '字下げした'].every((s) => h.out.includes(s)), h.out.slice(-600));
+	// 語を全文から探すと、ほかの段落の同じ語に当たる (i261231-01)。「課題ファイルの形」の段落に絞り、1 行で言うものは 1 行の中で見る
+	const formAt = h.out.indexOf('課題ファイルの形 (');
+	const formText = formAt >= 0 ? h.out.slice(formAt) : '';
+	const formLine = (...words: string[]): boolean => formText.split('\n').some((l) => words.every((w) => l.includes(w)));
+	check('--help が、課題ファイルの形 (frontmatter の鍵 ・ ## やること ・ - [未] ・ フォルダが状態) を教える', h.code === 0 && ['schema: 1', 'group:', 'confirmed: false', 'closed:', '## やること', '- [未]', '[着手]', 'doing|', '鍵の順は', 'issue todo --done', '字下げした'].every((s) => formText.includes(s)), formText.slice(0, 600));
 	// i261205-01 (決定 298-1-A ・ 298-2-A ・ 299-1-B): 読む側の 5 形と、書き換えるたびに全行を語の形に直すこと
-	check('--help が、やることの読む側の 5 形 (- [未] ・ - [着手] ・ - [済] ・ - [ ] ・ - [x] ・ - [X]) を教える', h.code === 0 && ['- [ ]', '- [x]', '- [X]', '空白は 1 つだけ'].every((s) => h.out.includes(s)), h.out.slice(-900));
-	check('--help が、書き換えるたびにそのファイルのやることの全行を語の形に直す (差分が出る ・ issue set 等は直さない) ことを教える', h.code === 0 && ['全行を語の形', '差分が出る', 'issue set'].every((s) => h.out.includes(s)), h.out.slice(-900));
-	check('--help が、数えない行 (* [ ] ・ コードフェンス ・ リンクの形) と、md の形以外 (- [] ・ - [~]) は issue check のエラーであることを教える', h.code === 0 && ['* [ ]', 'コードフェンス', 'リンクの形', '- [~]', 'issue check がエラー', '~~~', '閉じないフェンス', 'frontmatter', '[[ノート名]]', '- [ ](url)'].every((s) => h.out.includes(s)), h.out.slice(-900));
+	check('--help が、やることの読む側の 5 形 (- [未] ・ - [着手] ・ - [済] ・ - [ ] ・ - [x] ・ - [X]) を教える', h.code === 0 && formLine('- [未]', '- [着手]', '- [済]', '- [ ]', '- [x]', '- [X]','空白は 1 つだけ'), formText.slice(-900));
+	check('--help が、書き換えるたびにそのファイルのやることの全行を語の形に直す (差分が出る ・ issue set 等は直さない) ことを教える', h.code === 0 && formLine('全行を語の形', '差分が出る', 'issue set'), formText.slice(-900));
+	check('--help が、数えない行 (* [ ] ・ コードフェンス ・ リンクの形) と、md の形以外 (- [] ・ - [~]) は issue check のエラーであることを教える', h.code === 0 && formLine('* [ ]', 'コードフェンス', 'リンクの形', '- [~]', 'issue check がエラー', '~~~', '閉じないフェンス', 'frontmatter', '[[ノート名]]', '- [ ](url)'), formText.slice(-900));
 	check('--help に、古い「3 つだけ」の記述が残っていない', h.code === 0 && !h.out.includes('3 つだけ'), h.out.slice(-900));
 	// 使う流れの要約が、副コマンドの一覧 (使い方:) の前に出る (i261205-02)
 	const flowAt = h.out.indexOf('使う流れ');
@@ -689,7 +693,7 @@ console.log('--- 呼び方 ・ 出力');
 	// i261212-01: 二重書き ・ 長い行 ・ ## やること は検査ができた。印は「issue check が警告 <code>」にする
 	check('--help の「状態の語の二重」は、印を「issue check が警告 todo-double。済の判定でも止まる」とし、- [済] [未] は済の判定では止まらないので警告で知らせることを教える', flowText.includes('issue check が警告 todo-double。済の判定でも止まる') && flowText.includes('- [済] [未]') && flowText.includes('済として数え止まらない') && !flowText.includes('二重書きの検査なし'), flowText.slice(-900));
 	check('--help の「やってはいけない書き方」が、長い行 (todo-long。--todo-max) ・ ## やること (form-todo-missing ・ form-order。--since) の検査も教える', ['todo-long', '--todo-max', 'form-todo-missing', 'form-order', '--since'].every((s) => flowText.includes(s)) && h.out.includes('issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]'), flowText.slice(-900));
-	check('--help の confirm の行 (8) は長くせず、括弧の補足を次の行 (2 段目と同じ字下げ) に置く', flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).every((l) => l.length <= 90 && !l.includes('報告元が確かめて')) && flowText.includes('\n                          (報告元が確かめて OK と返したら'), flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).join(' | ').slice(0, 300));
+	check('--help の confirm の行 (8) は長くせず、括弧の補足を次の行 (2 段目と同じ字下げ) に置く', flowText.includes('issue confirm <id>') && flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).every((l) => l.length <= 90 && !l.includes('報告元が確かめて')) && flowText.includes('\n                          (報告元が確かめて OK と返したら'), flowText.split('\n').filter((l) => l.includes('issue confirm <id>')).join(' | ').slice(0, 300));
 	const bad = runChild(['frobnicate'], work);
 	check('誤りの出力には、使う流れも出さず、issue --help を案内する (理由が流れないように)', bad.code === 5 && !bad.err.includes('使う流れ') && !bad.err.includes('## やること') && bad.err.includes('issue --help'), bad.err.slice(-300));
 }

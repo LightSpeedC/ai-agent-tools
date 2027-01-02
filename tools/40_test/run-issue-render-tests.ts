@@ -411,7 +411,10 @@ const decFiles: Record<string, string> = {
 	check('決定の無い課題には、決定の見出しを足さない', !h.slice(h.indexOf('<details id="i261103-03"')).split('</details>')[0].includes('<h4>決定</h4>'));
 	check('決定は details.decision で、既定で閉じる (186-A)', /<details class="decision[^"]*" id="i261103-01-d1">/.test(h));
 	check('summary は番号 ・ 問い (エスケープ) ・ 選んだ字と案の文', /<summary><span class="dno">i261103-01-d1<\/span>出し方 &lt;x&gt; → A: 案 A の文/.test(h), h.slice(h.indexOf('i261103-01-d1'), h.indexOf('i261103-01-d1') + 200));
-	check('中に全部の案が出る', issueA.includes('案 B の文'));
+	// d1 の中身 (見出しの後から、閉じまで) だけを見る。課題の範囲の全体では、B を選んだ d2 の見出しに当たる (i261231-01)
+	const d1At = issueA.indexOf('id="i261103-01-d1"><summary>');
+	const d1Body = d1At >= 0 ? issueA.slice(issueA.indexOf('</summary>', d1At), issueA.indexOf('</details>', d1At)) : '';
+	check('中に全部の案が出る', !d1Body.includes('i261103-01-d2"') && d1Body.includes('案 A の文') &&d1Body.includes('案 B の文'), d1Body.slice(0, 300));
 	check('217-A: 複数を選んだ決定の summary は、選んだ字ごとに案の文を出す', /→ A: 案 A の文 ・ B: 案 B の文/.test(h), h.slice(h.indexOf('p261108-02-d2'), h.indexOf('p261108-02-d2') + 200));
 	check('summary の番号は span.no にしない (課題の数え方を変えない)', (h.match(/<span class="no">/g) ?? []).length === 3);
 	check('覆された決定は superseded で、→ 新しい番号のリンクが付く (187-A)', /<details class="decision superseded" id="i261103-01-d1">/.test(h) && h.includes('→ <a href="#i261103-01-d2">i261103-01-d2</a> で覆した'));
