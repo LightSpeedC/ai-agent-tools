@@ -61,7 +61,7 @@ export function runInit(rest: string[]): number {
 // ---- new ----
 
 export function runNew(rest: string[]): number {
-	const o = parseOptions(rest, { valued: ['--root', '--title', '--group', '--slug', '--from', '--refs', '--body', '--body-file', '--state'], flags: ['--json'], positionals: 0 });
+	const o = parseOptions(rest, { valued: ['--root', '--title', '--group', '--slug', '--from', '--refs', '--body', '--body-file', '--state', '--id'], flags: ['--json'], positionals: 0 });
 	const title = o.values.get('--title');
 	const group = o.values.get('--group');
 	if (title === undefined) throw new UsageError('--title (題) が要る');
@@ -75,7 +75,7 @@ export function runNew(rest: string[]): number {
 		if (found === null) throw new UsageError('作業フォルダから親をたどっても、notes/40_issues/items/ を持つプロジェクトが見つからない (先に issue init を実行するか、--root で指す)');
 		root = found;
 	}
-	const r = newIssue(root, { title, group, slug: o.values.get('--slug'), from: o.values.get('--from'), refs: o.values.get('--refs'), body: bodyOf(o), state: o.values.get('--state') });
+	const r = newIssue(root, { title, group, slug: o.values.get('--slug'), from: o.values.get('--from'), refs: o.values.get('--refs'), body: bodyOf(o), state: o.values.get('--state'), id: o.values.get('--id') });
 	if (o.flags.has('--json')) console.log(JSON.stringify({ id: r.id, file: r.rel }));
 	else {
 		console.log(`[OK] ${r.rel} を作った (${r.id})`);

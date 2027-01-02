@@ -620,6 +620,30 @@ console.log('--- 課題の書き方の検査 (i261212-01。決定 d1〜d7。警�
 	}
 }
 
+// i270103-01 (決定 401-A): 宣言した番号で課題を立てる
+console.log('--- new --id');
+{
+	const dir = std('new-id', {});
+	const newId = (id: string, title = 't') => run(['new', '--title', title, '--group', 'g', '--id', id, '--root', dir], work);
+	const todoNames = (): string[] => { try { return fs.readdirSync(path.join(dir, ...Todo.split('/'))).sort(); } catch { return []; } };
+	const r = newId('i300101-04');
+	check('--id で指定した番号の課題を作る (ファイル名と id の行)', r.code === 0 && todoNames().length === 1 && todoNames()[0].startsWith('i300101-04-') && fs.readFileSync(path.join(dir, ...Todo.split('/'), todoNames()[0]), 'utf8').includes('\nid: i300101-04\n'), r.out + r.err);
+	const same = newId('i300101-04', 'u');
+	check('手元に既にある番号は、何も作らずに断る', same.code !== 0 && same.err.includes('i300101-04') && todoNames().length === 1, same.out + same.err);
+	// 形が違う番号は断る (欠番の l、00、桁、日付に無い日)
+	for (const bad of ['i300101-00', 'i300101-l1', 'i300101-L1', 'i300101-4', 'i301301-01', 'i300230-01', '300101-05', 'i300101-05-x', '']) {
+		const b = newId(bad);
+		check(`--id ${JSON.stringify(bad)} は終了コード 5 で形の違いを言い、何も作らない`, b.code === 5 && b.err.includes('--id') && b.err.includes('形が違う') && todoNames().length === 1, `code=${b.code} ${b.out}${b.err}`);
+	}
+	// 予約だけが残っている番号 (別の worktree が取った等) も断る
+	const gone = newId('i300101-06');
+	for (const n of todoNames().filter((x) => x.startsWith('i300101-06-'))) fs.rmSync(path.join(dir, ...Todo.split('/'), n));
+	const reused = newId('i300101-06');
+	check('予約済みの番号は、ファイルが無くても断る', gone.code === 0 && reused.code !== 0 && reused.err.includes('予約') && todoNames().length === 1, reused.out + reused.err);
+	const h = runChild(['--help'], work);
+	check('--help の issue new に --id を載せる', h.out.split('\n').some((l) => l.includes('issue new --title') && l.includes('[--id <番号>]')), h.out.slice(0, 600));
+}
+
 console.log('--- 呼び方 ・ 出力');
 {
 	const dir = std('find-up', {[Name1]: issueText() });

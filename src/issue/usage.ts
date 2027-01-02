@@ -32,7 +32,7 @@ export const Usage = [
 	'使い方:',
 	'  issue check [--root <dir>] [--json] [--todo-max <字数>] [--since <課題番号の頭>]   課題ファイルと project-uuid.txt を検査する (書き方の警告 7 種 todo-long ・ todo-log ・ todo-echo ・ todo-double ・ todo-skip ・ form-todo-missing ・ form-order は、1 ファイル 1 件で行番号を並べる。--todo-max は既定 200 字。--since i261208 は、この番号以上の課題だけを書き方の検査にかける。既定は全件)',
 	'  issue init [--root <dir>] [--new-id]                  project-uuid.txt を作る (古い project-id.txt があれば移す。--root のフォルダが無ければ失敗で、何も作らない)',
-	'  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文> | --body-file <ファイル>] [--state 未|保留] [--root <dir>] [--json]   (--state 保留 なら pending/ に立てる。既定は未。本文が複数行のときは --body-file (UTF-8)。PowerShell から --body に複数行を渡すと 2 行目以降が消える。--refs には chat の発言 #1923 ・ m261117-0c も並べられる。--root のフォルダが無ければ失敗で、何も作らない)',
+	'  issue new --title <題> --group <グループ> [--slug <件名>] [--from <報告元>] [--refs <番号,…>] [--body <本文> | --body-file <ファイル>] [--state 未|保留] [--id <番号>] [--root <dir>] [--json]   (--id: 宣言して確保した番号 (i261103-01 の形) で作る。形が違う ・ 既にある ・ 予約済みの番号は、何も作らずに断る。指定が無ければ自動で振る。--state 保留 なら pending/ に立てる。既定は未。本文が複数行のときは --body-file (UTF-8)。PowerShell から --body に複数行を渡すと 2 行目以降が消える。--refs には chat の発言 #1923 ・ m261117-0c も並べられる。--root のフォルダが無ければ失敗で、何も作らない)',
 	'  issue show <id> [--root <dir>] [--json]               課題を 1 件読む',
 	'  issue list [--state 未,着手,保留,済,archived | --all] [--group <g>] [--missing <鍵,…>] [--unconfirmed] [--root <dir>] [--json]   (既定は未・着手。保留は --state 保留 か --all で出す。--missing は version ・ released ・ kind ・ note のどれかを持たない課題。--unconfirmed は報告元の確認が false の課題で、保留 ・ 済 ・ archived も含む)',
 	'  issue search <語> [--regex] [--state 未,着手,保留,済,archived | --all] [--group <g>] [--root <dir>] [--json]',

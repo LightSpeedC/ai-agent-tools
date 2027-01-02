@@ -175,7 +175,15 @@ function maxNumber(root: string, date6: string): number {
 	return max;
 }
 
-export type NewOptions = { title: string; group: string; slug?: string; from?: string; refs?: string; body?: string; state?: string };
+export type NewOptions = { title: string; group: string; slug?: string; from?: string; refs?: string; body?: string; state?: string; id?: string };
+
+/** --id で指定できる番号の形 (i270103-01 の決定 401-A)。日付は実在する日、連番は 01 からで、欠番の l と古い L は使わない */
+function checkNewId(id: string): string {
+	const m = /^i(\d{2})(\d{2})(\d{2})-([0-9a-km-z]{2})$/.exec(id);
+	const ok = m !== null && m[4] !== '00' && isRealDateTime(`20${m[1]}-${m[2]}-${m[3]} 00:00`);
+	if (!ok) throw new UsageError(`--id の形が違う: ${id} (例: i261103-01。日付は実在する日、連番は 01 から。l は使わない)`);
+	return id;
+}
 
 /** new で使える状態。着手は started、済は closed が要るので、立てたあとに set で変える */
 const NewTargets: Record<string, Folder> = { 未: 'todo', 保留: 'pending' };
@@ -206,6 +214,9 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 
 	// 保管 (archived/) は、グループに課題を立てる妨げにしない (i261109-04-d4。112-A ・ 215-A を改めた)
 
+	const wanted = o.id === undefined ? undefined : checkNewId(o.id);
+	if (wanted !== undefined && hasFileWithId(root, wanted)) throw new Failure(`${wanted} の課題は既にある (何も作らない)`);
+
 	requireNumbersPlace();
 	// 無いときだけ作る。古い project-id.txt を移すのは issue init の役目 (同時の new で移し合わないため)
 	const createdProjectId = readProjectFile(root) === null && initProject(root, false).result === 'created';
@@ -218,8 +229,10 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 	const reservedMax = maxReserved(base, 'ids', new RegExp(`^i${date6}-([0-9a-kLm-z]{2})$`), numberOf);
 
 	// 前からある L の番号は値が小数 (k + 0.5) になるので、切り捨ててから次を取る
-	for (let n = Math.max(1, Math.floor(maxNumber(root, date6)) + 1, Math.floor(reservedMax) + 1); n <= NumberMax; n++) {
-		const id = `i${date6}-${nnOf(n)}`;
+	// --id の指定があれば、その番号だけを試す。予約できなければ、ほかの番号にせずに断る
+	const first = wanted === undefined ? Math.max(1, Math.floor(maxNumber(root, date6)) + 1, Math.floor(reservedMax) + 1) : 1;
+	for (let n = first; n <= (wanted === undefined ? NumberMax : 1); n++) {
+		const id = wanted ?? `i${date6}-${nnOf(n)}`;
 		if (hasFileWithId(root, id)) continue;
 		if (!reserve(base, 'ids', id, { kind: 'issue', title, root: path.resolve(root) })) continue;
 		{
@@ -243,6 +256,7 @@ export function newIssue(root: string, o: NewOptions): { id: string; rel: string
 			return { id, rel: `${ItemsRel}/${folder}/${name}`, createdProjectId };
 		}
 	}
+	if (wanted !== undefined) throw new Failure(`${wanted} は予約済みで使えない (この PC の別の作業が取った番号。何も作らない)`);
 	throw new Failure(`${date6} の番号 (01 〜 ${nnOf(NumberMax)}) を使い切った`);
 }
 
