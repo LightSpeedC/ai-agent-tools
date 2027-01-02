@@ -7,7 +7,7 @@ created: 2027-01-03
 started: 2027-01-03 01:04
 closed: 2027-01-03 01:10
 from: file-manager
-confirmed: false
+confirmed: true
 refs: m270103-1m
 ---
 

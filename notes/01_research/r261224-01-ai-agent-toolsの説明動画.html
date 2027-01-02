@@ -68,8 +68,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 <body>
 <header class="titlebar"><div class="inner">
 	<h1>ai-agent-tools の説明動画</h1>
-	<p class="lead">再生すると進み、途中で選ぶと、選んだ側の結果が流れます。</p>
-	<p class="date">📅 作成: 2026-12-24 / 更新: 2026-12-24</p>
+	<p class="lead">再生すると進み、途中で選ぶと、選んだ側の結果が流れます。「止まらず最後まで」を押すと、止まらず終わりまで流れます。</p>
+	<p class="date">📅 作成: 2026-12-24 / 更新: 2027-01-03</p>
 </div></header>
 <div class="wrap">
 	<a class="home back-home" href="../../README.html" aria-label="README へ戻る"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></a>
@@ -90,6 +90,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 			<span class="time" id="time"></span>
 			<select id="rate" aria-label="再生の速さ"><option value="0.75">0.75 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select>
 			<button type="button" id="voice" aria-pressed="false">読み上げ</button>
+			<button type="button" id="through" aria-pressed="false">止まらず最後まで</button>
 			<button type="button" id="full">全画面</button>
 		</div>
 		<ol class="scenes" id="scenes"></ol>
@@ -185,27 +186,27 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 			+ arrow(320, 370, 180, 202, { in: 13.4, hue: GOOD }) + txt(150, 330, '崩れたら元を直す', { in: 13.6, fill: '#1d7a3c', bold: 1, size: 23 }),
 			caps: [[0, '資料は HTML で書きます。GitHub で読むための Markdown は、手で書かずに生成します。'], [4.8, 'html2md が変換し、続けてリンクやアンカーの食い違いを検査します。'], [9, 'check-markdown は、GitHub に実際に描かせた結果を見て、崩れていないかを確かめます。'], [13.3, '崩れていたら、直すのは元の HTML です。Markdown は作り直します。']] },
 
-		{ title: '公開の前で止める', dur: 18, ask: { t: 6, q: 'どちらのファイルを公開しますか。', opts: [['a', '個人名が混ざったファイル'], ['b', '問題のないファイル']] }, draw: () =>
+		{ title: '公開の前で止める', dur: 18, ask: { t: 6, q: 'どちらのファイルを公開しますか。', opts: [['a', '登録した名前が混ざったファイル'], ['b', '問題のないファイル']] }, draw: () =>
 			box(130, 270, 190, 100, '手元', { sub: '公開したいもの' })
 			+ pane(400, 90, 160, 360, { in: 1.6 }) + box(480, 130, 230, 64, 'check-public', { in: 1.6 })
-			+ ['個人名', '実体パス', '認証情報', '社内の名前'].map((s, i) => txt(480, 216 + i * 44, s, { in: 2.4 + i * .4, size: 23 })).join('')
+			+ ['除外語', 'メール', '実体パス', '認証情報'].map((s, i) => txt(480, 216 + i * 44, s, { in: 2.4 + i * .4, size: 23 })).join('')
 			+ box(830, 270, 190, 100, 'GitHub', { sub: '誰でも見える', in: 3, hue: 280 })
-			+ tok('個人名あり', [[6.4, 130, 370], [8, 312, 420]], { if: 'a', hue: BAD }) + tok('問題なし', [[6.4, 130, 370], [8, 312, 420], [9, 312, 420], [11.5, 820, 370]], { if: 'b', hue: GOOD })
+			+ tok('除外語あり',[[6.4, 130, 370], [8, 312, 420]], { if: 'a', hue: BAD }) + tok('問題なし', [[6.4, 130, 370], [8, 312, 420], [9, 312, 420], [11.5, 820, 370]], { if: 'b', hue: GOOD })
 			+ txt(480, 500, '止まる。場所と理由を表示', { in: 8.4, if: 'a', fill: '#a51f22', bold: 1, size: 29 }) + txt(480, 500, '通る', { in: 8.6, if: 'b', fill: '#1d7a3c', bold: 1, size: 29 })
 			+ tok('直して、もう一度', [[11.4, 312, 420], [13, 150, 470]], { if: 'a', hue: 210, w: 230 }),
-			caps: [[0, '一度公開したものは、消しても履歴に残ります。そこで、公開する前に check-public を流します。'], [6.1, { a: '個人名が見つかりました。公開する前に止め、どのファイルの何行目かを知らせます。', b: '出してはいけないものは見つかりませんでした。公開へ進めます。' }], [13, '目で見る確認だけに頼らず、機械でも確かめます。']] },
+			caps: [[0, '一度公開したものは、消しても履歴に残ります。そこで、公開する前に check-public を流します。'], [6.1, { a: '除外語に登録した名前が見つかりました。公開する前に止め、どのファイルの何行目かを知らせます。', b: '出してはいけないものは見つかりませんでした。公開へ進めます。' }], [13, '目で見る確認だけに頼らず、機械でも確かめます。']] },
 
 		{ title: '課題を管理する', dur: 22, draw: () =>
-			[['todo', '未'], ['doing', '着手'], ['done', '済'], ['archived', '保管']].map(([f, s], i) => { const x = 132 + i * 232; return pane(x - 104, 60, 208, 270, { in: .3 + i * .3 }) + box(x, 98, 180, 66, s, { in: .3 + i * .3, sub: f, size: 24 }); }).join('')
-			+ tok('課題 1', [[4, 132, 200], [7, 132, 200], [8, 364, 200], [11, 364, 200], [12, 596, 200], [15, 596, 200], [16, 828, 200]], { card: 1, w: 150 })
-			+ tok('課題 2', [[5, 132, 270], [9.5, 132, 270], [10.5, 364, 270]], { card: 1, w: 150, hue: 210 })
+			[['todo', '未'], ['doing', '着手'], ['pending', '保留'], ['done', '済'], ['archived', '保管']].map(([f, s], i) => { const x = 104 + i * 188; return pane(x - 86, 60, 172, 270, { in: .3 + i * .3 }) + box(x, 98, 150, 66, s, { in: .3 + i * .3, sub: f, size: 24 }); }).join('')
+			+ tok('課題 1', [[4, 104, 200], [7, 104, 200], [8, 292, 200], [11, 292, 200], [12, 668, 200], [15, 668, 200], [16, 856, 200]], { card: 1, w: 140 })
+			+ tok('課題 2', [[5, 104, 270], [9.5, 104, 270], [10.5, 292, 270], [18.5, 292, 270], [19.5, 480, 270]], { card: 1, w: 140, hue: 210 })
 			+ pane(130, 380, 700, 74, { in: 4 })
 			+ txt(480, 426, 'issue new --title 課題 1 --group 例', { in: 4, out: 6.8, size: 24 }) + txt(480, 426, 'issue set 番号 --state 着手', { in: 7.2, out: 10.8, size: 24 }) + txt(480, 426, 'issue set 番号 --state 済', { in: 11.2, out: 14.8, size: 24 }) + txt(480, 426, 'issue archive 番号', { in: 15.2, out: 17.8, size: 24 }) + txt(480, 426, 'issue decide new … 選んだ案を残す', { in: 18.2, size: 24 }),
-			caps: [[0, '課題は issue で管理します。1 件が 1 つの Markdown ファイルで、置いてあるフォルダが、そのまま状態になります。'], [6.8, '着手すると doing へ、済むと done へ、ファイルが動きます。Git の履歴で、経緯もたどれます。'], [14.8, '片付いた課題は、消さずに保管へ移します。'], [18, '選択肢から何を選んだかは、issue decide で、決定として残します。']] },
+			caps: [[0, '課題は issue で管理します。1 件が 1 つの Markdown ファイルで、置いてあるフォルダが、そのまま状態になります。'], [6.8, '着手すると doing へ、済むと done へ、ファイルが動きます。Git の履歴で、経緯もたどれます。'], [14.8, '片付いた課題は、消さずに保管へ移します。'], [18, '今は進めない課題は保留に移せます。選択肢から何を選んだかは、issue decide で、決定として残します。']] },
 
 		{ title: 'ほかの道具', dur: 9, explore: 3.5, draw: () =>
 			Object.keys(TOOLS).map((n, i) => box(170 + (i % 3) * 310, 88 + Math.floor(i / 3) * 122, 286, 90, n, { in: i * .15, tool: n, size: 25, hue: HUES[i % 9] })).join(''),
-			caps: [[0, 'ほかにも、音声、会話のログ、プロセスなどを扱う道具があります。'], [3.4, '気になる道具を押すと、説明が出ます。見終わったら「続きを見る」を押してください。']] },
+			caps: [[0, 'ほかにも、音声、会話のログ、プロセスなどを扱う道具があります。'], [3.4, '気になる道具を押すと、説明が出ます。見終わったら「続きを見る」を押してください。']], throughCap: '道具の説明は、止めて名前を押すと読めます。' },
 
 		{ title: '直すと全員に届く', dur: 20, draw: () =>
 			box(150, 130, 230, 86, 'プロジェクト', { sub: '困った・欲しい' }) + arrow(270, 130, 358, 130, { in: 2.4 })
@@ -231,12 +232,15 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 
 	/* ---- 状態 ---- */
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-	let t = 0, playing = false, asking = false, last = 0, voice = false, spoken = '', waited = 0, panelKey = '', tool = '';
+	let t = 0, playing = false, asking = false, last = 0, voice = false, through = false, spoken = '', waited = 0, panelKey = '', tool = '';
+	// 読み上げの読み替え表 (表記 → 読み)。字幕の表記は変えず、声に渡すときだけ当てる (light-video の yomi.md)
+	const YOMI = [[/サーバ(?!ー)/g, 'サーバー'], [/待つ間に/g, '待つあいだに'], [/その間も/g, 'そのあいだも'], [/引いた数まで/g, '引いたかずまで'], [/選んで開けます/g, '選んでひらけます'], [/足します/g, 'たします'], [/止まりません/g, 'とまりません'], [/応えない/g, 'こたえない'], [/並べ方/g, '並べかた'], [/頼らない/g, 'たよらない'], [/(\d)〜/g, '$1から'], [/7-Zip/g, 'セブンズィップ'], [/TortoiseGit/g, 'トータスギット'], [/node_modules/g, 'ノード・モジュールズ'], [/IFileOperation/g, 'アイ・ファイル・オペレーション'], [/\bexe\b/g, 'エグゼ']];
+	const yomi = (s) => YOMI.reduce((v, [from, to]) => v.replace(from, to), s);
 	const choice = {}, seen = {};
 	const clamp = (v) => Math.max(0, Math.min(1, v));
 	const sceneAt = (x) => S.findLast((s) => x >= s.start) ?? S[0];
 	const mmss = (x) => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
-	const capAt = (s, p) => { const c = s.caps.findLast((x) => p >= x[0])[1]; return typeof c === 'string' ? c : c[choice[s.i] ?? 'a']; };
+	const capAt = (s, p) => { if (through && s.throughCap && p >= 3.4) return s.throughCap; const c = s.caps.findLast((x) => p >= x[0])[1]; return typeof c === 'string' ? c : c[choice[s.i] ?? 'a']; };
 
 	function paint() {
 		const s = sceneAt(t), p = t - s.start, pick = choice[s.i] ?? 'a';
@@ -264,18 +268,18 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 		$('player').classList.toggle('playing', playing);
 		$('player').classList.toggle('mid', t > 0);
 		// 道具の場面は、箱を押せるように、大きな再生ボタンを外す
-		$('player').classList.toggle('asking', asking || (s.explore !== undefined && t > s.start));
+		$('player').classList.toggle('asking', asking || (!through && s.explore !== undefined && t > s.start));
 		for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-current', +b.dataset.go === s.i);
 		panel(s, p);
 	}
 	function panel(s, p) {
-		const key = [s.i, asking, choice[s.i], tool, s.ask && p >= s.ask.t].join();
+		const key = [s.i, asking, through, choice[s.i], tool, s.ask && p >= s.ask.t].join();
 		if (key === panelKey) return;
 		panelKey = key;
 		if (s.ask && (asking || p >= s.ask.t)) {
 			$('panel').innerHTML = `<p>${asking ? esc(s.ask.q) : 'もう一方も見られます。'}</p><div class="opts">` + s.ask.opts.map(([k, l]) => `<button type="button" data-pick="${k}" aria-pressed="${!asking && choice[s.i] === k}">${esc(l)}</button>`).join('') + '</div>';
 		} else if (s.explore !== undefined) {
-			$('panel').innerHTML = `<p class="desc">${tool ? `<strong>${esc(tool)}</strong>: ${esc(TOOLS[tool])}` : '道具の名前を押してください。'}</p><div class="opts">${Object.keys(TOOLS).map((n) => `<button type="button" data-tool="${n}" aria-pressed="${n === tool}">${n}</button>`).join('')}<button type="button" class="go" data-cont>続きを見る</button></div>`;
+			$('panel').innerHTML = `<p class="desc">${tool ? `<strong>${esc(tool)}</strong>: ${esc(TOOLS[tool])}` : '道具の名前を押してください。'}</p><div class="opts">${Object.keys(TOOLS).map((n) => `<button type="button" data-tool="${n}" aria-pressed="${n === tool}">${n}</button>`).join('')}${through ? '' : '<button type="button" class="go" data-cont>続きを見る</button>'}</div>`;
 		} else $('panel').innerHTML = '';
 	}
 	function speak(s, p) {
@@ -284,7 +288,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 		if (cap === spoken) return;
 		spoken = cap;
 		speechSynthesis.cancel();
-		const u = new SpeechSynthesisUtterance(cap);
+		const u = new SpeechSynthesisUtterance(yomi(cap));
 		u.lang = 'ja-JP';
 		u.rate = Math.min(2, 1.1 * +$('rate').value);
 		speechSynthesis.speak(u);
@@ -320,7 +324,10 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 			const n = sceneAt(next);
 			if (capAt(n, next - n.start) !== spoken || (s.ask && !choice[s.i] && next >= s.start + s.ask.t)) { waited += dt; next = t; }
 		} else waited = 0;
-		const stop = s.ask && !choice[s.i] ? s.ask.t : s.explore !== undefined && !seen[s.i] ? s.explore : null;
+		// 止まらず最後まで: 選ぶ所は 1 つ目を選んだことにし、道具の場面でも止めない
+		if (through && s.ask && next >= s.start + s.ask.t) choice[s.i] ??= 'a';
+		if (through && s.explore !== undefined && next >= s.start + s.explore) seen[s.i] = true;	// 通しを切っても戻って止まらないように
+		const stop = through ? null : s.ask && !choice[s.i] ? s.ask.t : s.explore !== undefined && !seen[s.i] ? s.explore : null;
 		if (stop !== null && next >= s.start + stop) {
 			t = s.start + stop;
 			asking = true;
@@ -351,6 +358,14 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 	$('fwd').onclick = () => seek(t + 5);
 	$('seek').oninput = (e) => seek(+e.target.value);
 	$('rate').onchange = () => { spoken = ''; };
+	$('through').onclick = () => {
+		through = !through;
+		$('through').setAttribute('aria-pressed', through);
+		spoken = '';
+		const s = sceneAt(t);
+		if (through && asking && s.ask) choice[s.i] ??= 'a';
+		if (through) { asking = false; if (!playing) setPlay(true); else paint(); } else paint();
+	};
 	$('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else $('player').requestFullscreen?.(); };
 	$('voice').onclick = () => { voice = !voice; $('voice').setAttribute('aria-pressed', voice); spoken = ''; if (!voice) speechSynthesis.cancel(); };
 	if (!('speechSynthesis' in window)) $('voice').hidden = true;
