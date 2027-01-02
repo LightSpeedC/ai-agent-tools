@@ -919,9 +919,20 @@ if (want(30)) {
 	const h = holdFilter(e, 'clean', 0);
 	hook(e.a, 'pre-commit', 'i=0; while [ ! -e "' + fwd(path.join(e.dir, 'filter-stop.txt')) + '" ] && [ $i -lt 150 ]; do sleep 2; i=$((i+1)); done');
 	write(e.a, 'x.txt', 'x を変えた\n');
-	const r = run([e.a, 'x.txt'], h.env);
+	// safe-push の止める命令を、git が先の順に替える。フックが先に止まると、git が自分で index.lock を消す (i261231-02)
+	let env: Record<string, string> = h.env;
+	if (process.platform === 'win32') {
+		fs.copyFileSync(nodePath(), path.join(e.dir, 'taskkill.exe'));
+		const pathKey = Object.keys(BaseEnv).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+		env = { ...env, [pathKey]: e.dir + path.delimiter + BaseEnv[pathKey], NODE_OPTIONS: '--import ' + pathToFileURL(path.join(here, 'git-shim.ts')).href, GIT_SHIM_TASKKILL: 'gitfirst' };
+	}
+	const r = run([e.a, 'x.txt'], env);
 	const size = fs.existsSync(indexLock(e.a)) ? fs.statSync(indexLock(e.a)).size : -1;
 	check('名指しの commit がフックで止まった残りは、消さずに、消し方を書く', r.code === 1 && r.err.includes('git commit') && size > 0 && r.err.includes('消していません') && r.err.includes('消してください'), size + ' バイト ' + JSON.stringify(r));
+	if (process.platform === 'win32') {
+		const mark = path.join(e.dir, 'gitfirst.txt');
+		check('材料の確かめ: git を先に止める当て木を通った', fs.existsSync(mark) && Number(fs.readFileSync(mark, 'utf8')) >= 1, fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : '印がありません');
+	}
 	h.stop();
 }
 if (want(30)) {

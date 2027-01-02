@@ -15,13 +15,22 @@
 	GIT_SHIM_WRITE  狙った回に、先に書くファイル (中身は GIT_SHIM_TEXT)。その間に別の git が動いた状態を作る
 
 	同じ写しを taskkill.exe という名前で置くと、何も止めずに失敗する (止める命令が効かない状態を作る)。
-	GIT_SHIM_TASKKILL が 255 なら、本物で止めてから 255 を返す (止める間に子が自分で終わったときの、本物の動き)。
+	GIT_SHIM_TASKKILL が 255 なら、本物で止めてから 255 を返す (止める間に子が自分で終わったときの、本物の動き)。gitfirst なら、子孫の git を先に止める (kill-git-first.ts)。
 */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { killGitFirst } from './kill-git-first.ts';
 
 if (/^taskkill(\.exe)?$/i.test(path.basename(process.execPath))) {
+	if (process.env.GIT_SHIM_TASKKILL === 'gitfirst') {
+		// safe-push の止める命令を、git が先の順に替える。止めた番号は、safe-push が消え終わりを見るのに使う
+		const killed = await killGitFirst(Number(process.argv[2]));
+		// 試験が、この当て木を通って git を止めたことを確かめる印
+		fs.writeFileSync(path.join(path.dirname(process.execPath), 'gitfirst.txt'), String(killed.gits));
+		console.log(killed.ids.join(' '));
+		process.exit(0);
+	}
 	if (process.env.GIT_SHIM_TASKKILL !== '255') { process.exit(1); }
 	// node は、最初の引数 (/pid) を絶対パスに直す
 	const args = ['/pid', ...process.argv.slice(2)];

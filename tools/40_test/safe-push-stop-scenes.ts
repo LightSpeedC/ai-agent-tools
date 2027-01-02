@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { removeDirRetry } from './remove-dir-retry.ts';
+import { killGitFirst } from './kill-git-first.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -156,8 +157,12 @@ export async function killAt(s: Scene, f: string, args: string[] = ['--all'], en
 	while (!fs.existsSync(f + '-reached') && !gone && Date.now() < end) { await sleep(50); }
 	const reached = fs.existsSync(f + '-reached') && !gone;
 	if (reached) { await sleep(300); }
-	if (!gone) { await exec('taskkill', ['/pid', String(c.pid), '/T', '/F'], work); }
-	await exited;
+	// git を先に止める。フックが先に止まると、git が自分でロックを消す (i261231-02)
+	if (!gone && c.pid != null) { await killGitFirst(c.pid); }
+	// 止め損ねを、フックが自分で終わるまで待たずに落とす
+	let timer: NodeJS.Timeout | undefined;
+	const stuck = new Promise<never>((_r, reject) => { timer = setTimeout(() => { reject(new Error('safe-push が止まりません')); }, scaled(60 * 1000)); });
+	try { await Promise.race([exited, stuck]); } finally { clearTimeout(timer); }
 	fs.writeFileSync(f + '-stop', 'x');
 	if (reached) { await sleep(1500); }
 	return { reached, out: out.trim() };
