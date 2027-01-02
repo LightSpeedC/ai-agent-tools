@@ -12,9 +12,12 @@
 */
 
 import * as fs from 'node:fs';
+import * as http from 'node:http';
+import * as https from 'node:https';
 import { spawnSync } from 'node:child_process';
 import { parseArgs, type OptionSpec } from '../lib/args.ts';
 import { collect, relativeTo } from '../lib/walk.ts';
+import { unreachableGuide } from './guide.ts';
 
 /** 引数の誤り・検証できなかった。ほかの道具に合わせる */
 const ExitBadArgs = 2;
@@ -93,6 +96,38 @@ function resolveEndpoint(): { url: string; overridden: boolean } | { error: stri
 	if (!['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) { return { error: 'ローカル (127.0.0.1 ・ localhost ・ ::1) だけ受けます' }; }
 	if (u.username !== '' || u.password !== '') { return { error: 'ユーザー名やパスワードは付けられません' }; }
 	return { url: u.href, overridden: true };
+}
+
+type Reply = { ok: boolean; status: number; statusText: string; text: string };
+
+/*
+	差し替え先 (ローカル) へは、プロキシを通さずに送る (i270102-02)。
+	fetch は HTTP_PROXY 等を見るため、NO_PROXY の無い PC では、本文がプロキシへ渡る。
+	新しく作った Agent は環境変数のプロキシを使わない (bun 1.4 と node 26 で実測)。
+	転送 (3xx) は追わないので、ローカルの受け口から外へ向けられることもない
+*/
+function postLocal(url: string, headers: Record<string, string>, body: string): Promise<Reply> {
+	const lib = url.startsWith('https:') ? https : http;
+	return new Promise((resolve, reject) => {
+		const agent = new lib.Agent();
+		const req = lib.request(url, { method: 'POST', agent, headers: { ...headers, 'Content-Length': String(Buffer.byteLength(body)) } }, (res) => {
+			const chunks: Buffer[] = [];
+			res.on('data', (c: Buffer) => chunks.push(c));
+			res.on('error', reject);
+			res.on('end', () => {
+				const status = res.statusCode ?? 0;
+				resolve({ ok: status >= 200 && status < 300, status, statusText: res.statusMessage ?? '', text: Buffer.concat(chunks).toString('utf8') });
+			});
+		});
+		req.setTimeout(60000, () => req.destroy(new Error('時間切れ (60 秒)')));
+		req.on('error', reject);
+		req.end(body);
+	});
+}
+
+async function postRemote(url: string, headers: Record<string, string>, body: string): Promise<Reply> {
+	const res = await fetch(url, { method: 'POST', headers, body });
+	return { ok: res.ok, status: res.status, statusText: res.statusText, text: res.ok ? await res.text() : '' };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -175,6 +210,7 @@ async function main(): Promise<number> {
 	let ngTotal = 0;
 	let ngFiles = 0;
 	let errFiles = 0;
+	let unreachable = 0;	// errFiles のうち、返事が返らなかった数
 
 	for (const file of found.files) {
 		const md = fs.readFileSync(file, 'utf8');
@@ -182,20 +218,20 @@ async function main(): Promise<number> {
 
 		let html: string;
 		try {
-			const res = await fetch(endpoint.url, {
-				method: 'POST',
-				headers,
-				body: JSON.stringify({ text: md, mode: 'gfm' }),
-			});
+			const send = endpoint.overridden ? postLocal : postRemote;
+			const res = await send(endpoint.url, headers, JSON.stringify({ text: md, mode: 'gfm' }));
 			if (!res.ok) {
-				throw new Error(res.status + ' ' + res.statusText);
+				console.log('  ' + pad(rel, 34) + ' 検証できません: ' + res.status + ' ' + res.statusText);
+				errFiles++;
+				continue;
 			}
-			html = await res.text();
+			html = res.text;
 		}
 		catch (e) {
 			const msg = e instanceof Error ? e.message : String(e);
-			console.log('  ' + pad(rel, 34) + ' 検証できません: ' + msg);
+			console.log('  ' + pad(rel, 34) + ' 検証できません: 接続できません (' + msg + ')');
 			errFiles++;
+			unreachable++;
 			continue;
 		}
 
@@ -231,8 +267,13 @@ async function main(): Promise<number> {
 	// 検証できなかったファイルがあるなら「問題なし」とは言えない
 	if (errFiles > 0) {
 		console.log('=== ' + errFiles + ' ファイルを検証できませんでした ===');
-		console.log('レート制限（認証なしで 60 回/時）に達した可能性があります。');
-		console.log('時間をおくか、環境変数 GITHUB_TOKEN を入れるか gh auth login を済ませて、再実行してください。');
+		if (unreachable > 0) {
+			for (const line of unreachableGuide(endpoint.overridden)) { console.log(line); }
+		}
+		if (errFiles > unreachable) {
+			console.log('レート制限（認証なしで 60 回/時）に達した可能性があります。');
+			console.log('時間をおくか、環境変数 GITHUB_TOKEN を入れるか gh auth login を済ませて、再実行してください。');
+		}
 		if (ngTotal > 0) {
 			console.log('あわせて ' + ngFiles + ' ファイルに ' + ngTotal + ' 箇所の問題が見つかっています。');
 		}

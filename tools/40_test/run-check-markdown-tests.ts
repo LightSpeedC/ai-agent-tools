@@ -137,6 +137,43 @@ console.log('\n[送り先の差し替え CHECK_MARKDOWN_ENDPOINT (265-A)]');
 		const r = await cmAsync(base, { [Endpoint]: url });
 		check('HTTP エラーが返れば、検証できませんと出て終了 2', r.code === 2 && r.out.includes('検証できません'), r.out + r.err);
 	}
+	// 3b. プロキシの環境変数があっても、差し替え先 (ローカル) へはプロキシを通さない (i270102-02)
+	{
+		const viaProxy: string[] = [];
+		const proxy = http.createServer((req, res) => {
+			viaProxy.push(`${req.method} ${req.url}`);
+			res.statusCode = 502;
+			res.end('proxy');
+		});
+		// https を中継する形 (CONNECT) で来ても数える
+		proxy.on('connect', (req, socket) => { viaProxy.push(`CONNECT ${req.url}`); socket.destroy(); });
+		await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', () => resolve()));
+		const p = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
+		seen.length = 0;
+		mode = 'ok';
+		const r = await cmAsync(base, { [Endpoint]: url, HTTP_PROXY: p, http_proxy: p, HTTPS_PROXY: p, https_proxy: p, NO_PROXY: undefined, no_proxy: undefined, NODE_USE_ENV_PROXY: '1' });
+		check('プロキシの環境変数があっても、差し替え先へは直接送る', r.code === 0 && seen.length === 1 && viaProxy.length === 0, `proxy=${JSON.stringify(viaProxy)} local=${seen.length} ${r.out}${r.err}`);
+		proxy.close();
+	}
+	// 3c. 接続できないとき (受け口が閉じている) は、案内にプロキシの可能性を足す。HTTP エラーのときは足さない
+	{
+		seen.length = 0;
+		mode = 'err';
+		const http500 = await cmAsync(base, { [Endpoint]: url });
+		check('HTTP エラーの案内には、プロキシを出さない', http500.code === 2 && !http500.out.includes('プロキシ'), http500.out + http500.err);
+		const closed = http.createServer();
+		await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', () => resolve()));
+		const closedPort = (closed.address() as { port: number }).port;
+		await new Promise<void>((resolve) => closed.close(() => resolve()));
+		const r = await cmAsync(base, { [Endpoint]: `http://127.0.0.1:${closedPort}/markdown` });
+		check('差し替え先に接続できないときは、終了 2 で、受け口を確かめるよう案内する', r.code === 2 && r.out.includes('接続できません') && r.out.includes('受け口'), r.out + r.err);
+		check('差し替え先はプロキシを通さないので、プロキシは案内しない', !r.out.includes('プロキシ'), r.out);
+		check('接続できないときは、レート制限の案内を出さない', !r.out.includes('レート制限'), r.out);
+		// GitHub へ接続できないときの案内は、外へ送らずに、文を作る関数で確かめる
+		const guide = await import('../../src/check-markdown/guide.ts').catch(() => null);
+		const remote = guide?.unreachableGuide(false).join('\n') ?? '';
+		check('GitHub に接続できないときは、プロキシの設定を確かめるよう案内する', remote.includes('プロキシ') && remote.includes('HTTPS_PROXY') && remote.includes('NODE_USE_ENV_PROXY'), remote);
+	}
 	server.close();
 
 	// 4. ローカルでない送り先は断る (送らない)。形が違う値も断る
